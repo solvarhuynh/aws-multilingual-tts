@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import React, { act } from 'react';
-import { environment, settle } from './environment.mjs';
+import { environment, settle, waitForUi } from './environment.mjs';
 
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 const catalog = [
@@ -22,7 +22,7 @@ test('Auto Language mặc định, debounce và lựa chọn thủ công', async
     await act(async () => { env.root.render(React.createElement(Harness)); await settle(); });
     assert.equal(editor.autoLanguage, true);
     await act(() => editor.updateText('The story begins today and we read the next chapter together.'));
-    await act(async () => pause(380));
+    await waitForUi(() => editor.languageDetection?.language === 'en-US', 'Chưa nhận diện được tiếng Anh');
     assert.equal(editor.lang, 'en-US');
     assert.equal(editor.voice, 'Joanna');
     assert.equal(editor.languageDetection.status, 'detected');
@@ -35,7 +35,7 @@ test('Auto Language mặc định, debounce và lựa chọn thủ công', async
 
     await act(() => editor.setLang('auto'));
     await act(() => editor.updateText('hello, my name is nghĩa'));
-    await act(async () => pause(380));
+    await waitForUi(() => editor.languageDetection?.language === 'en-US', 'Chưa nhận diện được câu tiếng Anh ngắn');
     assert.equal(editor.lang, 'en-US');
     assert.equal(editor.languageDetection.status, 'detected');
 
@@ -43,16 +43,15 @@ test('Auto Language mặc định, debounce và lựa chọn thủ công', async
     await act(() => editor.chooseVoice('en-US', 'Joanna'));
     await act(() => editor.setLang('auto'));
     await act(() => editor.updateText('今日は日本語の物語を読みます。'));
-    await act(async () => pause(380));
+    await waitForUi(() => editor.languageDetection?.language === 'ja-JP', 'Chưa nhận diện được tiếng Nhật');
     assert.equal(editor.lang, 'ja-JP');
     assert.equal(editor.voice, 'Joanna');
     await act(() => editor.updateText('The story begins today and we read together.'));
     await act(async () => pause(80));
     await act(() => editor.updateText('Xin chào, hôm nay chúng ta đọc một câu truyện bằng tiếng Việt.'));
-    await act(async () => pause(380));
+    await waitForUi(() => editor.languageDetection?.language === 'vi-VN', 'Chưa nhận diện được bản nháp mới');
     assert.equal(editor.lang, 'vi-VN');
-    assert.equal(editor.languageDetection.language, 'vi-VN');
-  } finally { await env.close(); }
+  } finally { await act(() => env.root.unmount()); await env.close(); }
 });
 
 test('Dán rồi tạo giọng ngay dùng ngôn ngữ mới trong cùng lượt', async () => {
@@ -77,7 +76,7 @@ test('Dán rồi tạo giọng ngay dùng ngôn ngữ mới trong cùng lượt'
     await act(async () => pause(380));
     assert.equal(editor.lang, 'vi-VN');
     assert.equal(editor.autoLanguage, false);
-  } finally { await env.close(); }
+  } finally { await act(() => env.root.unmount()); await env.close(); }
 });
 
 test('Dịch nhận diện nguồn khi dán ngay và vẫn chờ duyệt bản dịch', async () => {
@@ -101,5 +100,5 @@ test('Dịch nhận diện nguồn khi dán ngay và vẫn chờ duyệt bản d
     assert.equal(submits, 0);
     assert.equal(editor.review?.translation, true);
     assert.equal(editor.lang, 'en-US');
-  } finally { await env.close(); }
+  } finally { await act(() => env.root.unmount()); await env.close(); }
 });

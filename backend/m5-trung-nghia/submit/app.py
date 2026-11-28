@@ -74,6 +74,8 @@ def _find_entry(lang, provider=None):
     except (OSError, ValueError) as error:
         if str(error) == "GEMINI_TTS_NOT_CONFIGURED":
             raise InvalidRequest(503, "GEMINI_TTS_NOT_CONFIGURED", "Chưa bật Gemini TTS ở máy chủ.") from None
+        if str(error) == "POLLY_NOT_CONFIGURED":
+            raise InvalidRequest(503, "POLLY_NOT_CONFIGURED", "Chưa bật Amazon Polly ở máy chủ.") from None
         raise InvalidRequest(503, "VOICES_UNAVAILABLE", "Danh sách giọng đọc chưa sẵn sàng.") from None
     entry = registry.get(lang) if isinstance(lang, str) and not lang.startswith("_") else None
     if not entry or not entry.get("voices"):
@@ -143,7 +145,7 @@ def _synthesize(event):
         if replay is not None:
             return replay
     provider = body.get("provider")
-    if provider is not None and (not isinstance(provider, str) or provider not in {"azure", "elevenlabs", "gemini", "vieneu"}):
+    if provider is not None and (not isinstance(provider, str) or provider not in {"azure", "elevenlabs", "gemini", "polly", "vieneu"}):
         raise InvalidRequest(400, "INVALID_PROVIDER", "Nguồn giọng đọc không hợp lệ.")
     voice_profile_id, voice_clone = _clone_request(body, provider)
     if provider == "vieneu":

@@ -141,6 +141,10 @@ F0 hiện công bố **500.000 ký tự Neural TTS miễn phí/tháng**; kiểm 
 
 <a id="aws"></a>
 
+## Triển khai trên AWS cá nhân tại Sydney
+
+Xem quy trình cập nhật stack, upload web và nghiệm thu ba dịch vụ đề bài tại [AWS-SYDNEY.md](AWS-SYDNEY.md). Các mục cấu hình nguồn giọng trong tài liệu này dùng đúng vùng của resource Azure và key được nhập trực tiếp tại prompt của script.
+
 ## 4. Mở AWS Academy và CloudShell
 
 1. Đăng nhập AWS Academy bằng tài khoản trường cấp.

@@ -10,7 +10,8 @@ Trước khi sửa code:
 2. Đọc [README](README.md) để biết cấu trúc và cách chạy.
 3. Đọc [kiến trúc](docs/ARCHITECTURE.md) và [quy ước API/dữ liệu](docs/CONVENTIONS.md).
 4. Đọc **toàn bộ** `README.md` và `CHANGELOG.md` trong thư mục của thành viên đang được hỗ trợ. README có phạm vi, đầu vào, bước thực hiện, đầu ra, phụ thuộc và nghiệm thu; không chỉ đọc checklist.
-5. Khi được giao triển khai, đọc [AZURE-SPEECH.md](docs/AZURE-SPEECH.md). Khi được giao kiểm quyền, đọc [ma trận quyền](backend/m1-minh-ly/reference/SANDBOX-PERMISSIONS.md) và [runbook kiểm quyền](backend/m1-minh-ly/reference/SANDBOX-VALIDATION.md).
+5. Khi được giao triển khai, chọn hướng dẫn theo môi trường. [AWS cá nhân Sydney](docs/AWS-SYDNEY.md) · [AWS Academy và cấu hình Azure](docs/AZURE-SPEECH.md)
+6. Khi được giao kiểm quyền AWS Academy, đọc [ma trận quyền](backend/m1-minh-ly/reference/SANDBOX-PERMISSIONS.md) và [runbook kiểm quyền](backend/m1-minh-ly/reference/SANDBOX-VALIDATION.md).
 
 Tài liệu EC2 trong M1 là phương án lịch sử, không phải lệnh triển khai mặc định. Không mở rộng công việc sang module khác chỉ vì module đó có liên quan kỹ thuật. Yêu cầu rõ ràng bao trùm repo cho phép sửa các module cần thiết trong phạm vi yêu cầu.
 
@@ -18,19 +19,19 @@ Tài liệu EC2 trong M1 là phương án lịch sử, không phải lệnh tri�
 
 | Module | Thành viên | Thư mục chính | Sở hữu |
 |---|---|---|---|
-| M1 | Minh Lý | `backend/m1-minh-ly/` | HTTP router, URL/policy Lambda, root SAM, quyền LabRole, CloudWatch/SNS |
-| M2 | Trung Khang | `backend/m2-trung-khang/` | Provider Azure/Gemini TTS/ElevenLabs, worker, voices, giới hạn provider, cấu hình async worker |
-| M3 | Trung Đức | `backend/m3-trung-duc/` | Common Layer, schema/S3 repository, jobs/audio, history, presign, retention |
+| M1 | Minh Lý | `backend/m1-minh-ly/` | HTTP router, API Gateway Sydney, URL/policy Lambda, root SAM, quyền LabRole, CloudWatch/SNS |
+| M2 | Trung Khang | `backend/m2-trung-khang/` | Provider Azure/Gemini TTS/ElevenLabs/Polly, worker, voices, giới hạn provider, cấu hình async worker |
+| M3 | Trung Đức | `backend/m3-trung-duc/` | Common Layer, schema/job repository DynamoDB và S3, jobs/audio, history, presign, retention |
 | M4 | Nguyên Khang | `frontend/` | Web, app, API client, phát âm thanh, S3 hosting, CloudFront/OAC, upload web |
 | M5 | Trung Nghĩa | `backend/m5-trung-nghia/` | Submit, validation, dispatch/idempotency/recovery, telemetry, kiểm thử luồng; typo/stats sau MVP |
 
 Mỗi thư mục thành viên có `README.md`, `CHANGELOG.md`, code theo chức năng, `infra/` và `tests/` nếu phù hợp. M4 giữ `web/` và `app/` độc lập vì React/Vite và Expo có bộ dependency, cấu hình và lệnh chạy khác nhau.
 
 - `deployment/template.yaml`: root SAM, M1 điều phối thay đổi; tham chiếu các template của từng owner.
-- `deployment/samconfig.toml`, `deployment/config/settings.json`: cấu hình chung, M1 điều phối; không chứa key/token.
+- `deployment/samconfig.toml`: cấu hình lệnh SAM cho Sandbox, M1 điều phối. Giá trị runtime lấy từ template, tham số stack và biến môi trường Lambda.
 - `deployment/scripts/azure.py`: quy trình configure/plan/apply/status dùng chung; M1 phối hợp M2 về provider và M4 về hosting.
 - `deployment/scripts/sandbox.sh`: upload/smoke HTTP/mã demo, M4 phối hợp M1.
-- `docs/`: chỉ giữ kiến trúc, hợp đồng API, hướng dẫn Azure và khung báo cáo dùng chung.
+- `docs/`: giữ kiến trúc, hợp đồng API, hướng dẫn triển khai Azure/Sydney và khung báo cáo dùng chung.
 - `backend/m1-minh-ly/reference/`: ma trận quyền, runbook kiểm quyền và quyết định EC2 cũ, do M1 quản lý.
 
 Không tạo lại `docs/tasks/`, `logs/`, `release/`, patch triển khai hay bản sao backend trong frontend. Nhiệm vụ cập nhật ngay trong README của owner; lịch sử cập nhật trong CHANGELOG của owner. Giữ các thông báo bản quyền trong `licenses/`, font và `LICENSE`.
@@ -39,16 +40,16 @@ Không tạo lại `docs/tasks/`, `logs/`, `release/`, patch triển khai hay b�
 
 **Điều kiện nghiệm thu theo đề:** người dùng đã xác nhận đề yêu cầu `API Gateway → Lambda → Amazon Polly → S3 + DynamoDB → link phát trên web`. Bản Sandbox dùng Azure/Function URL/S3 JSON là phương án kỹ thuật thay thế, **chưa có bằng chứng giảng viên duyệt thay các dịch vụ bắt buộc**. Không gọi bản này là đã đáp ứng đầy đủ đề bài chỉ vì MP3 chạy được.
 
-| Yêu cầu đề | Bản Sandbox hiện có | Việc cần chốt |
+| Yêu cầu đề | Bản Sandbox | Bản Sydney đã tích hợp local |
 |---|---|---|
-| API Gateway | CloudFront → Lambda Function URL | M1 xác minh môi trường có API Gateway hoặc xin chấp thuận thay thế. |
-| Amazon Polly | Azure Speech | M2 xác minh quyền/ngôn ngữ Polly và phương án provider nếu phải giữ đúng đề. |
-| DynamoDB lưu metadata | JSON từng job trong S3 | M3 đánh giá schema/repository DynamoDB nếu phải giữ đúng đề; S3 JSON không được gọi là DynamoDB. |
-| Lambda, S3 và web phát MP3 | Đã có code và một phiên web Azure được ghi nhận | Tiếp tục kiểm thử theo gate, không suy ra ba yêu cầu còn lại đã đạt. |
+| API Gateway | CloudFront → Lambda Function URL | HTTP API cho luồng tạo giọng và lịch sử |
+| Amazon Polly | Azure Speech | Polly Standard là lựa chọn trên web/app |
+| DynamoDB lưu metadata | JSON từng job trong S3 | Ghi job mới vào DynamoDB, đọc được job cũ tại S3 |
+| Lambda, S3 và web phát MP3 | Có bằng chứng demo Azure một phiên | Cần tạo và phát bản Polly mới rồi đối chiếu metadata |
 
-Nhóm trưởng làm rõ với giảng viên một trong hai hướng: cấp môi trường/tài khoản phù hợp để triển khai đúng đề, hoặc xác nhận chấp thuận kiến trúc thay thế. M1 ghi kết quả kiểm quyền theo action/phiên; không mặc định mọi Learner Lab đều có quyền giống nhau, không tự sửa IAM hay chuyển sang tài khoản trả phí. Khi có quyết định mới, cập nhật kiến trúc, hợp đồng, task và triển khai cùng owner liên quan. Trong lúc chờ, tiếp tục UI/mock/tests hiện có, chưa đổi provider/database/API hoặc deploy thêm dịch vụ.
+Đợt cập nhật Sydney ngày 28/11/2026 đã ghi nhận stack cập nhật thành công, catalog trả Azure/Polly và DynamoDB ở trạng thái ACTIVE. Nghiệm thu còn cần một job Polly mới, metadata của job trong DynamoDB và MP3 nghe được. Nếu nộp bản Sandbox, cần xác nhận của giảng viên về các dịch vụ thay thế. [Hướng dẫn nghiệm thu Sydney](docs/AWS-SYDNEY.md) · [Bằng chứng M4](frontend/CHANGELOG.md#2026-11-28--triển-khai-bản-liquid-glass-lên-sydney)
 
-Luồng được code hiện tại:
+Luồng AWS Academy hiện tại
 
 `Web/app M4 → CloudFront M4 → Lambda HTTP M1 → submit M5 → Lambda Event → worker M2 → Azure Speech → S3 jobs/audio M3 → polling + presigned URL.`
 
@@ -103,6 +104,8 @@ Ranh giới phải giữ:
 - Lab xóa tài nguyên và dữ liệu cuối phiên theo handout; Azure/quota provider không reset theo AWS. Chỉ backup source/config mẫu/evidence đã làm sạch.
 
 Chỉ chạy AWS read/mutation, provider live, deploy/reset khi được giao rõ. Đổi cấu trúc repo, chạy mock/build local hoặc cập nhật tài liệu không tự cho phép triển khai AWS. Các script deploy trong repo dành cho người được giao thao tác thủ công.
+
+Tài khoản cá nhân Sydney dùng `TTS_SYDNEY_ACCOUNT`, stack `tts-sydney`, vùng `ap-southeast-2` và SSM `/tts/sydney/`. `EnableAwsServices=true` bật HTTP API cho các route tạo giọng và lịch sử, bật Polly Standard và ghi job mới vào DynamoDB. Các môi trường khác giữ mặc định `false`. Job cũ giữ nơi lưu S3, URL CloudFront dùng chung trên web/app. Người được giao chạy thủ công theo [hướng dẫn Sydney](docs/AWS-SYDNEY.md), nghiệm thu MP3 và metadata thực trước khi ghi `deployed & demoed`.
 
 ## 6. Hợp đồng không được làm hỏng
 

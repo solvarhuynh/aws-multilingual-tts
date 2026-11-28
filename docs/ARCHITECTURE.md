@@ -2,7 +2,7 @@
 
 **Cập nhật 2026-11-08.** AWS regional resources dùng `us-east-1`, Lambda dùng LabRole hiện hữu. Root SAM đã ghép cả hosting M4; M4 ghi đã cập nhật một stack/web hiện có sang Azure và thử trên web. Sơ đồ mô tả code/cấu hình hiện tại, không chứng minh stack mới sẽ tạo được trong mọi phiên Academy. [Hướng dẫn Azure](./AZURE-SPEECH.md) là quy trình deploy hiện hành.
 
-**So với đề bài:** kiến trúc dưới đây thay API Gateway/Polly/DynamoDB bằng Function URL/Azure/S3 JSON. Đây chưa phải bằng chứng đáp ứng đủ dịch vụ đề yêu cầu. Nhóm trưởng cần chốt môi trường hoặc ngoại lệ với giảng viên; owner và bước thực hiện ở [AGENTS](../AGENTS.md#3-yêu-cầu-đề-bài-và-trạng-thái-phải-diễn-đạt-đúng).
+Tài liệu này mô tả baseline AWS Academy. Bản Sydney bổ sung API Gateway, Amazon Polly và DynamoDB qua cờ triển khai riêng. [Kiến trúc và quy trình nghiệm thu Sydney](AWS-SYDNEY.md)
 
 ## Luồng hiện tại
 
@@ -99,7 +99,7 @@ Kiến trúc cũ có API Gateway/Polly/DynamoDB/SQS/Secrets Manager/Cognito/Comp
 
 ## Hiện trạng
 
-Backend đã có code cho submit, worker, voices, history và router; stats và sửa lỗi đánh máy là MR chưa bật. `deployment/config/settings.json` và root SAM chọn Azure mặc định, `deployment/samconfig.toml` dùng `us-east-1`. Việc tạo mới stack, chạy E2E web/app và dựng lại sau lab reset cần bằng chứng riêng. Không lấy kết quả một phiên làm bằng chứng cho phiên khác.
+Backend đã có code cho submit, worker, voices, history và router; stats và sửa lỗi đánh máy là MR chưa bật. Root SAM chọn Azure mặc định, `deployment/samconfig.toml` dùng `us-east-1`. Việc tạo mới stack, chạy E2E web/app và dựng lại sau lab reset cần bằng chứng riêng.
 
 Phụ thuộc kỹ thuật: M3 giao schema/common/CAS cho M2 và M5; M2 giao worker, voice registry và MP3 cho M5/M4; M5 giao response 202 và event contract cho M1/M4; M1 giao route/URL cho M4. M2 sở hữu một `EventInvokeConfig` của worker, M5 chốt policy nghiệp vụ. Nguồn chuẩn: [API/data](CONVENTIONS.md), [ma trận Sandbox](../backend/m1-minh-ly/reference/SANDBOX-PERMISSIONS.md), [runbook xác minh](../backend/m1-minh-ly/reference/SANDBOX-VALIDATION.md).
 

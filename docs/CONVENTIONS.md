@@ -2,7 +2,7 @@
 
 **Cập nhật 2026-11-16.** Tám public paths ban đầu được giữ; có thêm `POST /documents/recognize`, `POST /text/preview-translation` và các API thử nghiệm VieNeu `/voice-profiles`. `/text/translate` vẫn là API Gemini độc lập, mặc định tắt trên AWS. Azure Speech là provider mặc định. VieNeu có source/wiring candidate nhưng chưa build/deploy hay kiểm quyền AWS Academy; xem mục [VieNeu](#vieneu-nhại-giọng--voice-02-16112026) để biết giới hạn.
 
-**Cấu hình runtime:** `deployment/samconfig.toml`/`deployment/config/settings.json` dùng `us-east-1`; root SAM đã ghép hosting M4. M2 có thử riêng trên Sandbox; M4 ghi đã cập nhật stack/web hiện có sang Azure. Tạo stack mới và E2E từng phiên cần kiểm riêng. Xem [kiến trúc](ARCHITECTURE.md), [hướng dẫn Azure](./AZURE-SPEECH.md) và [ma trận Sandbox](../backend/m1-minh-ly/reference/SANDBOX-PERMISSIONS.md).
+`deployment/samconfig.toml` dùng `us-east-1` cho AWS Academy. Bản Sydney giữ hợp đồng HTTP và thêm tùy chọn `provider: "polly"`, catalog Polly và `JOBS_TABLE` khi bật các dịch vụ đề bài. [Kiến trúc](ARCHITECTURE.md) · [Hướng dẫn Sydney](AWS-SYDNEY.md) · [Hướng dẫn Azure](AZURE-SPEECH.md)
 
 ## 1. Phạm vi và thông số
 
@@ -68,7 +68,7 @@ Root SAM đã nối Parameters/Outputs cho các Lambda. Tên parameter là cấu
 | VITE_API_BASE_URL | URL HTTP/CloudFront công khai, M4 | Web |
 | EXPO_PUBLIC_API_BASE_URL | URL API công khai, M4 | App |
 
-`JOBS_BUCKET`, `JOBS_PREFIX`, `AUDIO_BUCKET`, `SYNTH_FUNCTION_NAME`, `TTS_API_PARAMETER_NAME` và `DEMO_TOKEN` đã được nối trong stack hiện tại. Root truyền một `JobsPrefix` cho M3/M2/M5 và cho phép chỉnh `DailyCharLimit`, `StatsScanMaxJobs`, `TypoDailyCallLimit`, `TranslationDailyCallLimit`. Gemini typo và dịch đã có code/wiring local nhưng `GeminiTypoEnabled=false` và `GeminiTranslationEnabled=false` mặc định trên AWS; chưa xác minh trên Sandbox. `JOBS_TABLE`, `QUEUE_URL`, `EXTERNAL_TTS_SECRET_NAME`, `GEMINI_API_SECRET_NAME` và `SYNC_MAX_CHARS` còn trong config cũ để tương thích; không dùng làm bằng chứng DynamoDB/SQS đang chạy.
+`JOBS_BUCKET`, `JOBS_PREFIX`, `AUDIO_BUCKET`, `SYNTH_FUNCTION_NAME`, `TTS_API_PARAMETER_NAME` và `DEMO_TOKEN` được truyền qua SAM. Root truyền một `JobsPrefix` cho M3/M2/M5 và cho phép chỉnh `DailyCharLimit`, `StatsScanMaxJobs`, `TypoDailyCallLimit`, `TranslationDailyCallLimit`. Gemini typo và dịch mặc định tắt. `JOBS_TABLE` chứa tên bảng DynamoDB ở Sydney khi bật `EnableAwsServices`, còn giá trị rỗng chọn repository S3.
 
 ### Giới hạn nhập tài liệu ở frontend
 
@@ -227,12 +227,12 @@ Schema job v1 trong `backend/m3-trung-duc/common/python/tts_common/db.py`: userI
 Conditional write nghĩa là chỉ ghi nếu điều kiện còn đúng: If-None-Match "*" khi create, If-Match ETag khi update. CAS (compare and swap) chống ghi đè dữ liệu đã đổi; ETag không luôn là MD5. 412 → đọc lại, kiểm transition, retry hữu hạn; 409 xử lý conflict theo SDK. Không dùng một index.json chung, không S3 transaction/GSI/TTL.
 
 Common giữ tên public interface cũ để giảm sửa callers:
-- db.py: create_job/get_job/update_job/list_jobs/delete_job/find_cached.
+- db.py: create_job/get_job/update_job/list_jobs/delete_job.
 - storage.py: put_audio/get_audio_url/delete_audio.
 - utils.py: make_job_id/text_hash/get_user_id.
 - Common M3 đã có CAS/claim lease/tombstone và các helper quota; idempotency mapping/reconciliation toàn luồng vẫn là việc M5/M3 cần chốt. Caller không tự viết repository thay thế.
 
-find_cached chưa bật, không scan cache toàn người dùng. TTL URL giới hạn bởi credential/session thực; expiresAt lọc lúc đọc, Lifecycle dọn tuổi/prefix bất đồng bộ, không chính xác giây và không giữ data qua reset. S3 list+GET có cost/latency, phải bounded; RDS chỉ nâng cấp sau MVP khi có quyền/network/secret.
+Chưa bật cache theo nội dung hay quét cache toàn người dùng. TTL URL giới hạn bởi credential/session thực; expiresAt lọc lúc đọc, Lifecycle dọn tuổi/prefix bất đồng bộ, không chính xác giây và không giữ data qua reset. S3 list+GET có cost/latency, phải bounded; RDS chỉ nâng cấp sau MVP khi có quyền/network/secret.
 
 ## 6. Async Event, retry và recovery
 

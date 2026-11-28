@@ -11,6 +11,7 @@ from contextlib import contextmanager
 import getpass
 import hashlib
 import json
+import os
 import secrets
 import re
 import subprocess
@@ -25,12 +26,18 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 REGISTRY_SOURCE = ROOT / "backend/m2-trung-khang/config"
 REGISTRY_LAYER = ROOT / "backend/m3-trung-duc/common/python/tts_common"
-STATE_PATH = Path.home() / ".tts-azure.json"
-TRANSLATOR_STATE = Path.home() / ".tts-translator.json"
-TRANSLATOR_PARAMETER = "/tts/dev/azure-translator"
-TOKEN_PATH = Path.home() / ".tts-demo-token"
-PARAMETER = "/tts/dev/azure-speech"
-STACK = "tts-dev"
+SYDNEY_ACCOUNT = os.environ.get("TTS_SYDNEY_ACCOUNT", "")
+AWS_REGION = "ap-southeast-2" if SYDNEY_ACCOUNT else "us-east-1"
+ENV = "sydney" if SYDNEY_ACCOUNT else "dev"
+STACK = f"tts-{ENV}"
+STATE_DIR = Path.home() / f".tts-sydney-{SYDNEY_ACCOUNT}" if SYDNEY_ACCOUNT else Path.home()
+STATE_PATH = STATE_DIR / ".tts-azure.json"
+TRANSLATOR_STATE = STATE_DIR / ".tts-translator.json"
+TOKEN_PATH = STATE_DIR / ".tts-demo-token"
+PARAMETER_PREFIX = f"/tts/{ENV}/"
+PARAMETER = PARAMETER_PREFIX + "azure-speech"
+TRANSLATOR_PARAMETER = PARAMETER_PREFIX + "azure-translator"
+GEMINI_PARAMETER = PARAMETER_PREFIX + "gemini"
 PREFERRED = {
     "vi-VN": ("vi-VN-HoaiMyNeural", "vi-VN-NamMinhNeural"),
     "en-US": ("en-US-JennyNeural", "en-US-GuyNeural"),
@@ -59,7 +66,7 @@ def aws(*args, payload=None, parse_json=True):
         from botocore.exceptions import BotoCoreError, ClientError, ParamValidationError
 
         try:
-            client = boto3.client(args[0], region_name="us-east-1")
+            client = boto3.client(args[0], region_name=AWS_REGION)
             return getattr(client, args[1].replace("-", "_"))(**payload)
         except ParamValidationError as error:
             # Validation report có thể phản chiếu Value: chỉ hiện tên field thiếu/sai.
@@ -81,8 +88,8 @@ def aws(*args, payload=None, parse_json=True):
             message = " ".join(message.split())[:300]
             raise AwsError(code, message) from None
         except BotoCoreError:
-            raise RuntimeError("AWS SDK_CONNECTION_FAILED; kiểm tra phiên lab và kết nối CloudShell") from None
-    command = ["aws", *args, "--region", "us-east-1", "--output", "json", "--no-cli-pager"]
+            raise RuntimeError("AWS SDK_CONNECTION_FAILED; kiểm tra phiên CloudShell") from None
+    command = ["aws", *args, "--region", AWS_REGION, "--output", "json", "--no-cli-pager"]
     result = subprocess.run(command, text=True, capture_output=True)
     if result.returncode:
         # Không in stderr tùy ý: có thể chứa payload hoặc token trong các lệnh khác.
@@ -200,6 +207,18 @@ def configure_translator(region):
     print("PASS Azure Translator; key lưu riêng trong SSM. Chạy plan, xem changeset rồi apply.")
 
 
+def configure_gemini():
+    if not sys.stdin.isatty():
+        raise ValueError("Chạy trực tiếp trong terminal CloudShell để nhập key kín")
+    key = getpass.getpass("Dán key Gemini (không hiện), rồi Enter: ").strip()
+    if not key:
+        raise ValueError("Chưa nhập key")
+    aws("ssm", "put-parameter", payload={
+        "Name": GEMINI_PARAMETER, "Type": "SecureString", "Value": key, "Overwrite": True,
+    })
+    print(f"PASS lưu key Gemini trong SSM tại {GEMINI_PARAMETER}. Chưa gọi Gemini.")
+
+
 def translator_overrides():
     if not TRANSLATOR_STATE.exists():
         return {}
@@ -219,11 +238,17 @@ def registry_matches(state):
     return source
 
 
-def show_changes(change_set):
+def show_changes(change_set, depth=0):
     for item in change_set.get("Changes", []):
         resource = item["ResourceChange"]
-        print(resource["Action"], resource["LogicalResourceId"], resource["ResourceType"],
-              "replacement=" + resource.get("Replacement", "False"))
+        action, kind = resource["Action"], resource["ResourceType"]
+        replacement = resource.get("Replacement", "False")
+        print("  " * depth + action, resource["LogicalResourceId"], kind, "replacement=" + replacement)
+        protected = kind in {"AWS::CloudFormation::Stack", "AWS::S3::Bucket", "AWS::DynamoDB::Table", "AWS::CloudFront::Distribution"}
+        if (depth == 0 or protected) and (action == "Remove" or replacement == "True"):
+            raise ValueError("Changeset có xóa/thay tài nguyên: dừng để xem lại, chưa thực thi")
+        if nested_id := resource.get("ChangeSetId"):
+            show_changes(aws("cloudformation", "describe-change-set", "--change-set-name", nested_id), depth + 1)
 
 
 def current_stack():
@@ -236,13 +261,16 @@ def current_stack():
 
 
 def artifact_bucket(account):
-    bucket = f"tts-artifact-dev-{account}"
+    bucket = f"tts-artifact-{ENV}-{account}"
     try:
         aws("s3", "head-bucket", payload={"Bucket": bucket, "ExpectedBucketOwner": account})
     except AwsError as error:
         if error.code not in {"404", "NoSuchBucket", "NotFound"}:
             raise
-        aws("s3", "create-bucket", payload={"Bucket": bucket})
+        payload = {"Bucket": bucket}
+        if AWS_REGION != "us-east-1":
+            payload["CreateBucketConfiguration"] = {"LocationConstraint": AWS_REGION}
+        aws("s3", "create-bucket", payload=payload)
     return bucket
 
 
@@ -274,6 +302,8 @@ def ocr_overrides(enabled=None, model=None, daily_calls=None, parameter=None):
     if parameter is not None:
         if not re.fullmatch(r"/[A-Za-z0-9_./-]{1,200}", parameter):
             raise ValueError("Cần đường dẫn SSM của Gemini, không nhập API key vào lệnh plan")
+        if SYDNEY_ACCOUNT and not parameter.startswith(PARAMETER_PREFIX):
+            raise ValueError(f"SSM của Sydney cần nằm trong {PARAMETER_PREFIX}")
         result["GeminiApiParameterName"] = parameter
     return result
 
@@ -343,8 +373,15 @@ def clone_model_ready(stack, prefix):
 
 def plan(daily_char_limit=None, *, gemini_ocr=None, ocr_model=None, ocr_daily_calls=None, gemini_parameter=None,
          gemini_tts=None, tts_daily_calls=None, gemini_typo=None, gemini_model=None,
-         voice_clone=None, voice_clone_model_prefix=None, voice_clone_memory_mb=None):
+         gemini_translation=None, gemini_emotion=None, voice_clone=None, voice_clone_model_prefix=None,
+         voice_clone_memory_mb=None, enable_aws_services=False):
+    if enable_aws_services and not SYDNEY_ACCOUNT:
+        raise ValueError("Chỉ bật các dịch vụ AWS mới cho tài khoản Sydney qua TTS_SYDNEY_ACCOUNT")
     ocr = ocr_overrides(gemini_ocr, ocr_model, ocr_daily_calls, gemini_parameter)
+    if gemini_translation is not None:
+        ocr["GeminiTranslationEnabled"] = gemini_translation
+    if gemini_emotion is not None:
+        ocr["GeminiEmotionEnabled"] = gemini_emotion
     if gemini_typo is not None:
         if gemini_typo not in {"true", "false"}:
             raise ValueError("--gemini-typo phải là true hoặc false")
@@ -367,7 +404,7 @@ def plan(daily_char_limit=None, *, gemini_ocr=None, ocr_model=None, ocr_daily_ca
             raise ValueError("--voice-clone phải là true hoặc false")
         ocr["VoiceCloneEnabled"] = voice_clone
     if voice_clone_model_prefix is not None:
-        if not re.fullmatch(r"[A-Za-z0-9/_-]{1,180}", voice_clone_model_prefix) or ".." in voice_clone_model_prefix:
+        if not re.fullmatch(r"[A-Za-z0-9/_.-]{1,180}", voice_clone_model_prefix) or ".." in voice_clone_model_prefix:
             raise ValueError("Prefix model VieNeu không hợp lệ")
         ocr["VoiceCloneModelPrefix"] = voice_clone_model_prefix.strip("/")
     if voice_clone_memory_mb is not None:
@@ -379,6 +416,8 @@ def plan(daily_char_limit=None, *, gemini_ocr=None, ocr_model=None, ocr_daily_ca
     state = read_state()
     registry = registry_matches(state)
     stack = current_stack()
+    if stack and stack["StackStatus"] == "REVIEW_IN_PROGRESS":
+        stack = None
     if stack and stack["StackStatus"] not in {"CREATE_COMPLETE", "UPDATE_COMPLETE", "UPDATE_ROLLBACK_COMPLETE"}:
         raise ValueError("Stack chưa sẵn sàng; kiểm tra CloudFormation Events, không tự xóa hoặc tạo lại")
     change_type = "UPDATE" if stack else "CREATE"
@@ -395,9 +434,11 @@ def plan(daily_char_limit=None, *, gemini_ocr=None, ocr_model=None, ocr_daily_ca
         raise ValueError("Cần --gemini-parameter trỏ tới SSM chứa key trước khi bật Gemini TTS")
     if gemini_typo == "true" and not (gemini_parameter or previous.get("GeminiApiParameterName")):
         raise ValueError("Cần --gemini-parameter trỏ tới SSM chứa key trước khi bật sửa chính tả")
+    if "true" in (gemini_translation, gemini_emotion) and not (gemini_parameter or previous.get("GeminiApiParameterName")):
+        raise ValueError("Cần --gemini-parameter trỏ tới SSM chứa key Gemini trước khi bật dịch hoặc sắc thái")
 
     account = aws("sts", "get-caller-identity")["Account"]
-    work = Path.home() / "tts-sandbox"
+    work = STATE_DIR / ("artifacts" if SYDNEY_ACCOUNT else "tts-sandbox")
     work.mkdir(exist_ok=True)
     packaged = work / "azure-packaged.yaml"
     bucket = artifact_bucket(account)
@@ -406,6 +447,10 @@ def plan(daily_char_limit=None, *, gemini_ocr=None, ocr_model=None, ocr_daily_ca
         aws("cloudformation", "package", "--template-file", str(template),
             "--s3-bucket", bucket, "--output-template-file", str(packaged), parse_json=False)
     overrides = {"TtsProvider": "azure", "AzureSpeechRegion": state["region"], "TtsApiParameterName": PARAMETER}
+    if SYDNEY_ACCOUNT:
+        overrides.update(Env=ENV, CreateExecutionRoles="true")
+    if enable_aws_services:
+        overrides["EnableAwsServices"] = "true"
     overrides.update(translator_overrides())
     overrides.update(ocr)
     if daily_char_limit is not None:
@@ -415,11 +460,14 @@ def plan(daily_char_limit=None, *, gemini_ocr=None, ocr_model=None, ocr_daily_ca
                    for p in stack.get("Parameters", []) if p["ParameterKey"] not in overrides] if stack else
                   [{"ParameterKey": "DemoToken", "ParameterValue": demo_token()}])
     parameters.extend({"ParameterKey": key, "ParameterValue": value} for key, value in overrides.items())
+    state = {"region": state["region"], "parameter": PARAMETER}
+    save_json(STATE_PATH, state)
     change_name = f"azure-switch-{time.time_ns()}"
     result = aws("cloudformation", "create-change-set", payload={
         "StackName": STACK, "ChangeSetName": change_name, "ChangeSetType": change_type,
         "TemplateBody": packaged.read_text(encoding="utf-8"), "Parameters": parameters,
-        "Capabilities": ["CAPABILITY_AUTO_EXPAND"],
+        "Capabilities": ["CAPABILITY_IAM", "CAPABILITY_AUTO_EXPAND"],
+        **({"IncludeNestedStacks": True} if SYDNEY_ACCOUNT else {}),
     })
     arn = result["Id"]
     try:
@@ -434,9 +482,6 @@ def plan(daily_char_limit=None, *, gemini_ocr=None, ocr_model=None, ocr_daily_ca
         raise
     changes = aws("cloudformation", "describe-change-set", "--change-set-name", arn)
     show_changes(changes)
-    if any(c["ResourceChange"]["Action"] == "Remove" or c["ResourceChange"].get("Replacement") == "True"
-           for c in changes.get("Changes", [])):
-        raise ValueError("Changeset có xóa/thay tài nguyên: dừng để xem lại, chưa thực thi")
     state.update(changeSet=arn, registryHash=hashlib.sha256(registry).hexdigest(),
                  stackId=changes["StackId"], changeType=change_type)
     save_json(STATE_PATH, state)
@@ -454,31 +499,35 @@ def apply():
         raise ValueError("Changeset không còn hợp lệ; chạy plan lại")
     show_changes(changes)
     aws("cloudformation", "execute-change-set", "--change-set-name", state["changeSet"])
-    print("Đang chờ stack tts-dev…", flush=True)
+    print(f"Đang chờ stack {STACK}…", flush=True)
     waiter = "stack-create-complete" if state.get("changeType") == "CREATE" else "stack-update-complete"
     aws("cloudformation", "wait", waiter, "--stack-name", STACK)
-    print("PASS cập nhật stack. Chạy: bash deployment/scripts/sandbox.sh web")
+    print("PASS cập nhật stack.")
     status()
 
 
 def status():
-    for name in ("tts-synthesize-dev", "tts-voices-dev", "tts-submit-dev"):
+    region = read_state()["region"]
+    for handler in ("synthesize", "voices", "submit"):
+        name = f"tts-{handler}-{ENV}"
         config = aws("lambda", "get-function-configuration", "--function-name", name,
                      "--query", "{State:State,Update:LastUpdateStatus,Vars:Environment.Variables}")
         env = config.get("Vars", {})
         print(name, config.get("State"), config.get("Update"), env.get("TTS_PROVIDER"), env.get("AZURE_SPEECH_REGION"))
         if config.get("State") != "Active" or config.get("Update") != "Successful":
             raise ValueError("Lambda chưa sẵn sàng; kiểm tra trạng thái cập nhật")
-        if env.get("TTS_PROVIDER") != "azure" or env.get("AZURE_SPEECH_REGION") != read_state()["region"]:
+        if env.get("TTS_PROVIDER") != "azure" or env.get("AZURE_SPEECH_REGION") != region:
             raise ValueError("Các Lambda chưa cùng cấu hình Azure")
     print("PASS ba Lambda dùng cùng provider và vùng. Còn cần thử tạo MP3 trên web.")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("action", choices=("configure", "configure-translator", "plan", "apply", "status"))
-    parser.add_argument("--region", default="eastasia", help="Vùng Azure; AWS luôn us-east-1")
+    parser.add_argument("action", choices=("configure", "configure-translator", "configure-gemini", "plan", "apply", "status"))
+    parser.add_argument("--region", default="eastasia", help="Vùng của resource Azure")
     parser.add_argument("--daily-char-limit", type=int, help="Chỉ dùng với plan; ghi đè quota TTS/ngày trong changeset, không tự apply")
+    parser.add_argument("--enable-aws-services", action="store_true",
+                        help="Chỉ dùng với plan Sydney; bật API Gateway, Polly và DynamoDB")
     parser.add_argument("--gemini-ocr", choices=("true", "false"), help="Chỉ dùng với plan; bật/tắt đọc ảnh qua backend")
     parser.add_argument("--ocr-model", help="Model Gemini dành riêng cho đọc ảnh")
     parser.add_argument("--ocr-daily-calls", type=int, help="Giới hạn lượt đọc trang/ngày, từ 1 đến 10.000")
@@ -486,6 +535,8 @@ def main():
     parser.add_argument("--gemini-tts", choices=("true", "false"), help="Chỉ dùng với plan; bật/tắt Gemini tạo giọng")
     parser.add_argument("--gemini-typo", choices=("true", "false"), help="Chỉ dùng với plan; bật/tắt gợi ý sửa chính tả")
     parser.add_argument("--gemini-model", help="Model Gemini cho sửa chính tả và các tính năng văn bản")
+    parser.add_argument("--gemini-translation", choices=("true", "false"), help="Chỉ dùng với plan; bật/tắt API dịch Gemini")
+    parser.add_argument("--gemini-emotion", choices=("true", "false"), help="Chỉ dùng với plan; bật/tắt nhận diện sắc thái")
     parser.add_argument("--tts-daily-calls", type=int, help="Hạn mức request Gemini TTS/ngày, gồm từng đoạn và retry")
     parser.add_argument("--voice-clone", choices=("true", "false"), help="Bật/tắt VieNeu nhại giọng trong changeset; model phải có sẵn trong JobsBucket")
     parser.add_argument("--voice-clone-model-prefix", help="Prefix model riêng trong JobsBucket, không phải nội dung WAV")
@@ -493,20 +544,33 @@ def main():
     args = parser.parse_args()
     if args.daily_char_limit is not None and args.action != "plan":
         parser.error("--daily-char-limit chỉ dùng với plan")
-    if args.action != "plan" and any(value is not None for value in (args.gemini_ocr, args.ocr_model, args.ocr_daily_calls, args.gemini_parameter, args.gemini_tts, args.tts_daily_calls, args.gemini_typo, args.gemini_model, args.voice_clone, args.voice_clone_model_prefix, args.voice_clone_memory_mb)):
+    if args.action != "plan" and (args.enable_aws_services or any(value is not None for value in (
+        args.gemini_ocr, args.ocr_model, args.ocr_daily_calls, args.gemini_parameter, args.gemini_tts, args.tts_daily_calls,
+        args.gemini_typo, args.gemini_model, args.gemini_translation, args.gemini_emotion, args.voice_clone,
+        args.voice_clone_model_prefix, args.voice_clone_memory_mb,
+    ))):
         parser.error("Các tùy chọn tính năng chỉ dùng với plan")
     try:
+        if SYDNEY_ACCOUNT:
+            if not re.fullmatch(r"[0-9]{12}", SYDNEY_ACCOUNT):
+                raise ValueError("TTS_SYDNEY_ACCOUNT cần là AWS Account ID gồm 12 chữ số")
+            if aws("sts", "get-caller-identity")["Account"] != SYDNEY_ACCOUNT:
+                raise ValueError("CloudShell chưa đăng nhập đúng tài khoản Sydney")
+            STATE_DIR.mkdir(mode=0o700, exist_ok=True)
         if args.action == "configure":
             configure(args.region)
         elif args.action == "configure-translator":
             configure_translator(args.region)
+        elif args.action == "configure-gemini":
+            configure_gemini()
         elif args.action == "plan":
             plan(args.daily_char_limit, gemini_ocr=args.gemini_ocr, ocr_model=args.ocr_model,
                  ocr_daily_calls=args.ocr_daily_calls, gemini_parameter=args.gemini_parameter,
                  gemini_tts=args.gemini_tts, tts_daily_calls=args.tts_daily_calls,
                  gemini_typo=args.gemini_typo, gemini_model=args.gemini_model,
+                 gemini_translation=args.gemini_translation, gemini_emotion=args.gemini_emotion,
                  voice_clone=args.voice_clone, voice_clone_model_prefix=args.voice_clone_model_prefix,
-                 voice_clone_memory_mb=args.voice_clone_memory_mb)
+                 voice_clone_memory_mb=args.voice_clone_memory_mb, enable_aws_services=args.enable_aws_services)
         else:
             {"apply": apply, "status": status}[args.action]()
     except urllib.error.HTTPError as error:

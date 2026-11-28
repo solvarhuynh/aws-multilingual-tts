@@ -46,7 +46,7 @@ test("Sidebar FLIP: đảo chiều và dọn chuyển động", async (suite) =>
     const [collapsed, setCollapsed] = useState(false);
     const motion = useSidebarMotion(() => setCollapsed((value) => !value), reduced);
     return React.createElement("div", { ref: motion.ref, "data-collapsed": String(collapsed),
-      style: { "--sidebar-duration": "380ms", "--sidebar-ease": "ease-out" } },
+      style: { "--sidebar-duration": ".38s", "--sidebar-ease": "ease-out" } },
     React.createElement("aside", null,
       React.createElement("div", { className: "sidebar-glass", "data-box": "glass", style: { borderRadius: collapsed ? "36px" : "30px" } }),
       React.createElement("div", { className: "sidebar-content" },

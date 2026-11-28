@@ -1,6 +1,12 @@
 import { useEffect, useRef } from "react";
 import { flushSync } from "react-dom";
 
+function durationMs(value: string) {
+  const duration = parseFloat(value);
+  if (!Number.isFinite(duration) || duration < 0) return 380;
+  return value.endsWith("ms") ? duration : value.endsWith("s") ? duration * 1000 : 380;
+}
+
 export function useSidebarMotion(toggle: () => void, reduced: boolean) {
   const ref = useRef<HTMLDivElement>(null);
   const running = useRef<Animation[]>([]);
@@ -38,7 +44,7 @@ export function useSidebarMotion(toggle: () => void, reduced: boolean) {
     stop();
     flushSync(toggle);
     const style = getComputedStyle(root);
-    const options: KeyframeAnimationOptions = { duration: parseFloat(style.getPropertyValue("--sidebar-duration")) || 380,
+    const options: KeyframeAnimationOptions = { duration: durationMs(style.getPropertyValue("--sidebar-duration").trim()),
       easing: style.getPropertyValue("--sidebar-ease").trim() || "ease-out", fill: "both" };
     root.setAttribute("data-sidebar-moving", "");
     const animations = nodes.flatMap((node, index) => {

@@ -65,7 +65,6 @@ export function usePlayback(
     setElapsed(0);
     setSpeechProgress(0);
     setDuration(0);
-    syncMedia();
     const audio = audioRef.current;
     return () => {
       session.current++;
@@ -75,7 +74,7 @@ export function usePlayback(
         window.speechSynthesis.cancel();
       }
     };
-  }, [source, stop, syncMedia]);
+  }, [source, stop]);
 
   useEffect(() => {
     if (audioRef.current) audioRef.current.volume = volume;
@@ -114,10 +113,14 @@ export function usePlayback(
       try {
         await audio.play();
         if (session.current !== currentSession && audio !== audioRef.current) audio.pause();
-      } catch {
+      } catch (error) {
         if (session.current !== currentSession) return;
         updatePlaying(false);
-        latest.current.notify("Không phát được âm thanh. Hãy mở lại bản thu để lấy link mới.", true);
+        if (error instanceof DOMException && error.name === "NotAllowedError") {
+          latest.current.notify("Trình duyệt yêu cầu bấm Phát trên thanh âm thanh.");
+        } else if (!audio.error) {
+          latest.current.notify("Không phát được âm thanh. Vui lòng thử lại.", true);
+        }
       } finally {
         if (session.current === currentSession) updateLoading(false);
       }
@@ -245,7 +248,7 @@ export function usePlayback(
     onError: () => {
       updatePlaying(false);
       updateLoading(false);
-      if (item?.audioUrl) latest.current.notify("Không tải được âm thanh. Hãy mở lại bản thu để lấy link mới.", true);
+      if (item?.audioUrl) latest.current.notify("Không tải được âm thanh. Bấm Phát để tải lại bản thu.", true);
     },
   };
 

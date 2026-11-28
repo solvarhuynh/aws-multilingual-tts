@@ -11,7 +11,8 @@ test("Luồng tạo giọng và dữ liệu đến không đúng thứ tự", as
   const languages = [{ lang: "vi-VN", voices: [{ id: "Linh", gender: "F" }], provider: "azure", engine: null },
     { lang: "en-US", voices: [{ id: "English", gender: "F", styles: ['cheerful', 'sad'], styleIntensityRange: [0.1, 2] }], provider: "azure", engine: null, translationEnabled: true, autoEmotionEnabled: true },
     { lang: "en-US", voices: [{ id: "GeminiVoice", gender: "F" }], provider: "gemini", engine: null },
-    { lang: "vi-VN", voices: [{ id: "GeminiVi", gender: "F", styles: ['cheerful'] }], provider: "gemini", engine: null }];
+    { lang: "vi-VN", voices: [{ id: "GeminiVi", gender: "F", styles: ['cheerful'] }], provider: "gemini", engine: null },
+    { lang: "en-US", voices: [{ id: "Joanna", gender: "F" }], provider: "polly", engine: "standard" }];
   let studio, revision = 0, checked = [], submitted = [], notices = [];
   const correction = (text) => ({ status: "checked", language: "vi-VN", hasTypos: true, originalText: text,
     correctedText: "tôi muốn nghe", changes: [{ from: "toi", to: "tôi", start: 0, end: 3 }] });
@@ -63,6 +64,16 @@ test("Luồng tạo giọng và dữ liệu đến không đúng thứ tự", as
       assert.equal(checked.length, 0);
       assert.equal(submitted.length, 1);
       assert.equal(submitted[0].style, 'cheerful');
+    });
+    await suite.test('gửi nguồn Polly và giọng đã chọn dù Azure có cùng ngôn ngữ', async () => {
+      await mount('Welcome to the speech studio.', null, false);
+      await act(async () => { studio.setProvider('polly'); await settle(); });
+      await act(async () => { studio.chooseVoice('en-US', 'Joanna'); await settle(); });
+      await act(async () => { await studio.generate(); });
+      assert.equal(submitted.length, 1);
+      assert.equal(submitted[0].provider, 'polly');
+      assert.equal(submitted[0].voice, 'Joanna');
+      assert.equal(submitted[0].lang, 'en-US');
     });
     await suite.test('Azure và Gemini cùng tuân theo công tắc kiểm tra chính tả', async () => {
       for (const [provider, voice] of [['azure', 'English'], ['gemini', 'GeminiVoice']]) {

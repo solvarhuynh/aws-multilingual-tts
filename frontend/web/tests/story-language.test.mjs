@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { environment } from './environment.mjs';
+import { environment, settle, waitForUi } from './environment.mjs';
 import React, { act } from 'react';
-import { settle } from './environment.mjs';
 
 test('project Audio Truyện lưu trạng thái chờ, xác nhận nguồn và giữ backup', async () => {
   const env = await environment();
@@ -52,6 +51,7 @@ test('chương đầu phải xác nhận ngôn ngữ trước khi cập nhật p
     Object.defineProperty(input, 'files', { configurable: true, value: [file] });
     await act(async () => { input.dispatchEvent(new env.win.Event('change', { bubbles: true })); await settle(); });
     const save = () => [...env.mount.querySelectorAll('button')].find(button => button.textContent.includes('Lưu 1 chương'));
+    await waitForUi(save, 'Chưa hiện bản xem trước sau khi nhập chương');
     assert.equal(save().disabled, true);
     assert.match(env.mount.textContent, /Dự đoán: Tiếng Việt/);
     const confirm = [...env.mount.querySelectorAll('button')].find(button => button.textContent.includes('Xác nhận ngôn ngữ'));

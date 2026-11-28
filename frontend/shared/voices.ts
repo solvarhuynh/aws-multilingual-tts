@@ -9,6 +9,10 @@ export const providerName = (id?: string) => providerNames[id ?? ''] ?? id ?? ''
 export const voiceGender = (gender: string) => gender === 'F' ? 'Nữ' : gender === 'M' ? 'Nam' : 'Giọng đọc';
 export const providerOptions = (languages: CatalogLanguage[]) => [...new Set(languages.map(l => l.provider))].map(value => ({ value, label: providerName(value) }));
 
+export function synthesisProvider(provider?: string) {
+  return provider === 'gemini' || provider === 'vieneu' || provider === 'polly' ? { provider } : {};
+}
+
 export function catalogLanguages(value: unknown, maxChars: number, strictLimit = false): CatalogLanguage[] {
   const fail = () => { throw new Error('Danh sách giọng đọc chưa hợp lệ.'); };
   if (!record(value) || !Array.isArray(value.languages)) return fail();

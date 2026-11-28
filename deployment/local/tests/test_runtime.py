@@ -1,6 +1,7 @@
 import contextlib
 import io
 import json
+import os
 from pathlib import Path
 import struct
 import tempfile
@@ -51,18 +52,18 @@ class RuntimeTests(unittest.TestCase):
         from providers.azure import OPENER
         self.request = stack.enter_context(patch.object(OPENER, 'open', side_effect=AssertionError('Network forbidden')))
 
-    def call(self, method, path, body=None):
+    def call(self, method, path, body=None, query=None, token='fixture-demo'):
         result = self.runtime.router.handler({
-            'rawPath': path, 'requestContext': {'http': {'method': method}},
-            'headers': {'X-Demo-Token': 'fixture-demo'},
+            'version': '2.0', 'rawPath': path, 'requestContext': {'http': {'method': method}},
+            'headers': {'X-Demo-Token': token}, 'queryStringParameters': query,
             'body': json.dumps(body) if body else None,
         }, server.LocalContext())
         return result['statusCode'], json.loads(result['body'])
 
-    def synthesize(self):
+    def synthesize(self, **overrides):
         status, job = self.call('POST', '/synthesize', {
             'text': 'Nội dung fixture riêng tư.', 'lang': 'vi-VN',
-            'voice': 'vi-VN-HoaiMyNeural', 'speed': 0.9,
+            'voice': 'vi-VN-HoaiMyNeural', 'speed': 0.9, **overrides,
         })
         self.assertEqual(status, 202)
         deadline = time.monotonic() + 5
@@ -110,6 +111,65 @@ class RuntimeTests(unittest.TestCase):
         result = self.synthesize()
         self.assertEqual(result['status'], 'DONE')
         self.assertEqual(self.request.call_count, 1)
+
+    def test_polly_mp3_and_dynamodb_jobs_share_existing_s3_history(self):
+        import boto3
+        from providers import polly
+        from tts_common import db, job_table
+
+        self.request.side_effect = None
+        self.request.return_value = self.response()
+        legacy = self.synthesize()['jobId']
+        self.assertEqual(self.call('GET', '/voices', token='wrong')[0], 401)
+        self.assertFalse(any(p['id'] == 'polly' for p in self.call('GET', '/voices')[1]['providers']))
+
+        table = boto3.resource('dynamodb').create_table(
+            TableName='tts-jobs-sydney', BillingMode='PAY_PER_REQUEST',
+            KeySchema=[{'AttributeName': 'userId', 'KeyType': 'HASH'}, {'AttributeName': 'jobId', 'KeyType': 'RANGE'}],
+            AttributeDefinitions=[{'AttributeName': field, 'AttributeType': 'S'} for field in ('userId', 'jobId')],
+        )
+        self.addCleanup(job_table.table.cache_clear)
+        mp3 = self.response()
+        audio_bytes = mp3.getvalue()
+        with patch.dict(os.environ, {'POLLY_ENABLED': 'true'}), \
+                patch.object(self.runtime.config, 'JOBS_TABLE', table.name), \
+                patch.object(polly, 'polly_client') as client:
+            client.return_value.synthesize_speech.return_value = {'AudioStream': mp3}
+            catalog = self.call('GET', '/voices')[1]
+            entry = next(group for group in catalog['providers'] if group['id'] == 'polly')
+            self.assertTrue(entry['enabled'])
+            result = self.synthesize(text='Welcome & enjoy.', lang='en-US', voice='Joanna', provider='polly')
+            self.assertEqual((result['status'], result['provider'], result['engine']), ('DONE', 'polly', 'standard'))
+            client.return_value.synthesize_speech.assert_called_once_with(
+                Engine='standard', LanguageCode='en-US', VoiceId='Joanna',
+                Text='<speak><prosody rate="90%">Welcome &amp; enjoy.</prosody></speak>',
+                TextType='ssml', OutputFormat='mp3', SampleRate='22050',
+            )
+            job_id = result['jobId']
+            key = {'userId': 'demo', 'jobId': job_id}
+            metadata = table.get_item(Key=key)['Item']
+            self.assertEqual((metadata['status'], metadata['provider']), ('DONE', 'polly'))
+            self.assertGreater(metadata['expiresAt'], time.time())
+            self.assertTrue(result['audioUrl'])
+            audio = self.runtime.s3.get_object(Bucket=self.runtime.config.AUDIO_BUCKET, Key=metadata['audioKey'])
+            self.assertEqual(audio['Body'].read(), audio_bytes)
+            self.assertEqual(self.runtime.s3.list_objects_v2(
+                Bucket=self.runtime.config.JOBS_BUCKET, Prefix=f'jobs/demo/{job_id}',
+            )['KeyCount'], 0)
+            first = self.call('GET', '/history', query={'limit': '1'})[1]
+            self.assertEqual(first['items'][0]['jobId'], job_id)
+            second = self.call('GET', '/history', query={'limit': '1', 'cursor': first['nextCursor']})[1]
+            self.assertEqual(second['items'][0]['jobId'], legacy)
+            self.assertEqual(self.call('GET', '/stats')[1]['totalJobs'], 2)
+
+            current = db._read('demo', job_id)
+            db._write(current, audioKey=metadata['audioKey'])
+            with self.assertRaises(db.JobConflict):
+                db._write(current, status='FAILED')
+            self.assertEqual(self.call('DELETE', '/history/' + job_id), (200, {'deleted': True}))
+            self.assertNotIn('Item', table.get_item(Key=key))
+            self.assertEqual(self.call('GET', '/jobs/' + job_id)[0], 404)
+            self.assertEqual(self.call('GET', '/jobs/' + legacy)[0], 200)
 
     def test_story_cover_uses_local_moto_bridge_not_aws_s3_url(self):
         image = png_cover()

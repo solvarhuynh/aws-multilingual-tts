@@ -2,11 +2,12 @@ import { useRef, useState, type CSSProperties } from "react";
 
 const clamp = (value: number) => Math.min(1, Math.max(0, value));
 
-export default function PreferenceSwitch({ checked, onChange, label, descriptionId }: {
+export default function PreferenceSwitch({ checked, onChange, label, descriptionId, disabled }: {
   checked: boolean;
   onChange: (checked: boolean) => void;
   label: string;
   descriptionId?: string;
+  disabled?: boolean;
 }) {
   const [position, setPosition] = useState<number | null>(null);
   const gesture = useRef<{ id: number; x: number; from: number; travel: number; moved: boolean } | null>(null);
@@ -17,7 +18,7 @@ export default function PreferenceSwitch({ checked, onChange, label, description
     ignoreClick.current = true;
     setPosition(null);
   }
-  return <button type="button" role="switch" className="preference-switch"
+  return <button type="button" role="switch" className="preference-switch" disabled={disabled}
     aria-checked={checked} aria-label={label} aria-describedby={descriptionId}
     data-dragging={position !== null ? "" : undefined}
     style={{ "--switch-position": position ?? Number(checked) } as CSSProperties}
@@ -25,7 +26,7 @@ export default function PreferenceSwitch({ checked, onChange, label, description
       if (gesture.current || !event.isPrimary || event.button !== 0) return;
       ignoreClick.current = false;
       gesture.current = { id: event.pointerId, x: event.clientX, from: Number(checked),
-        travel: Math.max(1, event.currentTarget.clientWidth - event.currentTarget.clientHeight), moved: false };
+        travel: Math.max(1, event.currentTarget.offsetWidth - event.currentTarget.offsetHeight), moved: false };
       event.currentTarget.setPointerCapture?.(event.pointerId);
     }}
     onPointerMove={(event) => {
@@ -46,7 +47,6 @@ export default function PreferenceSwitch({ checked, onChange, label, description
         const next = clamp(start.from + (event.clientX - start.x) / start.travel) > .5;
         if (next !== checked) onChange(next);
       }
-      if (event.currentTarget.hasPointerCapture?.(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
     }}
     onPointerCancel={cancel} onLostPointerCapture={cancel}
     onClick={(event) => {

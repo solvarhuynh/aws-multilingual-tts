@@ -26,6 +26,7 @@ import { base64Bytes, checkedText, extractDocument, MAX_FILE_BYTES } from '../li
 import { DEFAULT_SPEED, languageNames, MAX_CHARS, MAX_SPEED, MIN_SPEED, number, samples, validate, type Correction, type EditorMode, type Input, type Recording } from '../lib/model';
 import { checkedDocument, MAX_DOCUMENT_CHARS, OCR_LANGUAGES, splitDocument, wordCount } from '../../../shared/documents';
 import { expressionHint, expressionOptions } from '../../../shared/expression';
+import { synthesisProvider } from '../../../shared/voices';
 import { markTtsDone, ttsNow, ttsTiming } from '../../../shared/tts-performance';
 import { correctionNotice as correctionFailureNotice, skippableCorrection } from '../../../shared/correction-check';
 import { detectLanguage, type LanguageDetection } from '../lib/language-detection';
@@ -165,7 +166,7 @@ function ComposeBody({ keyboard }: { keyboard: { visible: boolean; height: numbe
   const setStyleIntensity = (intensity: number) => setExpressionSelection(previous => ({ ...previous, key: expressionKey, intensity }));
   const styleOptions = expressionOptions(availableVoice?.styles, voiceLanguage?.autoEmotionEnabled);
   const style = styleOptions.some(item => item.value === selectedStyle) ? selectedStyle : 'neutral';
-  const expression = { ...(style === 'neutral' ? {} : { style, ...(styleIntensity !== 1 ? { styleIntensity } : {}) }), ...(voiceLanguage?.provider === 'gemini' || voiceLanguage?.provider === 'vieneu' ? { provider: voiceLanguage.provider } : {}) };
+  const expression = { ...(style === 'neutral' ? {} : { style, ...(styleIntensity !== 1 ? { styleIntensity } : {}) }), ...synthesisProvider(voiceLanguage?.provider) };
   const previewKey = (index: number, source: string, sourceLang = lang) => JSON.stringify([index, source, sourceLang, target]);
   const approvalKey = (index: number, source: string, sourceLang = lang) => JSON.stringify([previewKey(index, source, sourceLang), selectedTargetVoice, speed, expression, voiceClone]);
   const finish = () => { locked.current = false; submitting.current = false; setBusy(false); setChecking(false); setStage(''); };
@@ -263,7 +264,7 @@ function ComposeBody({ keyboard }: { keyboard: { visible: boolean; height: numbe
     try { checkedDocument(draft); } catch (reason) { setError((reason as Error).message); return; }
     const activeParts = splitDocument(draft, activeLanguage?.maxChars ?? MAX_CHARS);
     const activeExpression = activeVoice === (mode === 'translation' ? selectedTargetVoice : voice)
-      ? expression : activeLanguage?.provider === 'gemini' || activeLanguage?.provider === 'vieneu' ? { provider: activeLanguage.provider } : {};
+      ? expression : synthesisProvider(activeLanguage?.provider);
     const activeClone = activeLanguage?.provider === 'vieneu' ? { voiceProfileId: activeVoice, voiceClone } : {};
     const input: Input = { text: activeParts[index] ?? '', lang: sourceLang, voice: activeVoice, speed, translateTo: mode === 'translation' ? target : null, ...activeExpression, ...activeClone };
     const invalid = validate(input);
@@ -304,7 +305,7 @@ function ComposeBody({ keyboard }: { keyboard: { visible: boolean; height: numbe
     const activeVoice = mode === 'translation' ? selectedTargetVoice
       : activeLanguage?.voices.some(item => item.id === voice) ? voice : activeLanguage?.voices[0]?.id ?? '';
     const activeExpression = activeVoice === (mode === 'translation' ? selectedTargetVoice : voice)
-      ? expression : activeLanguage?.provider === 'gemini' || activeLanguage?.provider === 'vieneu' ? { provider: activeLanguage.provider } : {};
+      ? expression : synthesisProvider(activeLanguage?.provider);
     const activeClone = activeLanguage?.provider === 'vieneu' ? { voiceProfileId: activeVoice, voiceClone } : {};
     if (mode === 'speech' && !checkSpelling) {
       const inputs = activeParts.map((text, index) => ({ index, input: { text, lang: sourceLang, voice: activeVoice, speed, translateTo: null, ...activeExpression, ...activeClone } })).filter(({ input }) => input.text.trim());

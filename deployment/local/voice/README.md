@@ -34,7 +34,11 @@ VOICE_CLONE_MODEL_DIR=deployment/local/voice/model/hf-cache/hub/models--pnnbao-u
 VOICE_CLONE_CACHE_DIR=deployment/local/voice/model/hf-cache
 ```
 
-Khởi động lại `npm run dev`, nhập `DEMO_TOKEN` trong Cài đặt, rồi vào **Chọn giọng đọc → Nguồn giọng đọc → VieNeu · Nhại giọng**. Web nhận MP3/WAV 3–60 giây, tối đa 10 MiB; chuẩn hóa mẫu thành WAV PCM 16 kHz mono. API lưu toàn bộ WAV, còn VieNeu v3 Turbo tự dùng tối đa 8 giây đầu khi suy luận. Tệp dài hơn 60 giây báo rõ vượt thời lượng. Dùng mẫu sạch, ít nhiễu và chỉ một người nói. Thẻ giọng mang tên bạn nhập xuất hiện sau khi lưu. Không huấn luyện model riêng cho từng user. VieNeu hiện chỉ đọc tiếng Việt trực tiếp, không dịch và không dùng sắc thái Azure/Gemini.
+Khởi động lại `npm run dev`, nhập `DEMO_TOKEN` trong Cài đặt, rồi vào **Giọng đọc → Nguồn giọng đọc → VieNeu · Nhại giọng**.
+
+1. Chọn **Thu âm** và cấp quyền micro. Nói rõ ít nhất 3 giây. Bộ thu tự dừng sau 8 giây. Trên trình duyệt máy chạy dev, mở web bằng `http://127.0.0.1:5173`. Trên điện thoại, dùng app Expo Go hoặc mở web qua HTTPS để thu.
+2. Nghe lại mẫu, nhập tên và xác nhận quyền sử dụng giọng. Lưu để giọng xuất hiện trong danh sách. Nếu dùng tệp có sẵn, web nhận MP3/WAV 3–60 giây, tối đa 10 MiB, còn app nhận WAV PCM tối đa 2 MiB.
+3. Vào **Tạo giọng đọc**, chọn nguồn **VieNeu · Nhại giọng** và chọn giọng vừa lưu để đọc một đoạn tiếng Việt. Model dùng tối đa 8 giây đầu của mẫu để tạo MP3.
 
 ## Nội dung thư mục
 

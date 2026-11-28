@@ -42,9 +42,9 @@ Các mục trên có regression tests. Không giảm validation hoặc sửa tes
 
 ## Đường cấu hình và triển khai
 
-File gốc là [deployment/template.yaml](../../deployment/template.yaml); không có stack upload/OCR mới. CodeUri/ContentUri/Location của sáu template được parse và kiểm tồn tại cục bộ. Common Layer vẫn do M3 cung cấp; bảy public paths, worker EventInvokeConfig và provider Azure mặc định giữ nguyên.
+File gốc là [deployment/template.yaml](../../../deployment/template.yaml); không có stack upload/OCR mới. CodeUri/ContentUri/Location của sáu template được parse và kiểm tồn tại cục bộ. Common Layer vẫn do M3 cung cấp; bảy public paths, worker EventInvokeConfig và provider Azure mặc định giữ nguyên.
 
-**Quota còn là điều kiện để tạo hết tài liệu dài.** Mặc định `DailyCharLimit=6000` áp cho scope demo dùng chung. Nhập được 80.000 ký tự không có nghĩa server cho tạo hết trong ngày. [azure.py](../../deployment/scripts/azure.py) bổ sung `plan --daily-char-limit N`: kiểm số nguyên dương, đưa quota vào changeset, không tự apply. Không truyền flag thì CREATE dùng default, UPDATE giữ quota trước đó. Chưa gọi script này với AWS thật trong đợt sửa.
+**Quota còn là điều kiện để tạo hết tài liệu dài.** Mặc định `DailyCharLimit=6000` áp cho scope demo dùng chung. Nhập được 80.000 ký tự không có nghĩa server cho tạo hết trong ngày. [azure.py](../../../deployment/scripts/azure.py) bổ sung `plan --daily-char-limit N`: kiểm số nguyên dương, đưa quota vào changeset, không tự apply. Không truyền flag thì CREATE dùng default, UPDATE giữ quota trước đó. Chưa gọi script này với AWS thật trong đợt sửa.
 
 Khi nhóm giao phiên lab: thống nhất N theo quota Azure còn lại và số người demo, review changeset, apply bởi người được giao, build/upload web, bind app với Outputs/token thật. Thử câu ngắn trước, rồi tài liệu 2–3 phần, quota exhaustion và retry cùng key. Sau reset phải kiểm lại bucket/prefix/Layer/function name/key reference.
 
@@ -86,7 +86,7 @@ Khi nhóm giao phiên lab: thống nhất N theo quota Azure còn lại và số
 
 ## Kiểm chứng và giới hạn kết luận
 
-Lệnh và số test cuối cùng được ghi trong [CHANGELOG M5](CHANGELOG.md). Backend tests dùng fake AWS/provider, frontend tests dùng DOM/fake OCR; thêm thử browser thật bằng fixture tự tạo không chứa dữ liệu riêng. OCR ảnh Việt/Anh nhận đúng câu mẫu, PDF chữ/PDF scan trích đủ câu mẫu, DOCX 18.000 từ không cắt mất; không suy chất lượng OCR mọi tài liệu từ câu mẫu.
+Lệnh và số test cuối cùng được ghi trong [CHANGELOG M5](../CHANGELOG.md). Backend tests dùng fake AWS/provider, frontend tests dùng DOM/fake OCR; thêm thử browser thật bằng fixture tự tạo không chứa dữ liệu riêng. OCR ảnh Việt/Anh nhận đúng câu mẫu, PDF chữ/PDF scan trích đủ câu mẫu, DOCX 18.000 từ không cắt mất; không suy chất lượng OCR mọi tài liệu từ câu mẫu.
 
 Npm audit dependency production web/app báo 0 lỗ hổng tại thời điểm chạy. Kiểm mẫu AWS/Gemini/private-key trong file tracked không phát hiện hit; đây không phải audit bí mật toàn lịch sử Git. Sáu template parse được và đường đóng gói tồn tại; chưa có SAM CLI/cfn-lint trên máy nên chưa `sam validate/build` hoặc schema lint đầy đủ.
 

@@ -4,10 +4,22 @@ __pycache__/
 .venv/
 venv/
 
-# Node
+# Node và Expo
 node_modules/
 dist/
 build/
+*.tsbuildinfo
+/frontend/app/.expo/
+/frontend/app/web-build/
+/frontend/app/expo-env.d.ts
+/frontend/app/ios/
+/frontend/app/android/
+/frontend/app/**/.kotlin/
+/frontend/app/.metro-health-check*
+/frontend/app/**/*.orig.*
+npm-debug.*
+yarn-debug.*
+yarn-error.*
 
 # SAM
 .aws-sam/
@@ -15,11 +27,16 @@ build/
 # Bí mật
 .env
 .env.*
+/frontend/app/**/.env*.local
 !frontend/web/.env.example
 !frontend/app/.env.example
 !deployment/local/.env.example
 *.pem
 *.key
+*.jks
+*.p8
+*.p12
+*.mobileprovision
 .aws/
 credentials
 .tts-demo-token
@@ -28,24 +45,33 @@ credentials
 # Kết quả test
 *.mp3
 backend/*/tests/out/
+playwright-report/
+test-results/
 
 # IDE và hệ điều hành
 .idea/
 .DS_Store
 Thumbs.db
 GUIDE.md
+/frontend/**/references/
+/frontend/**/*.mp4
+/frontend/**/*.MP4
+/frontend/**/PhanCong*.pdf
+/frontend/**/*plan*.pdf
 
 # Dữ liệu catalog sinh khi thử local
 deployment/local/data/
 
-# Bộ OCR/PDF sinh từ prepare; không đưa model/WASM vào Git
+# Bộ OCR/PDF sinh từ prepare
 frontend/.cache/
 frontend/web/public/ocr/
 frontend/web/public/pdf/
 frontend/app/public/ocr/
 frontend/app/public/pdf/
+frontend/app/assets/generated/
+frontend/web/**/release/
 
-story/
+/story/
 
 # VieNeu model, voice sample, virtualenv, cache and generated audio
 /voice-local/

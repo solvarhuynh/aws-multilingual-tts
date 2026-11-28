@@ -6,7 +6,7 @@
 
 ## Phạm vi và bàn giao
 
-Nhận handler contract/tên Lambda từ M2/M3/M5 và domain/header từ M4. Bàn giao URL/router policy, Parameters/Outputs và kết quả kiểm quyền. Root `deployment/template.yaml`, `deployment/samconfig.toml` và `deployment/config/settings.json` do M1 điều phối.
+Nhận handler contract/tên Lambda từ M2/M3/M5 và domain/header từ M4. Bàn giao URL/router policy, Parameters/Outputs và kết quả kiểm quyền. M1 điều phối `deployment/template.yaml` và `deployment/samconfig.toml`. [Hướng dẫn và nghiệm thu HTTP API Sydney](../../docs/AWS-SYDNEY.md)
 
 | File/thư mục trong module | Làm việc gì |
 |---|---|
@@ -48,7 +48,7 @@ Thực hiện theo gate trong AGENTS. Các kiểm thử AWS/provider, deploy và
 ### SB-M1-02 — Di trú region và root IaC dùng role hiện hữu
 
 - **Phụ trách:** M1 Minh Lý. **Giai đoạn:** Gate 1.
-- **Cần có trước:** SB-M1-01; Outputs M3/M2/M5/M4. **Mã nguồn:** deployment/template.yaml, deployment/samconfig.toml, deployment/config/settings.json, backend/m1-minh-ly/infra/api-security.yaml.
+- **Cần có trước:** SB-M1-01; Outputs M3/M2/M5/M4. **Mã nguồn:** deployment/template.yaml, deployment/samconfig.toml, backend/m1-minh-ly/infra/api-security.yaml.
 - **Cách làm:** Đổi region/runtime wiring sau Gate 0; explicit Role ARN; kiểm transform không sinh IAM/API Gateway; tách Parameters/Outputs từng module. **CLI/test khi được duyệt:** sam validate --lint; sam build sau implementation; T2-01 nếu duyệt.
 - **Đầu ra:** Root stack us-east-1, existing role, no unsupported services. **Bằng chứng:** Transformed resources/changeset và stack sau deploy được duyệt. Tách local mock với sandbox verified.
 - **Rủi ro / khôi phục:** Config cũ deploy nhầm → review region; rollback code/changeset trước execute.

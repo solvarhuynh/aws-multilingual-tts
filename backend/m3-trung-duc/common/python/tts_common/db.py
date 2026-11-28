@@ -1,7 +1,4 @@
-"""Lưu job dạng JSON trên S3, mỗi job một file.
-
-S3 không có transaction nên mọi cập nhật dùng CAS: chỉ ghi nếu ETag chưa đổi.
-"""
+"""Job repository: DynamoDB phiên bản số hoặc S3 ETag theo nơi tạo job."""
 
 import calendar
 import hashlib
@@ -39,6 +36,7 @@ class StoredJob:
 
     data: dict
     etag: str
+    in_table: bool = False
 
 
 @dataclass(frozen=True)
@@ -78,32 +76,58 @@ def _key(user_id, job_id):
 
 
 def _read(user_id, job_id):
-    """Đọc job kèm ETag; không có file thì trả None."""
+    key = _key(user_id, job_id)
+    if config.JOBS_TABLE:
+        from . import job_table
+        data = job_table.read(user_id, job_id)
+        if data is not None:
+            return StoredJob(data, str(data["version"]), in_table=True)
     client = aws.s3()
     try:
-        response = client.get_object(Bucket=config.JOBS_BUCKET, Key=_key(user_id, job_id))
+        response = client.get_object(Bucket=config.JOBS_BUCKET, Key=key)
     except client.exceptions.NoSuchKey:
         return None
-    return StoredJob(json.loads(response["Body"].read()), response["ETag"])
+    try:
+        return StoredJob(json.loads(response["Body"].read()), response["ETag"])
+    finally:
+        response["Body"].close()
 
 
-def _list_job_ids(user_id):
-    """Đọc danh sách mã job trong scope, giới hạn số trang để chi phí có trần."""
+def _s3_job_keys(user_id, max_pages):
     client = aws.s3()
     prefix = f"{config.JOBS_PREFIX}{user_id}/"
     options = {"Bucket": config.JOBS_BUCKET, "Prefix": prefix}
-    job_ids = []
-    for _ in range(MAX_LIST_PAGES):
+    for _ in range(max_pages):
         response = client.list_objects_v2(**options)
         for item in response.get("Contents", []):
-            job_id = item["Key"][len(prefix):].removesuffix(".json")
-            if JOB_ID_PATTERN.fullmatch(job_id):
-                job_ids.append(job_id)
+            key = item.get("Key", "")
+            yield key[len(prefix):-5] if key.startswith(prefix) and key.endswith(".json") else ""
         if not response.get("IsTruncated"):
-            return job_ids
-        options["ContinuationToken"] = response["NextContinuationToken"]
-    # S3 lists oldest timestamp keys first. A partial scan would hide newer jobs.
+            return
+        token = response.get("NextContinuationToken")
+        if not token:
+            raise JobScanLimitExceeded
+        options["ContinuationToken"] = token
     raise JobScanLimitExceeded
+
+
+def _job_candidates(user_id, limit, max_pages):
+    if config.JOBS_TABLE:
+        from . import job_table
+        yield from job_table.ids(user_id, limit + 1)
+    yield from _s3_job_keys(user_id, max_pages)
+
+
+def list_job_ids(user_id, limit=5000, max_pages=MAX_LIST_PAGES):
+    if not isinstance(user_id, str) or not USER_ID_PATTERN.fullmatch(user_id):
+        raise ValueError("Scope không hợp lệ")
+    ids = set()
+    for index, job_id in enumerate(_job_candidates(user_id, limit, max_pages)):
+        if index >= limit:
+            raise JobScanLimitExceeded
+        if JOB_ID_PATTERN.fullmatch(job_id):
+            ids.add(job_id)
+    return sorted(ids, reverse=True)
 
 
 def _write(job, **changes):
@@ -114,6 +138,8 @@ def _write(job, **changes):
         "version": job.data.get("version", 0) + 1,
         "updatedAt": _timestamp(),
     }
+    if job.in_table:
+        return _put_table(data, int(job.etag))
     client = aws.s3()
     try:
         response = client.put_object(
@@ -129,6 +155,15 @@ def _write(job, **changes):
             raise JobConflict from None
         raise
     return StoredJob(data, response["ETag"])
+
+
+def _put_table(data, previous_version=None):
+    from . import job_table
+    try:
+        job_table.put(data, previous_version)
+    except job_table.VersionConflict:
+        raise JobConflict from None
+    return StoredJob(data, str(data["version"]), in_table=True)
 
 
 def _unclaimable_reason(data, now):
@@ -196,7 +231,7 @@ def fail_job(job, message, *, error_code=None, retryable=False, retry_after_seco
 
 def create_job(user_id, text, lang, voice, speed, translate_to=None, provider=None, engine=None, job_id=None,
                style=None, style_intensity=1.0, story_context=None, voice_profile_id=None, voice_clone=None):
-    """Tạo job PENDING; If-None-Match chặn ghi đè nếu trùng mã."""
+    """Tạo job PENDING bằng thao tác ghi có điều kiện."""
     job_id = job_id if job_id is not None else make_job_id()
     if not are_valid_ids(user_id, job_id):
         raise ValueError("Mã job không hợp lệ")
@@ -233,14 +268,17 @@ def create_job(user_id, text, lang, voice, speed, translate_to=None, provider=No
         **({"storyContext": story_context} if story_context else {}),
         **({"voiceProfileId": voice_profile_id, "voiceClone": voice_clone} if voice_profile_id else {}),
     }
-    aws.s3().put_object(
-        Bucket=config.JOBS_BUCKET,
-        Key=_key(user_id, job_id),
-        Body=json.dumps(data, ensure_ascii=False).encode("utf-8"),
-        ContentType="application/json",
-        ServerSideEncryption="AES256",
-        IfNoneMatch="*",
-    )
+    if config.JOBS_TABLE:
+        _put_table(data)
+    else:
+        aws.s3().put_object(
+            Bucket=config.JOBS_BUCKET,
+            Key=_key(user_id, job_id),
+            Body=json.dumps(data, ensure_ascii=False).encode("utf-8"),
+            ContentType="application/json",
+            ServerSideEncryption="AES256",
+            IfNoneMatch="*",
+        )
     return data
 
 
@@ -375,7 +413,7 @@ def fail_stale_job(user_id, job_id, message):
 
 def list_jobs(user_id, limit=20, cursor=None):
     """Liệt kê job mới nhất trước; trả (items, nextCursor), cursor là jobId cuối đã xem."""
-    job_ids = sorted(_list_job_ids(user_id), reverse=True)
+    job_ids = list_job_ids(user_id)
     if cursor:
         job_ids = [job_id for job_id in job_ids if job_id < cursor]
     now = int(time.time())
@@ -402,7 +440,14 @@ def delete_job(user_id, job_id):
         job = _write(job, deleting=True)
     storage.delete_audio(storage.audio_key(user_id, job_id))
     storage.delete_parts(user_id, job_id)
-    aws.s3().delete_object(Bucket=config.JOBS_BUCKET, Key=_key(user_id, job_id))
+    if job.in_table:
+        from . import job_table
+        try:
+            job_table.delete(user_id, job_id, int(job.etag))
+        except job_table.VersionConflict:
+            raise JobConflict from None
+    else:
+        aws.s3().delete_object(Bucket=config.JOBS_BUCKET, Key=_key(user_id, job_id))
 
 
 def _usage_key():
@@ -410,18 +455,22 @@ def _usage_key():
     return f"usage/{time.strftime('%Y-%m-%d', time.gmtime())}.json"
 
 
-def _change_usage(delta, limit=None):
-    """Đổi bộ đếm ký tự bằng CAS; vượt limit thì trả False, không ghi."""
+def reserve_chars(chars):
+    """Giữ chỗ trong trần ngày bằng CAS; vượt trần hoặc tranh chấp liên tục thì trả False."""
     client = aws.s3()
     key = _usage_key()
     for _ in range(MAX_USAGE_ATTEMPTS):
         try:
             response = client.get_object(Bucket=config.JOBS_BUCKET, Key=key)
-            used, condition = json.loads(response["Body"].read())["chars"], {"IfMatch": response["ETag"]}
+            try:
+                used = json.loads(response["Body"].read())["chars"]
+            finally:
+                response["Body"].close()
+            condition = {"IfMatch": response["ETag"]}
         except client.exceptions.NoSuchKey:
             used, condition = 0, {"IfNoneMatch": "*"}
-        total = max(0, used + delta)
-        if limit is not None and total > limit:
+        total = max(0, used + chars)
+        if total > config.DAILY_CHAR_LIMIT:
             return False
         try:
             client.put_object(
@@ -439,11 +488,6 @@ def _change_usage(delta, limit=None):
     return False
 
 
-def reserve_chars(chars):
-    """Giữ chỗ trong trần ngày trước khi tạo job; đầy hoặc tranh chấp liên tục thì trả False."""
-    return _change_usage(chars, config.DAILY_CHAR_LIMIT)
-
-
 def remaining_chars():
     """Estimate only; reserve_chars is the authoritative CAS quota check."""
     client = aws.s3()
@@ -456,13 +500,3 @@ def remaining_chars():
     finally:
         response["Body"].close()
     return max(0, config.DAILY_CHAR_LIMIT - used)
-
-
-def refund_chars(chars):
-    """Trả lại phần đã giữ khi job không được gửi đi; thất bại chỉ làm trần chặt hơn."""
-    _change_usage(-chars)
-
-
-def find_cached(text_hash):
-    """Cache theo nội dung chưa bật ở MVP nên không có kết quả."""
-    return None

@@ -27,6 +27,9 @@ def get_provider(entry: dict, timeout: float, style=None, style_intensity=1.0, *
         )
     if entry.get("provider") == "gemini":
         return GeminiTTSProvider(entry["languageCode"], timeout, style, style_intensity)
+    if entry.get("provider") == "polly":
+        from .polly import PollyProvider
+        return PollyProvider(entry["languageCode"], timeout)
     if entry.get("provider") == "vieneu":
         from tts_common import voice_profiles
         from .vieneu import VieNeuProvider

@@ -218,11 +218,11 @@ class Runtime:
         if os.environ.get('AWS_LAMBDA_FUNCTION_NAME'):
             raise ValueError('Local runner không được chạy trong Lambda.')
         # Moto phải khởi động trước mọi AWS client; không lấy credentials thật.
-        self.stack.enter_context(mock_aws(config={'core': {'service_whitelist': ['s3', 'ssm']}}))
+        self.stack.enter_context(mock_aws(config={'core': {'service_whitelist': ['s3', 'ssm', 'dynamodb']}}))
         env = {
             'AWS_DEFAULT_REGION': 'us-east-1', 'AWS_REGION': 'us-east-1',
             'AWS_IGNORE_CONFIGURED_ENDPOINT_URLS': 'true',
-            'AWS_EC2_METADATA_DISABLED': 'true', 'TTS_PROVIDER': 'azure',
+            'AWS_EC2_METADATA_DISABLED': 'true', 'TTS_PROVIDER': 'azure', 'POLLY_ENABLED': 'false',
             'AZURE_SPEECH_REGION': self.values['AZURE_SPEECH_REGION'],
             'AZURE_TRANSLATOR_REGION': self.values['AZURE_TRANSLATOR_REGION'],
             'TTS_API_PARAMETER_NAME': '/local/azure-speech',
@@ -266,7 +266,7 @@ class Runtime:
             if self.values[key]:
                 parameters.put_parameter(Name=name, Value=self.values[key], Type='SecureString')
         overrides = {
-            'JOBS_BUCKET': 'tts-local-jobs', 'AUDIO_BUCKET': 'tts-local-audio', 'JOBS_PREFIX': 'jobs/',
+            'JOBS_BUCKET': 'tts-local-jobs', 'AUDIO_BUCKET': 'tts-local-audio', 'JOBS_PREFIX': 'jobs/', 'JOBS_TABLE': None,
             'SYNTH_FUNCTION_NAME': 'local-worker', 'MAX_CHARS': int(self.values['MAX_CHARS']),
             'CHUNK_SIZE': 1500, 'DAILY_CHAR_LIMIT': int(self.values['DAILY_CHAR_LIMIT']),
         }

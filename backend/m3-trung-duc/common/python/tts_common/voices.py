@@ -8,6 +8,12 @@ from pathlib import Path
 REGISTRY_PATH = Path(__file__).with_name("voices.json")
 GEMINI_REGISTRY_PATH = Path(__file__).with_name("voices.gemini.json")
 GEMINI_MODEL = "gemini-3.8-flash-tts"
+POLLY_STANDARD_VOICES = {
+    "en-US": ("Tiếng Anh (Mỹ)", (("Joanna", "F"), ("Joey", "M"))),
+    "en-AU": ("Tiếng Anh (Úc)", (("Nicole", "F"), ("Russell", "M"))),
+    "ja-JP": ("Tiếng Nhật", (("Mizuki", "F"), ("Takumi", "M"))),
+    "ko-KR": ("Tiếng Hàn", (("Seoyeon", "F"),)),
+}
 GEMINI_STYLES = {
     "cheerful": "Cheerful, smiling and warm, without exaggeration.",
     "excited": "Excited and energetic, with lively intonation.",
@@ -49,18 +55,35 @@ def gemini_registry():
             for lang, name in catalog["_languages"].items()}
 
 
+def polly_enabled():
+    return os.environ.get("POLLY_ENABLED") == "true"
+
+
+def polly_registry():
+    return {
+        lang: {"provider": "polly", "engine": "standard", "languageCode": lang,
+               "name": name, "speedRange": [0.7, 1.2],
+               "voices": [{"id": voice, "gender": gender, "styles": []} for voice, gender in voices]}
+        for lang, (name, voices) in POLLY_STANDARD_VOICES.items()
+    }
+
+
 def load_registry(path=None, *, provider=None) -> dict:
     """Trả nội dung registry; file thiếu hoặc hỏng thì raise OSError, ValueError."""
     if path is not None:
         return json.loads(path.read_text(encoding="utf-8"))
     configured = os.environ.get("TTS_PROVIDER", "elevenlabs")
-    if provider is not None and provider not in {configured, "gemini"}:
+    if provider is not None and provider not in {configured, "gemini", "polly"}:
         raise ValueError("PROVIDER_NOT_ENABLED")
     provider = provider or configured
     if provider == "gemini":
         if gemini_settings() is None:
             raise ValueError("GEMINI_TTS_NOT_CONFIGURED")
         return gemini_registry()
+    if provider == "polly":
+        if not polly_enabled():
+            raise ValueError("POLLY_NOT_CONFIGURED")
+        return polly_registry()
     if provider not in {"elevenlabs", "azure"}:
         raise ValueError("Unsupported TTS_PROVIDER")
     path = REGISTRY_PATH if provider == "elevenlabs" else REGISTRY_PATH.with_name("voices.azure.json")

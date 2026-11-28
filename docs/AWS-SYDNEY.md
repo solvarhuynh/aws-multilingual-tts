@@ -1,0 +1,189 @@
+# Triển khai và nghiệm thu AWS Sydney
+
+Bản cập nhật ngày 28/11/2026 đưa ba dịch vụ bắt buộc của đề bài vào stack `tts-sydney`. Đợt cập nhật đã ghi nhận stack `UPDATE_COMPLETE`, API Gateway và CloudFront trả catalog Azure/Polly, bảng DynamoDB `ACTIVE`. Nhóm còn cần tạo và nghe một bản thu Polly mới, sau đó đối chiếu item DynamoDB và MP3 trong S3. [Bằng chứng triển khai](../frontend/CHANGELOG.md#2026-11-28--triển-khai-bản-liquid-glass-lên-sydney) · [Các bước nghiệm thu](#4-nghiệm-thu-và-chia-việc)
+
+## 1. Luồng chạy và các phần đã đổi
+
+```text
+Web hoặc app → CloudFront → API Gateway HTTP API → Lambda router
+                                       ├─ Tạo job → DynamoDB → Lambda worker → Polly → S3 MP3
+                                       └─ Đọc job và lịch sử → DynamoDB hoặc S3 → URL phát có hạn
+```
+
+| Phần | Thay đổi trên Sydney | Người kiểm |
+| --- | --- | --- |
+| HTTP API | `tts-http-api-sydney` dùng payload Lambda 2.0. CloudFront chuyển `/synthesize`, `/voices`, `/jobs/{id}`, `/history` và `/history/{id}` sang API Gateway. Các route vẫn xác thực `X-Demo-Token`. | M1, M4 |
+| Tổng hợp giọng | Thêm Amazon Polly Standard, xuất MP3 22,05 kHz. Catalog đưa ra Anh Mỹ, Anh Úc, Nhật và Hàn. Giọng dùng thử là Joanna (`en-US`). Tiếng Việt tiếp tục dùng Azure Speech hoặc Gemini TTS. | M2 |
+| Dữ liệu | `tts-jobs-sydney` ghi metadata của các job mới từ mọi nguồn giọng. Khóa gồm `userId` và `jobId`. Mỗi lần cập nhật kiểm `version`. Job cũ tiếp tục đọc và cập nhật ở S3. | M3 |
+| Điều phối | Submit giữ HTTP `202`, chạy worker bất đồng bộ và giữ giới hạn ký tự hiện có. Lịch sử và thống kê đọc chung hai nơi lưu. | M5 |
+| Phát và hosting | MP3 vẫn ở S3 private. API tạo URL có thời hạn khi đọc job. Web và app gửi `provider: "polly"` khi người dùng chọn Amazon Polly. | M4 |
+
+Polly có danh sách giọng theo engine và vùng. Bản này chọn Standard ở Sydney. Nguồn đọc Polly hỗ trợ tốc độ, dùng sắc thái tự nhiên. Audio Truyện tiếp tục dùng Azure hoặc Gemini theo luồng hiện có. [Giọng Standard và vùng hỗ trợ](https://docs.aws.amazon.com/polly/latest/dg/standard-voices.html) · [Giới hạn SynthesizeSpeech](https://docs.aws.amazon.com/polly/latest/APIReference/API_SynthesizeSpeech.html)
+
+CloudFront tiếp tục đưa dịch, OCR, thống kê, Audio Truyện và hồ sơ giọng qua Lambda Function URL có OAC. Azure Speech là nguồn mặc định. Các key Azure và Gemini vẫn đọc từ SSM phía backend. Bản cập nhật giữ mã demo và tham số nguồn giọng của stack hiện có. AWS Academy vẫn dùng cấu hình `us-east-1`, S3 JSON và role của Lab. `EnableAwsServices` mặc định `false`.
+
+Bảng DynamoDB dùng on-demand và TTL `expiresAt`. Item có các cột trạng thái, provider, ngôn ngữ, giọng, số ký tự, khóa MP3 và `payload` riêng chứa nội dung job để worker xử lý. Cấu hình hiện tại giữ job/audio khoảng 30 ngày. API lọc job đã hết hạn trước khi DynamoDB hoặc S3 dọn dữ liệu. Các bộ đếm hạn mức, dữ liệu Audio Truyện, hồ sơ giọng và khóa idempotency vẫn ở S3. [DynamoDB TTL](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/TTL.html)
+
+Về dọn repo, đã bỏ `deployment/config/settings.json` vì runtime lấy cấu hình từ SAM và biến môi trường, bỏ bốn biến cấu hình cũ chưa có luồng sử dụng, và dùng chung cách liệt kê job giữa lịch sử và thống kê. Nguồn triển khai nằm trong [root SAM](../deployment/template.yaml) và các template `infra/` của từng module. Hướng dẫn Azure chi tiết vẫn ở [AZURE-SPEECH.md](AZURE-SPEECH.md).
+
+## 2. Chuẩn bị CloudShell
+
+1. Mở **AWS Console → Asia Pacific (Sydney) → CloudShell** trong tài khoản dự án. Dùng một người phụ trách chạy changeset. Các thành viên khác có thể nghiệm thu qua CloudFront bằng mã demo hoặc dùng quyền AWS được cấp theo phần việc. Giữ mật khẩu tài khoản gốc và key dịch vụ ở người quản lý.
+2. Mở thư mục gốc của bản mã mới có `deployment/template.yaml` và `deployment/scripts/demo.sh`. Gói Sydney tạo trước thay đổi này cần được thay bằng bản có tùy chọn `--with-aws-services`.
+
+Nếu dùng ZIP, upload qua **Actions → Upload file** rồi giải nén như dưới đây. Đổi `tts-sydney-moi.zip` thành tên file đã upload. Thư mục dự án là thư mục có `deployment/`. CloudShell có thể dọn `/tmp` giữa các phiên.
+
+```bash
+TTS_SOURCE=$(mktemp -d /tmp/tts-sydney.XXXXXX)
+unzip -q "$HOME/tts-sydney-moi.zip" -d "$TTS_SOURCE"
+cd "$TTS_SOURCE"
+```
+
+Khai báo tài khoản bằng lệnh dưới đây. Đổi `ACCOUNT_ID_CUA_NHOM` thành đúng 12 chữ số của tài khoản dự án. Các script đối chiếu STS với giá trị này trước khi làm việc.
+
+```bash
+export TTS_SYDNEY_ACCOUNT=ACCOUNT_ID_CUA_NHOM
+export AWS_REGION=ap-southeast-2 AWS_DEFAULT_REGION=ap-southeast-2 AWS_PAGER=""
+aws sts get-caller-identity --query Account --output text
+node --version
+python3 -c 'import boto3'
+bash deployment/scripts/demo.sh --help
+```
+
+Khi chỉ cập nhật backend, cần AWS CLI và Python có boto3. Bước đóng gói Gemini TTS hoặc VieNeu cần quyền tải dependency và đủ dung lượng tạm. Khi build web cần Node 22.13 trở lên. Nếu CloudShell dùng Node cũ, cài/chọn Node 22 rồi chạy lại `node --version`. [Công cụ CloudShell](https://docs.aws.amazon.com/cloudshell/latest/userguide/vm-specs.html) · [Node.js trên Amazon Linux 2023](https://docs.aws.amazon.com/linux/al2023/ug/nodejs.html)
+
+```bash
+sudo dnf install -y nodejs22 nodejs22-npm
+sudo alternatives --set node /usr/bin/node-22
+node --version
+```
+
+Chạy lệnh chỉ đọc sau khi muốn xác nhận stack đang ở trạng thái có thể cập nhật. Stack hiện hữu thường là `CREATE_COMPLETE` hoặc `UPDATE_COMPLETE`. Nếu account là Free Plan, phần **Billing and Cost Management** hiển thị ngày và credit còn lại. Free Plan tối đa sáu tháng và kết thúc sớm nếu dùng hết credit. [Thời hạn AWS Free Plan](https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/free-tier-plans.html)
+
+```bash
+aws cloudformation describe-stacks --stack-name tts-sydney \
+  --query 'Stacks[0].StackStatus' --output text
+```
+
+### Giữ cấu hình Azure hiện có
+
+Trong cùng CloudShell, trạng thái deploy và mã demo nằm ở `~/.tts-sydney-ACCOUNT_ID/`. Khi chuyển sang thư mục source mới, nếu đã có catalog hợp lệ từ bản đã cấu hình, copy **hai file catalog** dưới đây từ thư mục source cũ. Catalog chỉ chứa dữ liệu giọng công khai. Thay đường dẫn `/tmp/THU_MUC_CU` bằng thư mục thực.
+
+```bash
+TTS_OLD_SOURCE=/tmp/THU_MUC_CU
+for tts_catalog in \
+  backend/m2-trung-khang/config/voices.azure.json \
+  backend/m3-trung-duc/common/python/tts_common/voices.azure.json
+do
+  cp "$TTS_OLD_SOURCE/$tts_catalog" "$tts_catalog" || break
+done
+```
+
+Nếu state/catalog cũ thiếu hoặc sai vùng, chạy `configure` trong CloudShell và nhập Azure Speech Key 1 tại prompt ẩn. Dùng đúng vùng Azure resource. Ví dụ `eastasia` dành cho resource East Asia, độc lập với vùng AWS Sydney. Với stack Sydney đã hoạt động, các key Translator/Gemini đang dùng được giữ khi cập nhật. Nếu dựng mới, cấu hình các dịch vụ tùy chọn theo hướng dẫn Azure trước khi bật cờ tương ứng. [Cấu hình Azure và Gemini](AZURE-SPEECH.md)
+
+```bash
+python3 deployment/scripts/azure.py configure --region eastasia
+```
+
+## 3. Áp dụng thay đổi
+
+### Cập nhật backend trước
+
+Chọn một lúc không có job đang xử lý. Lập changeset, xem dòng thay đổi ở từng nested stack, rồi thực thi sau khi xác nhận tài nguyên và tài khoản đúng. `plan` chuẩn bị gói triển khai và changeset. `apply` là bước bắt đầu thay đổi stack.
+
+```bash
+python3 deployment/scripts/azure.py plan --enable-aws-services
+```
+
+Đối chiếu changeset trong **CloudFormation → tts-sydney → Change sets**. Lần đầu bật dự kiến thêm HTTP API, routes, Lambda permission, log group và bảng DynamoDB. Lambda nhận env/quyền bổ sung. CloudFront distribution hiện có nhận origin và cache behaviors mới. Kiểm tra `WebBucket`, `JobsBucket`, `AudioBucket`, `Distribution` và `JobsTable` hiện hữu giữ nguyên, kể cả những dòng `Replacement=Conditional` nếu xuất hiện. Tài nguyên phiên bản như Lambda Layer có thể nhận phiên bản mới. [Xem changeset của nested stack](https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/change-sets-for-nested-stacks.html)
+
+```bash
+python3 deployment/scripts/azure.py apply
+```
+
+Đợi stack root và nested stack hoàn tất. Nếu `plan` báo không có thay đổi, chuyển sang kiểm Outputs. Lệnh sau chỉ in các giá trị công khai hoặc tên tài nguyên phục vụ nghiệm thu.
+
+```bash
+aws cloudformation describe-stacks --stack-name tts-sydney \
+  --query "Stacks[0].Outputs[?OutputKey=='WebDomain' || OutputKey=='HttpApiEndpoint' || OutputKey=='JobsTableName' || OutputKey=='AudioBucketName'].[OutputKey,OutputValue]" \
+  --output table
+```
+
+Khi bản web đã sẵn sàng, build và upload từ **cùng bản mã có phần gửi lựa chọn Polly**. Script dùng bucket, distribution và domain từ Outputs rồi đợi CloudFront làm mới cache.
+
+```bash
+bash deployment/scripts/sandbox.sh web
+bash deployment/scripts/demo.sh --check
+```
+
+### Cập nhật backend và web cùng một lượt
+
+Nếu đã có cấu hình nguồn giọng, có thể dùng lệnh dưới đây để lập changeset, xem danh sách thay đổi, xác nhận bằng `APPLY`, cập nhật stack và upload web. Dùng cách này khi bản web đã được duyệt.
+
+```bash
+bash deployment/scripts/demo.sh --with-aws-services
+```
+
+Với tài khoản dựng lần đầu và muốn bật cả Translator/Gemini, thêm `--azure-region eastasia --translator-region eastasia --with-gemini`, thay từng vùng theo resource của nhóm. Prompt lưu key vào SSM. Bước cấu hình Translator kiểm bằng một bản dịch ngắn; chỉ dùng các cờ đó khi cần cấu hình mới hoặc đổi key. VieNeu cần tải model vào JobsBucket trước khi bật theo hướng dẫn của M2. [Cấu hình nguồn giọng và dịch](AZURE-SPEECH.md) · [M2](../backend/m2-trung-khang/README.md)
+
+Bạn có thể kiểm bản frontend mới trên Mac trước khi thay web đang phục vụ. Lệnh dưới đây dùng API AWS chung cho web local và Expo Go. Thay domain bằng `WebDomain` của stack. Mã demo nhập riêng trên mỗi thiết bị tại **Cài đặt → Kết nối**. Lấy mã trong CloudShell bằng `bash deployment/scripts/sandbox.sh ma` và giữ trong nhóm.
+
+```bash
+npm run dev -- --api-url https://TEN-MIEN.cloudfront.net
+```
+
+## 4. Nghiệm thu và chia việc
+
+| Thành viên | Thao tác | Bằng chứng đạt |
+| --- | --- | --- |
+| M1 | Kiểm `HttpApiEndpoint`, route và log group `/aws/apigateway/tts-http-api-sydney`. | `/voices` sai mã trả `401`, mã hợp lệ trả `200`. Log có lượt `ANY /synthesize` trả `202` qua API Gateway. |
+| M2 | Trên web mở **Tạo giọng đọc**, chọn **Amazon Polly → Tiếng Anh (Mỹ) → Joanna**, nhập `This is the Sydney speech synthesis demo.` rồi tạo bản thu. | Job `DONE`, provider `polly`, engine `standard`. Nghe đủ câu và tải được MP3. |
+| M3 | Đối chiếu `jobId` vừa tạo tại DynamoDB và tệp trong `AudioBucketName`. Mở lại một bản thu cũ từ trước khi nâng cấp. | Job mới có item trong bảng, `audioKey` trỏ đúng MP3 S3 và bản cũ phát được qua lịch sử. |
+| M4 | Phát, tạm dừng, tua và tải trên web. Mở app với cùng API/mã demo. | Web và app cùng thấy bản thu mới, trình phát bắt đầu và tua tới đúng vị trí. |
+| M5 | Tạo một bản Azure tiếng Việt. Nếu Gemini đã bật, thử một bản ngắn từ nguồn đó. Kiểm lịch sử và luồng dịch/OCR đang dùng. | Cả job mới từ các nguồn đã bật và job cũ xuất hiện đúng. Lỗi provider hiển thị trạng thái lỗi thay vì báo có MP3. |
+
+M1 có thể đọc các lượt gần đây sau khi M2 tạo bản mẫu. Log thiết kế chỉ ghi request ID, route và trạng thái.
+
+```bash
+aws logs tail /aws/apigateway/tts-http-api-sydney --since 10m
+```
+
+Để kiểm metadata mà không in nội dung văn bản, điền `jobId` của bản mẫu vừa tạo vào `TTS_JOB_ID`. `audioKey` là khóa S3, dùng ở lệnh kế tiếp để kiểm kiểu và kích thước tệp. Chỉ giữ ID, trạng thái và các kết quả này trong bằng chứng nhóm.
+
+```bash
+TTS_JOB_ID=MA_JOB_MAU_VUA_TAO
+aws dynamodb get-item --table-name tts-jobs-sydney --consistent-read \
+  --key "{\"userId\":{\"S\":\"demo\"},\"jobId\":{\"S\":\"$TTS_JOB_ID\"}}" \
+  --projection-expression 'jobId,#state,provider,audioKey,version' \
+  --expression-attribute-names '{"#state":"status"}' --output json
+
+TTS_AUDIO_BUCKET=TEN_BUCKET_TU_OUTPUT
+TTS_AUDIO_KEY="audio/demo/$TTS_JOB_ID.mp3"
+aws s3api head-object --bucket "$TTS_AUDIO_BUCKET" --key "$TTS_AUDIO_KEY" \
+  --query '{Type:ContentType,Bytes:ContentLength}' --output table
+
+bash deployment/scripts/sandbox.sh audio
+```
+
+`PASS MP3 Range HTTP 206` xác nhận API cấp link phát có hỗ trợ tải từng phần cho một bản thu hoàn tất. Lượt này cần kết hợp với nghe trực tiếp bản Polly và đối chiếu đúng jobId ở DynamoDB. Nếu trả `SKIP`, tạo bản mẫu và đợi `DONE` rồi chạy lại. Sau khi ghi bằng chứng, có thể xóa **bản mẫu vừa tạo** qua lịch sử để kiểm dọn item DynamoDB và MP3.
+
+## 5. Khi có lỗi hoặc cập nhật lần sau
+
+| Hiện tượng | Cách xử lý |
+| --- | --- |
+| `AccessDenied` hoặc `CREATE_FAILED` | Mở **CloudFormation → Events** của root và nested stack lỗi. Ghi tên resource, action bị từ chối và vùng. `DescribeVoices` thành công chỉ chứng minh quyền gọi action đó. Cần thử tạo MP3 để xác minh quyền runtime của worker. |
+| `401` ở `/voices` | Kiểm URL CloudFront và mã ở **Cài đặt → Kết nối**. Dùng mã từ cùng stack `tts-sydney`. |
+| Catalog chưa có Amazon Polly | Kiểm Outputs có `HttpApiEndpoint` và `JobsTableName`. Xem `POLLY_ENABLED` ở `tts-voices-sydney` và `tts-synthesize-sydney` trong Lambda. Kiểm web đã build từ bản mã mới và CloudFront đã hoàn tất invalidation. |
+| Polly báo lỗi giọng hoặc ngôn ngữ | Thử Joanna với văn bản Anh Mỹ. Chọn tiếng Việt qua Azure hoặc Gemini. Kiểm engine Standard và vùng Sydney trước khi thử các giọng khác. |
+| Job `DONE` nhưng phát lỗi | Chạy kiểm `audio`, thử mở lại bản thu từ lịch sử để lấy URL mới. Kiểm S3 bằng `head-object`. Dùng jobId, HTTP status và log đã che thông tin để báo lỗi. |
+| Stack đã xong, upload web lỗi | Sửa Node hoặc dung lượng CloudShell rồi chạy lại `sandbox.sh web`. Cập nhật riêng web dùng cùng bucket/distribution của stack. |
+| Metadata DynamoDB đã có nhưng bản thu biến mất sau đổi cấu hình | Kiểm `JOBS_TABLE` ở các Lambda submit, worker, history và stats. Giữ `EnableAwsServices=true` cùng bảng đã tạo. Hạ về source trước tích hợp có thể làm API chỉ thấy job S3. |
+
+Sau khi bật trên Sydney, các changeset tiếp theo từ source mới giữ tham số stack đã lưu. Tiếp tục nâng cấp trên `tts-sydney` để giữ domain và dữ liệu. Bảng có chính sách giữ lại khi xóa/thay stack và có TTL để dọn item; việc xóa stack có thể làm mất kết nối đến bảng. Khi cập nhật thất bại, đọc Events và xử lý nguyên nhân trên stack hiện hữu. Push Git chỉ cập nhật mã nguồn; đợt này triển khai thủ công qua changeset hoặc lệnh upload web.
+
+## 6. Kiểm thử đã chạy local
+
+- Backend M1/M2/M3/M5 đạt tổng cộng 409 test. Bộ runtime local đạt 24 test. Luồng Sydney mô phỏng event HTTP API v2 và phản hồi Polly, dùng Moto cho DynamoDB/S3. Ca này kiểm cả bản cũ, CAS, lịch sử phân trang, thống kê và xóa bản thu.
+- Web build thành công và đạt 150 test. App qua typecheck, lint, 112 test và Expo export iOS/Android. Phần giao diện chỉ đổi dữ liệu gửi khi chọn nguồn giọng. Bố cục đang chỉnh ở Figma được làm độc lập.
+- `cfn-lint` đạt cho root và các template con ở `ap-southeast-2` và `us-east-1`. Changeset được kiểm local bằng fixture có nested stack.
+- Các lượt kiểm local dùng dữ liệu mẫu. Checklist ở mục 4 là phần còn lại để xác nhận dịch vụ thực và thiết bị thật.

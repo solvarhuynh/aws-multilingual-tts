@@ -7,7 +7,7 @@ registry; chưa có giọng nào thì trả 503 thay vì danh sách bịa. Modul
 import os
 from tts_common import config, voice_profiles
 from tts_common.errors import error_response, json_response, log_json
-from tts_common.voices import load_registry, gemini_registry, gemini_settings, GEMINI_MODEL
+from tts_common.voices import GEMINI_MODEL, gemini_registry, gemini_settings, load_registry, polly_enabled, polly_registry
 from tts_common.expression import auto_enabled
 from tts_common.utils import get_user_id
 
@@ -66,10 +66,17 @@ def handler(event, context):
                              "voices": clone_voices, "speedRange": [0.7, 1.2]}] if clone_enabled else []}
     if clone_enabled:
         languages.append(vieneu["languages"][0])
+    providers = [gemini, vieneu]
+    if polly_enabled():
+        polly = build_languages(polly_registry())
+        providers.append({"id": "polly", "name": "Amazon Polly", "enabled": True,
+                          "nativeEmotion": False, "languages": polly})
+        if not languages and not gemini["enabled"]:
+            languages = polly
     if not languages and gemini["enabled"]:
         languages = gemini["languages"]
     if not languages:
         return error_response(503, "VOICES_UNAVAILABLE", "Danh sách giọng đọc chưa sẵn sàng.")
-    return json_response(200, {"languages": languages, "providers": [gemini, vieneu], "limits": {"maxChars": config.MAX_CHARS},
+    return json_response(200, {"languages": languages, "providers": providers, "limits": {"maxChars": config.MAX_CHARS},
                                "features": {"translation": bool(os.environ.get("TRANSLATOR_API_PARAMETER_NAME")),
                                             "autoEmotion": auto_enabled(), "voiceClone": clone_enabled}})

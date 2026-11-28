@@ -1,5 +1,11 @@
 # CHANGELOG — M1
 
+## 2026-11-28 — Chuẩn bị triển khai Sydney
+
+- Sửa `AllowedPattern` của `VoiceCloneModelPrefix` ở root SAM và worker, đồng bộ bộ kiểm tra của script deploy. Kiểm local tái hiện lỗi với ZIP cũ, xác nhận giá trị mặc định có dấu chấm hợp lệ và kiểm toàn bộ default có `AllowedPattern`.
+- Thêm lựa chọn tài khoản cá nhân Sydney với stack, SSM và mã demo riêng. Root stack tạo bốn execution role theo chức năng khi triển khai Sydney. Cấu hình AWS Academy tiếp tục dùng LabRole. Worker dùng Output của Submit để liên kết async destination sau khi Lambda đích đã được tạo.
+- `cfn-lint` đạt cho root và template con ở `us-east-1` và `ap-southeast-2`. Suite M1/M2/M3/M5 đạt 42/115/67/183 ca, build web đạt. Chờ triển khai và nghiệm thu từ CloudShell của tài khoản đích.
+
 ## 2026-11-18 — Sắp xếp runtime local
 
 - Gom launcher `dev.py`/`dev.sh` vào `deployment/local/scripts/`; gom API, adapter ảnh bìa và tiện ích xoay Gemini vào `deployment/local/runtime/`. Cập nhật `npm run dev`, import và các hướng dẫn chạy để dùng đường dẫn mới; giữ nguyên `.env.local`, catalog, model và requirements ở các vị trí hiện hành.

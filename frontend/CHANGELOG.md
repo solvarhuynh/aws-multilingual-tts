@@ -1,5 +1,47 @@
 # CHANGELOG — M4
 
+## 2026-11-28 — Dọn repo và bàn giao bản cập nhật
+
+- Rút gọn README gốc để dẫn đến đúng hướng dẫn local, Sydney hoặc AWS Academy. Giữ banner và logo. Cập nhật trạng thái triển khai theo bằng chứng đã ghi và chuyển báo cáo OCR về thư mục tham khảo của M5.
+- Gom quy tắc ignore vào gốc repo. Bỏ script triển khai router độc lập đời cũ và giữ quy trình root SAM. File env thật, model và bản build được giữ ngoài Git.
+- Kiểm tra local đạt 695 ca (M1 44, M2 115, M3 67, M5 183, runtime 24, web 150, app 112). Build web, app typecheck/lint, Expo export iOS/Android, kiểm cú pháp shell và cfn-lint ở `us-east-1`/`ap-southeast-2` đều đạt. Vite còn cảnh báo kích thước bundle. Lượt bàn giao kiểm local, còn nghiệm thu bản Polly mới và thao tác app trên thiết bị thật thực hiện riêng.
+
+## 2026-11-28 — Triển khai bản Liquid Glass lên Sydney
+
+- Dùng bản nguồn `tts-sydney-liquid-glass-20261128.zip`. CloudFormation kiểm changeset và cập nhật `tts-sydney` thành `UPDATE_COMPLETE`. Web build cho CloudFront hiện có. Tải bốn asset thay đổi, giữ các asset của bản trước và cập nhật `index.html` sau cùng. CloudFront đã hoàn tất làm mới cache.
+- Xác minh index và các asset public khớp bản build. API Gateway có năm route, bảng `tts-jobs-sydney` ở trạng thái `ACTIVE`. CloudFront và API Gateway đều qua xác thực `/voices` và trả catalog Azure/Polly. CloudFront đọc được lịch sử hiện có.
+- Chromium kiểm trực tiếp URL CloudFront. Sidebar chạy 380 ms và nút gạt dùng được bằng nhấp cả hàng lẫn bàn phím. VieNeu còn tắt và JobsBucket chưa có model sẵn sàng. Chưa tạo bản MP3 Polly mới hoặc kiểm app native trên thiết bị.
+
+## 2026-11-28 — Sidebar production và giao diện nhại giọng
+
+- Sidebar đọc đúng thời lượng CSS kể cả khi build đổi `380ms` thành `.38s`. Nút gạt nhận nhấp cả dòng, kéo theo vị trí ngón tay và thao tác bàn phím.
+- Web/app dùng một danh sách giọng đã lưu cho VieNeu. Gom thao tác nghe lại và bỏ mẫu vào thanh kính, rút gọn phần tinh chỉnh, giữ xác nhận quyền sử dụng giọng và thông tin phạm vi mã demo.
+- Web build và 150 test đạt. Chromium kiểm bản minify, đảo chiều sidebar, giảm chuyển động, sáng/tối, thao tác nút gạt và luồng tệp mẫu ở màn rộng và 320 px với API giả lập. App qua typecheck/lint, 112 test và Expo export iOS/Android. Chưa kiểm thiết bị native thật.
+
+## 2026-11-28 — Tích hợp luồng AWS theo đề bài trên Sydney
+
+- Web/app gửi nguồn Amazon Polly qua cùng hợp đồng API. CloudFront đưa năm route tạo giọng và lịch sử qua API Gateway khi bật `EnableAwsServices`. Job mới lưu metadata ở DynamoDB, các bản cũ tiếp tục dùng S3.
+- Web build và 150 test đạt, app typecheck/lint, 112 test và Expo export iOS/Android đạt. Ca local dùng Moto kiểm luồng Polly qua router, lưu MP3 và lịch sử hai nguồn. Nghiệm thu AWS thật theo [hướng dẫn Sydney](../docs/AWS-SYDNEY.md).
+
+## 2026-11-28 — Phát MP3 và cập nhật Sydney
+
+- Giữ phần tử phát khi đổi bản thu, xử lý lần bấm trực tiếp cho bản đang mở và hướng dẫn bấm Phát khi trình duyệt chặn tự phát. Nếu tải MP3 lỗi, nút Phát lấy link mới cho cùng bản thu.
+- Lệnh `sandbox.sh audio` dùng mã demo đã lưu để kiểm API và đọc hai byte từ link MP3 của một bản thu đã có. Kiểm thử mô phỏng đạt cho HTTP 206, HTTP 403 và lịch sử trống.
+- Quan sát stack Sydney hiện có: một job Gemini hoàn tất và tệp S3 đọc được bằng ffprobe. Web build và 149 kiểm thử web đạt, gồm chặn tự phát và làm mới link. Bản cập nhật chưa áp dụng lên stack, chưa nghe trên trình duyệt của người dùng.
+
+## 2026-11-28 — Rà lại nhánh M5 và dọn mã không dùng
+
+- Sau fetch, `origin/m5-trungnghia` ở `b9440fd` đã nằm trong merge commit `dd88634` trên main. Giữ các thay đổi local về thu mẫu VieNeu.
+- Sửa hai ca web chờ nhận diện ngôn ngữ và nhập chương: đợi trạng thái UI với thời hạn thay cho số mili giây cố định. Giữ kiểm tra chọn giọng và bước xác nhận ngôn ngữ trước khi lưu.
+- Bỏ hai script EC2 tham chiếu tài nguyên của phiên cũ, giữ tài liệu khảo sát. Bỏ `refund_chars` và stub `find_cached` không có caller. `reserve_chars` giữ trần và CAS, đồng thời đóng stream sau khi đọc quota.
+- Đạt 687 kiểm thử local: M1 40, M2 115, M3 67, M5 183, runtime 23, web 147 và app 112. Build web, app typecheck/lint, Expo export iOS/Android/web và kiểm cấu hình quyền micro iOS/Android đạt. Chưa kiểm thiết bị thật hoặc AWS Sandbox.
+
+## 2026-11-20 — Thu mẫu nhại giọng VieNeu
+
+- Web và app iOS/Android có nút thu âm, nghe lại, thu lại và bỏ mẫu. Bộ thu tự dừng sau 8 giây; WAV dưới 3 giây bị từ chối. Khi rời màn hình hoặc đưa ứng dụng xuống nền, phiên thu đang mở được hủy. Mẫu chỉ lên backend khi người dùng đặt tên, xác nhận quyền sử dụng và lưu.
+- Chrome 390 px kiểm quyền micro bị từ chối, mẫu quá ngắn, hủy khi mất hiển thị, dừng tự động, nghe lại và lưu. Luồng Chrome → API local Moto → VieNeu v3 Turbo ONNX int8 đã nhận bản thu mô phỏng 4,74 giây, chọn hồ sơ vừa tạo và tạo MP3 tiếng Việt thật. Không dùng bản thu cá nhân hoặc gọi AWS thật.
+- Web build, app typecheck/lint, 112 kiểm thử app và Expo export iOS/Android đạt. Đã kiểm cấu hình quyền micro iOS và Android. Bộ web tuần tự đạt 146/147; ca Auto Language phụ thuộc thời điểm tải model cũng lỗi trên commit gốc. Chưa xác minh micro trên điện thoại thật hoặc Safari.
+
 ## 2026-11-20 — Gộp VieNeu và bố cục local từ M5
 
 - Gộp bốn commit tới `b9440fd`. Giữ giới hạn web MP3/WAV 3–60 giây, 10 MiB; app WAV 3–60 giây, 2 MiB. Web để Web Audio đổi tần số lấy mẫu sang 16 kHz trước khi ghi WAV mono. Lưu hồ sơ xong làm mới catalog và bỏ bộ lọc cũ trên cả web/app.

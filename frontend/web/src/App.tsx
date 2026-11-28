@@ -92,6 +92,7 @@ export default function App() {
   const [playbackRequest, setPlaybackRequest] = useState<{ jobId: string; serial: number } | null>(null);
   const [playingJobId, setPlayingJobId] = useState<string | null>(null);
   const playbackSerial = useRef(0);
+  const player = useRef<{ pause: () => void; toggle: () => Promise<void> }>(null);
   const [deleteItem, setDeleteItem] = useState<HistoryItem | null>(null);
   const [deleting, setDeleting] = useState(false);
   const deleteLock = useRef(false);
@@ -204,15 +205,19 @@ export default function App() {
 
   async function playRecording(item: HistoryItem) {
     if (!item.storyChapterId) setStoryQueue([]);
-    const selected = studio.currentAudio?.jobId === item.jobId ? item : await studio.openRecording(item);
+    if (studio.currentAudio?.jobId === item.jobId && player.current) {
+      await player.current.toggle();
+      return;
+    }
+    const selected = await studio.openRecording(item);
     if (selected?.status === "DONE") setPlaybackRequest({ jobId: selected.jobId, serial: ++playbackSerial.current });
   }
 
   async function playStory(queue: HistoryItem[]) {
     const item = queue[0];
     if (!item) return;
-    if (studio.currentAudio?.jobId === item.jobId) {
-      setPlaybackRequest({ jobId: item.jobId, serial: ++playbackSerial.current });
+    if (studio.currentAudio?.jobId === item.jobId && player.current) {
+      await player.current.toggle();
       return;
     }
     const selected = await studio.openRecording(item);
@@ -333,10 +338,11 @@ export default function App() {
   }
 
   function renderVoiceBrowser(inDialog = false) {
+    const cloning = studio.provider === 'vieneu' && !DEMO;
     return (
       <div className={inDialog ? "voice-browser in-dialog" : "voice-browser"}>
         <div className="browser-toolbar">
-          <label className="search-field">
+          {!cloning && <label className="search-field">
             <Icon name="search" size={17} />
             <input
               autoFocus={inDialog}
@@ -345,16 +351,15 @@ export default function App() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
-          </label>
+          </label>}
           {!DEMO && studio.providers.length > 1 && <Select label="Nguồn giọng đọc" value={studio.provider} onValueChange={selectProvider}
             options={studio.providers} disabled={studio.busy} />}
-          {page !== 'translation' && <Select label="Lọc ngôn ngữ giọng đọc" value={languageFilter} onValueChange={setLanguageFilter}
+          {!cloning && page !== 'translation' && <Select label="Lọc ngôn ngữ giọng đọc" value={languageFilter} onValueChange={setLanguageFilter}
             options={[{ value: "all", label: "Tất cả ngôn ngữ" }, ...studio.languages.map((l) => ({ value: l.lang, label: languageNames[l.lang] || l.lang }))]} />}
         </div>
-        {studio.provider === 'vieneu' && !DEMO && <VoiceCloneManager disabled={studio.busy} onChanged={async () => {
-          setQuery(''); setLanguageFilter('all'); return studio.loadVoices();
-        }} />}
-        {studio.voiceError ? (
+        {cloning ? <VoiceCloneManager disabled={studio.busy} selected={studio.voice}
+          onUse={id => selectVoice('vi-VN', id)} onChanged={studio.loadVoices}
+          pausePlayback={() => player.current?.pause()} /> : studio.voiceError ? (
           <div className="inline-error" role="alert">
             <p>{studio.voiceError}</p>
             <Button className="text-button" onClick={() => void studio.loadVoices()}>
@@ -370,7 +375,7 @@ export default function App() {
           <div className="voice-grid">
             {visibleVoices.map((v) => (
               <article
-                className={`voice-card ${v.provider === 'vieneu' ? 'voice-card-clone' : ''} ${studio.language?.lang === v.lang && studio.voice === v.id ? "selected" : ""}`}
+                className={`voice-card ${studio.language?.lang === v.lang && studio.voice === v.id ? "selected" : ""}`}
                 key={`${v.lang}-${v.id}`}
               >
                 <div className="voice-card-top">
@@ -386,7 +391,7 @@ export default function App() {
                 <p>
                   {languageNames[v.lang] || v.lang}
                   <span>·</span>
-                  {v.provider === 'vieneu' ? 'Giọng nhại' : v.gender === "F" ? "Nữ" : v.gender === "M" ? "Nam" : "Giọng đọc"}
+                  {v.gender === "F" ? "Nữ" : v.gender === "M" ? "Nam" : "Giọng đọc"}
                   {!!v.styles?.length && <><span>·</span>Có sắc thái</>}
                 </p>
                 <div className="voice-card-bottom">
@@ -791,18 +796,16 @@ export default function App() {
                       </Button>
                     </div>
                   )}
-                  {page === 'studio' && studio.provider === 'vieneu' && <section className="voice-clone-tuning" aria-label="Tinh chỉnh giọng nhại">
-                    <h3>Tinh chỉnh giọng nhại</h3>
-                    <Toggle label="Bám cách nói mẫu"
+                  {page === 'studio' && studio.provider === 'vieneu' && <section className="voice-clone-tuning" aria-label="Mẫu giọng">
+                    <Toggle label="Giữ ngữ điệu mẫu" disabled={studio.busy}
                       checked={studio.voiceClone.useRefCodes} onChange={value => studio.setVoiceClone(current => ({ ...current, useRefCodes: value }))} />
-                    <Toggle label="Lọc nhiễu mẫu"
+                    <Toggle label="Lọc tiếng nền" disabled={studio.busy}
                       checked={studio.voiceClone.denoise} onChange={value => studio.setVoiceClone(current => ({ ...current, denoise: value }))} />
                     <div className="setting-field speed-field">
                       <div className="field-heading"><label htmlFor="clone-stability">Độ ổn định</label>
                         <output htmlFor="clone-stability">{stabilityFromTemperature(studio.voiceClone.temperature)}%</output></div>
                       <Slider id="clone-stability" min={0} max={100} step={5} value={stabilityFromTemperature(studio.voiceClone.temperature)}
                         disabled={studio.busy} onValueChange={value => studio.setVoiceClone(current => ({ ...current, temperature: temperatureFromStability(value) }))} />
-                      <div className="range-labels"><span>Biến thiên hơn</span><span>Ổn định hơn</span></div>
                     </div>
                   </section>}
                   {page === "studio" && <Toggle label="Kiểm tra chính tả bằng AI" description="Duyệt gợi ý trước khi tạo giọng."
@@ -991,9 +994,11 @@ export default function App() {
           {studio.currentAudio && (
             <div className="player-dock">
               <AudioPlayer
+                ref={player}
                 item={studio.currentAudio}
                 queue={studio.currentAudio?.storyChapterId ? storyQueue : studio.history}
                 ordered={!!studio.currentAudio?.storyChapterId}
+                onRefresh={studio.openRecording}
                 onSelect={async item => {
                   if (item.storyChapterId) {
                     const selected = await studio.openRecording(item);

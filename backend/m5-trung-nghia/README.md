@@ -21,7 +21,7 @@ Nhận common/schema/CAS từ M3, registry/worker/limits từ M2, auth context/r
 | `infra/submit.yaml` | Submit/stats Lambda, bucket/worker/Layer references và giới hạn runtime. |
 | `scripts/local_ai.py` | Cầu nối Gemini cho web local, hỏi key ở terminal; không lưu key trong frontend. |
 | `tests/` | Contract và luồng mock router → submit → worker → history; correction, translation, stats, validation không gọi AWS/provider thật. |
-| `reference/` | [Review tích hợp](reference/INTEGRATION-REVIEW.md) và [bàn giao cho nhóm](reference/TEAM-HANDOFF.md), giữ nguyên báo cáo M5 từ nhánh 3f87586. |
+| `reference/` | [Rà soát OCR](reference/OCR-REVIEW.md), [review tích hợp](reference/INTEGRATION-REVIEW.md) và [bàn giao cho nhóm](reference/TEAM-HANDOFF.md), giữ nguyên báo cáo M5 từ nhánh 3f87586. |
 
 Đọc [AGENTS.md](../../AGENTS.md), [kiến trúc](../../docs/ARCHITECTURE.md) và [API/dữ liệu](../../docs/CONVENTIONS.md) trước khi sửa. Quyền AWS, secret và gate triển khai được quy định một lần ở AGENTS; không tự thêm dịch vụ ngoài baseline.
 
@@ -124,7 +124,7 @@ Suite dùng mocks, không cần AWS credentials hoặc provider key. Khi sửa i
 
 ## Việc tiếp theo và nghiệm thu
 
-Đợt cải tiến 09/11 thêm nhập tài liệu dài/OCR ở frontend và sửa lỗi tích hợp M1/M3/M5; giữ worker và schema. Giới hạn nhập tệp độc lập với quota 6.000 ký tự/ngày. Xem [cách dùng frontend](../../frontend/README.md#nhập-tài-liệu-scan-và-tạo-nhiều-bản-thu) và [rà soát cùng việc còn lại](REVIEW.md). Khi được giao triển khai, `python3 deployment/scripts/azure.py plan --daily-char-limit N` đưa hạn mức đã thống nhất vào changeset; không tự apply. M1/M4/M3 cần review những thay đổi thuộc owner tương ứng.
+Đợt cải tiến 09/11 thêm nhập tài liệu dài/OCR ở frontend và sửa lỗi tích hợp M1/M3/M5; giữ worker và schema. Giới hạn nhập tệp độc lập với quota 6.000 ký tự/ngày. Xem [cách dùng frontend](../../frontend/README.md#nhập-tài-liệu-scan-và-tạo-nhiều-bản-thu) và [rà soát cùng việc còn lại](reference/OCR-REVIEW.md). Khi được giao triển khai, `python3 deployment/scripts/azure.py plan --daily-char-limit N` đưa hạn mức đã thống nhất vào changeset; không tự apply. M1/M4/M3 cần review những thay đổi thuộc owner tương ứng.
 
 Review SB-M5-01/02 trên code đã tích hợp; hoàn tất idempotency/replay/recovery/quota/telemetry theo acceptance. Gemini chỉ bật sau MP3 MVP và khi secret/quota/Sandbox được kiểm thực tế; stats cần xác minh hiệu năng trên bucket thật.
 

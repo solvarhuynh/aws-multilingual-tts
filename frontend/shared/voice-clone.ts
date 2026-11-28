@@ -12,6 +12,9 @@ export type VoiceProfile = {
   engine: string;
 };
 
+export const VOICE_RECORDING_SECONDS = 8;
+export const VOICE_SAMPLE_RATE = 16_000;
+
 export const DEFAULT_VOICE_CLONE: VoiceCloneSettings = {
   denoise: true,
   useRefCodes: true,

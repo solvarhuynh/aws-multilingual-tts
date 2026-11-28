@@ -1,10 +1,7 @@
 #!/usr/bin/env bash
-# CloudShell, us-east-1. Azure configure → plan → review → apply → web.
 set -euo pipefail
-export AWS_DEFAULT_REGION=us-east-1 AWS_PAGER=""
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
-STACK=tts-dev
-TOKEN_FILE="$HOME/.tts-demo-token"
+source "$ROOT/deployment/scripts/target.sh"
 
 stack_output() {
   aws cloudformation describe-stacks --stack-name "$STACK" \
@@ -12,7 +9,7 @@ stack_output() {
 }
 
 step_web() {
-  local domain distribution bucket
+  local domain distribution bucket invalidation
   domain=$(stack_output WebDomain)
   distribution=$(stack_output DistributionId)
   bucket=$(stack_output WebBucketName)
@@ -21,11 +18,14 @@ step_web() {
   done
   (
     cd "$ROOT/frontend/web"
-    npm ci --no-audit --no-fund
+    npm ci --no-audit --no-fund --cache "${TMPDIR:-/tmp}/tts-web-npm-$UID"
     VITE_API_BASE_URL="https://$domain" npm run build
     aws s3 sync dist "s3://$bucket" --delete --only-show-errors
   )
-  aws cloudfront create-invalidation --distribution-id "$distribution" --paths '/*' >/dev/null
+  invalidation=$(aws cloudfront create-invalidation --distribution-id "$distribution" --paths '/*' \
+    --query Invalidation.Id --output text)
+  echo 'Đợi CloudFront cập nhật web...'
+  aws cloudfront wait invalidation-completed --distribution-id "$distribution" --id "$invalidation"
   echo "PASS web da len: https://$domain"
   echo "Chạy web và Expo Go cùng API AWS trên máy cá nhân:"
   echo "npm run dev -- --api-url https://$domain"
@@ -33,13 +33,15 @@ step_web() {
 }
 
 step_http() {
-  [ -s "$TOKEN_FILE" ] || { echo "FAIL thiếu mã demo của chủ lab"; exit 1; }
-  DOMAIN=$(stack_output WebDomain) TOKEN=$(cat "$TOKEN_FILE") TTS_SMOKE_SKIP_AI="${TTS_SMOKE_SKIP_AI:-0}" python3 - <<'PY'
+  [ -s "$TOKEN_FILE" ] || { echo "FAIL thiếu mã demo của stack"; exit 1; }
+  DOMAIN=$(stack_output WebDomain) TOKEN=$(cat "$TOKEN_FILE") TTS_SMOKE_SKIP_AI="${TTS_SMOKE_SKIP_AI:-0}" \
+    TTS_SMOKE_CHECK_AUDIO="${1:-0}" python3 - <<'PY'
 import hashlib
 import json
 import os
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 
 base, token = "https://" + os.environ["DOMAIN"], os.environ["TOKEN"]
@@ -72,6 +74,37 @@ for method, path, body, access, expected in checks:
     ok = status == expected
     failed = failed or not ok
     print("PASS" if ok else "FAIL", method, path, status, "expected=" + str(expected))
+
+if not failed and os.environ["TTS_SMOKE_CHECK_AUDIO"] == "1":
+    step = "/history"
+    try:
+        request = urllib.request.Request(base + "/history?limit=20", headers={"X-Demo-Token": token})
+        with opener.open(request, timeout=30) as response:
+            items = json.load(response)["items"]
+        job = next((item for item in items if item.get("status") == "DONE"), None)
+        if job is None:
+            print("SKIP chưa có bản thu hoàn tất để kiểm tra MP3.")
+        else:
+            step = "/jobs/{id}"
+            job_id = urllib.parse.quote(job["jobId"], safe="")
+            request = urllib.request.Request(base + "/jobs/" + job_id, headers={"X-Demo-Token": token})
+            with opener.open(request, timeout=30) as response:
+                url = json.load(response).get("audioUrl")
+            step = "MP3 Range"
+            if not isinstance(url, str) or urllib.parse.urlsplit(url).scheme != "https":
+                raise ValueError("Missing HTTPS audio URL")
+            request = urllib.request.Request(url, headers={"Range": "bytes=0-1"})
+            with opener.open(request, timeout=30) as response:
+                starts_at_zero = response.headers.get("Content-Range", "").startswith("bytes 0-1/")
+                failed = response.status != 206 or not starts_at_zero or len(response.read(2)) != 2
+                print("FAIL" if failed else "PASS", step, "HTTP", response.status)
+    except urllib.error.HTTPError as error:
+        print("FAIL", step, "HTTP", error.code)
+        error.close()
+        failed = True
+    except (ValueError, KeyError, TypeError, urllib.error.URLError, TimeoutError, OSError) as error:
+        print("FAIL", step, type(error).__name__)
+        failed = True
 sys.exit(1 if failed else 0)
 PY
 }
@@ -83,12 +116,13 @@ case "${1:-}" in
   nhap-key) python3 "$ROOT/deployment/scripts/azure.py" configure --region "${2:-eastasia}" ;;
   web) step_web ;;
   e2e-cf) step_http ;;
+  audio) TTS_SMOKE_SKIP_AI=1 step_http 1 ;;
   ma)
-    [ -s "$TOKEN_FILE" ] || { echo "FAIL thiếu mã demo của chủ lab"; exit 1; }
+    [ -s "$TOKEN_FILE" ] || { echo "FAIL thiếu mã demo của stack"; exit 1; }
     cat "$TOKEN_FILE"
     echo ;;
   *)
-    echo "Cách dùng: bash deployment/scripts/sandbox.sh <deploy|nhap-key [azure-region]|web|e2e-cf|ma>"
+    echo "Cách dùng: bash deployment/scripts/sandbox.sh <deploy|nhap-key [azure-region]|web|e2e-cf|audio|ma>"
     echo "Azure: configure → plan → review → apply → web. deploy chỉ tạo plan, không tự áp dụng."
     exit 1 ;;
 esac

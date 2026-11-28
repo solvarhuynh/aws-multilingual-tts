@@ -1,4 +1,3 @@
-# Region mục tiêu: us-east-1. Sử dụng LabRole hiện hữu do trường cấp.
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
 Description: M1 HTTP router, alarms and SNS topic
@@ -17,6 +16,17 @@ Parameters:
     Default: ""
     NoEcho: true
     Description: Token demo bảo vệ API (được truyền an toàn, không commit value)
+  RouterRoleArn:
+    Type: String
+    Default: ''
+  EnableHttpApi:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['true', 'false']
+
+Conditions:
+  HasRouterRole: !Not [!Equals [!Ref RouterRoleArn, '']]
+  UseHttpApi: !Equals [!Ref EnableHttpApi, 'true']
 
 Resources:
   HttpRouterFunction:
@@ -29,7 +39,7 @@ Resources:
       # M5 stats có thể chạy 30 giây; router cần đủ thời gian nhận response.
       Timeout: 40
       MemorySize: 256
-      Role: !Sub "arn:aws:iam::${AWS::AccountId}:role/LabRole"
+      Role: !If [HasRouterRole, !Ref RouterRoleArn, !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:role/LabRole']
       Environment:
         Variables:
           ENV: !Ref Env
@@ -99,7 +109,99 @@ Resources:
       AlarmActions:
         - !Ref AlarmsTopic
 
+  HttpApi:
+    Type: AWS::ApiGatewayV2::Api
+    Condition: UseHttpApi
+    Properties:
+      Name: !Sub tts-http-api-${Env}
+      ProtocolType: HTTP
+
+  HttpApiRouter:
+    Type: AWS::ApiGatewayV2::Integration
+    Condition: UseHttpApi
+    Properties:
+      ApiId: !Ref HttpApi
+      IntegrationType: AWS_PROXY
+      IntegrationMethod: POST
+      IntegrationUri: !GetAtt HttpRouterFunction.Arn
+      PayloadFormatVersion: '2.0'
+      TimeoutInMillis: 30000
+
+  HttpApiRouterPermission:
+    Type: AWS::Lambda::Permission
+    Condition: UseHttpApi
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref HttpRouterFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${HttpApi}/*/*/*
+
+  SynthesizeRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Condition: UseHttpApi
+    Properties:
+      ApiId: !Ref HttpApi
+      RouteKey: ANY /synthesize
+      Target: !Sub integrations/${HttpApiRouter}
+
+  VoicesRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Condition: UseHttpApi
+    Properties:
+      ApiId: !Ref HttpApi
+      RouteKey: ANY /voices
+      Target: !Sub integrations/${HttpApiRouter}
+
+  JobRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Condition: UseHttpApi
+    Properties:
+      ApiId: !Ref HttpApi
+      RouteKey: 'ANY /jobs/{id}'
+      Target: !Sub integrations/${HttpApiRouter}
+
+  HistoryRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Condition: UseHttpApi
+    Properties:
+      ApiId: !Ref HttpApi
+      RouteKey: ANY /history
+      Target: !Sub integrations/${HttpApiRouter}
+
+  DeleteHistoryRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Condition: UseHttpApi
+    Properties:
+      ApiId: !Ref HttpApi
+      RouteKey: 'ANY /history/{id}'
+      Target: !Sub integrations/${HttpApiRouter}
+
+  HttpApiLogs:
+    Type: AWS::Logs::LogGroup
+    Condition: UseHttpApi
+    Properties:
+      LogGroupName: !Sub /aws/apigateway/tts-http-api-${Env}
+      RetentionInDays: 14
+
+  HttpApiStage:
+    Type: AWS::ApiGatewayV2::Stage
+    Condition: UseHttpApi
+    DependsOn: [HttpApiRouterPermission, SynthesizeRoute, VoicesRoute, JobRoute, HistoryRoute, DeleteHistoryRoute]
+    Properties:
+      ApiId: !Ref HttpApi
+      StageName: $default
+      AutoDeploy: true
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 30
+        ThrottlingRateLimit: 12
+      AccessLogSettings:
+        DestinationArn: !GetAtt HttpApiLogs.Arn
+        Format: '{"requestId":"$context.requestId","route":"$context.routeKey","status":"$context.status","integrationStatus":"$context.integration.status"}'
+
 Outputs:
+  HttpApiEndpoint:
+    Value: !If [UseHttpApi, !GetAtt HttpApi.ApiEndpoint, '']
+
   HttpRouterFunctionArn:
     Description: ARN của Lambda HTTP Router
     Value: !GetAtt HttpRouterFunction.Arn

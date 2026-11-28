@@ -44,12 +44,82 @@ test("Trình phát: phát từ danh sách, đổi bài và âm lượng", async 
       assert.equal(plays, 1); assert.equal(playingId, null);
     });
     await suite.test("đổi bản thu đang phát không dừng nhầm bài mới", async () => {
+      const audio = env.mount.querySelector("audio");
       await act(async () => { setSelection({ item: recording("one"), request: { jobId: "one", serial: 3 } }); await settle(); });
       await act(async () => { await settle(); });
       await act(async () => { setSelection({ item: recording("two"), request: { jobId: "two", serial: 4 } }); await settle(); });
       await act(async () => { await settle(); });
       assert.equal(plays, 3); assert.equal(playingId, "two");
+      assert.equal(env.mount.querySelector("audio"), audio, "Giữ phần tử đã nhận thao tác của người dùng");
     });
+  } finally { await act(() => env.root.unmount()); await env.close(); }
+});
+
+test("Trình duyệt chặn tự phát thì vẫn có thể bấm Phát trực tiếp", async () => {
+  const env = await environment();
+  const { default: Player } = await env.load("components/AudioPlayer.tsx");
+  const item = recording();
+  const notices = [];
+  let clicked = false;
+  env.win.HTMLMediaElement.prototype.pause = () => {};
+  env.win.HTMLMediaElement.prototype.play = function () {
+    if (!clicked) return Promise.reject(new DOMException("Playback requires interaction", "NotAllowedError"));
+    this.dispatchEvent(new env.win.Event("play"));
+    return Promise.resolve();
+  };
+  try {
+    await act(async () => {
+      env.root.render(React.createElement(Player, { item, queue: [], onSelect: async () => {}, onLibrary() {},
+        volume: .5, onVolume() {}, notify: (...args) => notices.push(args), playbackRequest: { jobId: item.jobId, serial: 1 } }));
+      await settle();
+    });
+    await act(settle);
+    assert.deepEqual(notices, [["Trình duyệt yêu cầu bấm Phát trên thanh âm thanh."]]);
+    await act(() => {
+      clicked = true;
+      env.mount.querySelector('[aria-label="Phát âm thanh"]').click();
+      clicked = false;
+    });
+    assert.ok(env.mount.querySelector('[aria-label="Tạm dừng âm thanh"]'));
+  } finally { await act(() => env.root.unmount()); await env.close(); }
+});
+
+test("Phát lại sau lỗi media lấy URL mới cho cùng bản thu", async () => {
+  const env = await environment();
+  const { default: Player } = await env.load("components/AudioPlayer.tsx");
+  let failed = true;
+  let refreshes = 0;
+  let plays = 0;
+  env.win.HTMLMediaElement.prototype.pause = () => {};
+  env.win.HTMLMediaElement.prototype.play = function () {
+    plays++;
+    this.dispatchEvent(new env.win.Event("play"));
+    return Promise.resolve();
+  };
+  function Harness() {
+    const [item, setItem] = useState(recording());
+    return React.createElement(Player, {
+      item, queue: [], onSelect: async () => {}, onLibrary() {}, volume: .5, onVolume() {}, notify() {},
+      async onRefresh(current) {
+        refreshes++;
+        const refreshed = { ...current, audioUrl: current.audioUrl + "?refreshed" };
+        failed = false;
+        setItem(refreshed);
+        return refreshed;
+      },
+    });
+  }
+  const play = () => env.mount.querySelector('[aria-label="Phát âm thanh"]').click();
+  try {
+    await act(() => env.root.render(React.createElement(Harness)));
+    const audio = env.mount.querySelector("audio");
+    Object.defineProperty(audio, "error", { get: () => failed ? { code: 2 } : null });
+    await act(async () => { play(); await settle(); });
+    assert.equal(refreshes, 1);
+    assert.equal(plays, 0);
+    assert.match(audio.src, /\?refreshed$/);
+    await act(async () => { play(); await settle(); });
+    assert.equal(plays, 1);
   } finally { await act(() => env.root.unmount()); await env.close(); }
 });
 

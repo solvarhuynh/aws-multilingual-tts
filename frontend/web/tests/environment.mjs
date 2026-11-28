@@ -1,3 +1,4 @@
+import { act } from "react";
 import { Window } from "happy-dom";
 import { createServer } from "vite";
 
@@ -27,6 +28,14 @@ export async function environment({ demo = false, localAi = "" } = {}) {
 }
 
 export const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+
+export async function waitForUi(ready, failure) {
+  const deadline = performance.now() + 8_000;
+  while (!ready()) {
+    if (performance.now() >= deadline) throw new Error(failure);
+    await act(settle);
+  }
+}
 
 export const recording = (id = "one") => ({ jobId: id, text: "Nội dung bản thu.", lang: "vi-VN", voice: "Linh",
   charCount: 17, speed: 1, status: "DONE", audioUrl: `https://audio.test/${id}.mp3`, createdAt: new Date().toISOString() });

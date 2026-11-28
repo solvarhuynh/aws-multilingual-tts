@@ -1,6 +1,6 @@
 # M4 — Nguyên Khang: Frontend hiện có, CloudFront hosting và tái triển khai
 
-Web và Expo dùng chung API, catalog giọng và bản thu. Azure là nguồn mặc định; Gemini TTS là lựa chọn riêng có ngôn ngữ, giọng, sắc thái và cường độ theo catalog máy chủ. Mã truy cập nhập tại Cài đặt trên từng thiết bị; key provider luôn ở backend.
+Web và Expo dùng chung API, catalog giọng và bản thu. Azure là nguồn mặc định. Gemini TTS có giọng, sắc thái và cường độ theo catalog máy chủ. Bản Sydney có thêm Amazon Polly Standard khi bật các dịch vụ đề bài. Nhập mã truy cập ở Cài đặt trên từng thiết bị. Key provider nằm ở backend. [Hướng dẫn Sydney](../docs/AWS-SYDNEY.md)
 
 **Audio Truyện** quản lý dự án, chương, bản dịch đã duyệt và kế hoạch audio theo revision. Web/app dùng chung `shared/story-client.ts` cho CRUD, upload từng phần, CAS, backup, dịch và batch; không có bản sao backend trong frontend. Tạo MP3 vẫn đi qua Submit M5 → worker M2 → S3 M3. Xem [hợp đồng Audio Truyện](../docs/CONVENTIONS.md#audio-truyện-story-01a--project-chapter-segment-14112026).
 
@@ -11,7 +11,7 @@ Web và Expo dùng chung API, catalog giọng và bản thu. Azure là nguồn m
 | Giới hạn | 50 MiB/tệp, 1.000.000 ký tự/chương | Cùng giới hạn; chia trang chỉnh sửa 30.000 ký tự |
 | Dịch và duyệt | Sửa từng phần, duyệt, dịch nhiều chương | Cùng API và bước duyệt; dừng khi ứng dụng ra nền |
 | Audio | Chọn nguồn/giọng/tốc độ/sắc thái, xác nhận, pause/resume/retry | Cùng API; nghe, tua và lưu/chia sẻ trong trình phát chung |
-| Gộp MP3 đã hoàn tất | Tại trình duyệt, tối đa 60 phút | Chưa hỗ trợ gộp; từng đoạn vẫn nghe/chia sẻ được |
+| MP3 chương đã hoàn tất | Yêu cầu backend ghép, sau đó nghe hoặc tải | Cùng trạng thái ghép của backend, có thể nghe và chia sẻ |
 | Backup JSON | Xuất/khôi phục | Xuất qua bảng chia sẻ hệ thống, khôi phục từ Files |
 
 Web/app tổ chức Audio Truyện theo **Thư viện → Truyện → Chương**. Bìa và tìm kiếm nằm ở thư viện; danh sách chương nằm trong truyện, không lặp ở sidebar. Chương đã lưu mở mục **Nghe & tạo**, chương trống mở **Nội dung**. **Bản dịch** giữ bước sửa và duyệt trước khi tạo audio. Nhập chương, ảnh bìa, thuật ngữ, dịch nhiều chương và sao lưu nằm trong thao tác riêng, không ghép nhiều form lên trang chính.
@@ -179,7 +179,9 @@ Web có bộ chọn **Nguồn giọng đọc** trong cài đặt giọng; app ch
 
 ### Nhại giọng VieNeu — thử nghiệm local/AWS
 
-Khi backend bật `VOICE_CLONE_ENABLED`, web/app có nguồn **VieNeu · Nhại giọng**. Web nhận MP3/WAV 3–60 giây, tối đa 10 MiB, chuẩn hóa toàn bộ mẫu thành WAV PCM 16 kHz mono trước khi gửi. App nhận WAV PCM 3–60 giây, tối đa 2 MiB. API lưu mẫu đã gửi, nhưng VieNeu v3 Turbo hiện tự giới hạn phần tham chiếu còn tối đa 8 giây đầu khi suy luận; âm thanh sau đó không tăng thông tin giọng cho model. Mẫu rõ, ít nhiễu và chỉ có một người nói vẫn là yếu tố quan trọng.
+Khi backend bật `VOICE_CLONE_ENABLED`, vào **Giọng đọc → VieNeu · Nhại giọng → Thu âm**. Cho phép dùng micro, nói rõ trong 3–8 giây, sau đó nghe lại, thu lại hoặc bỏ mẫu. Web cần HTTPS hoặc localhost. App thu trên iOS/Android và dừng phiên thu khi rời màn hình hoặc đưa app xuống nền. Bản thu chỉ được gửi khi đặt tên, xác nhận quyền sử dụng giọng và bấm lưu. Chọn giọng vừa lưu khi tạo MP3 tiếng Việt.
+
+Web cũng nhận MP3/WAV 3–60 giây, tối đa 10 MiB, rồi chuẩn hóa thành WAV PCM 16 kHz mono. App nhận WAV PCM 3–60 giây, tối đa 2 MiB. VieNeu v3 Turbo chỉ dùng tối đa 8 giây đầu của mẫu khi suy luận. Mẫu nên rõ, ít nhiễu và chỉ có một người nói.
 
 Sau bản nghe đầu, giữ nguyên câu và đổi **một** điều chỉnh để dễ so sánh. Web/app có **Bám cách nói mẫu**, **Lọc nhiễu mẫu** và **Độ ổn định**; mức ổn định cao giảm biến thiên khi tạo. Cấu hình khác tạo request khác; phát lại cùng nội dung/cấu hình dùng lại kết quả idempotent. Các bản khác nhau giữ trong Bản thu. Điều khiển là tham số VieNeu, không phải điểm số chất lượng và không bảo đảm tăng độ giống. Cùng mã demo hiện dùng chung scope `demo`; người có cùng mã có thể thấy hoặc xóa hồ sơ.
 

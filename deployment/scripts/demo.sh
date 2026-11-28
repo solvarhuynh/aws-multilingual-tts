@@ -1,25 +1,25 @@
 #!/usr/bin/env bash
-# Prepare the existing Azure Sandbox stack and web for a live class demo.
-# Gemini key/feature flags are configured separately by the lab owner.
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
-export AWS_DEFAULT_REGION=us-east-1 AWS_PAGER=""
-STATE_FILE="$HOME/.tts-azure.json"
-TOKEN_FILE="$HOME/.tts-demo-token"
 MODE=prepare
 AZURE_REGION=""
 DAILY_CHAR_LIMIT=""
+TRANSLATOR_REGION=""
+WITH_GEMINI=false
+WITH_AWS_SERVICES=false
 
 usage() {
   cat <<'EOF'
 CloudShell, từ gốc repo:
   bash deployment/scripts/demo.sh [--azure-region eastasia] [--daily-char-limit N]
+  bash deployment/scripts/demo.sh --translator-region eastasia --with-gemini
+  bash deployment/scripts/demo.sh --with-aws-services
   bash deployment/scripts/demo.sh --check
 
 prepare: cấu hình Azure khi cần, tạo/review changeset, deploy, upload web và smoke HTTP.
 --check: chỉ kiểm stack/API và in URL; không deploy hay upload.
-Gemini key và cờ bật Gemini được cấu hình riêng, script không hỏi hoặc lưu Gemini key.
+Đặt TTS_SYDNEY_ACCOUNT bằng Account ID để triển khai vào tài khoản cá nhân ở Sydney.
 EOF
 }
 
@@ -32,13 +32,22 @@ while (($#)); do
     --daily-char-limit)
       [[ $# -ge 2 ]] || { usage; exit 2; }
       DAILY_CHAR_LIMIT=$2; shift 2 ;;
+    --translator-region)
+      [[ $# -ge 2 ]] || { usage; exit 2; }
+      TRANSLATOR_REGION=$2; shift 2 ;;
+    --with-gemini) WITH_GEMINI=true; shift ;;
+    --with-aws-services) WITH_AWS_SERVICES=true; shift ;;
     -h|--help) usage; exit 0 ;;
     *) usage; exit 2 ;;
   esac
 done
 
-if [[ $MODE == check && ( -n $AZURE_REGION || -n $DAILY_CHAR_LIMIT ) ]]; then
+if [[ $MODE == check && ( -n $AZURE_REGION || -n $DAILY_CHAR_LIMIT || -n $TRANSLATOR_REGION || $WITH_GEMINI == true || $WITH_AWS_SERVICES == true ) ]]; then
   echo 'FAIL --check không nhận tham số thay đổi stack.' >&2
+  exit 2
+fi
+if [[ $WITH_AWS_SERVICES == true && -z ${TTS_SYDNEY_ACCOUNT:-} ]]; then
+  echo 'FAIL --with-aws-services yêu cầu TTS_SYDNEY_ACCOUNT.' >&2
   exit 2
 fi
 if [[ -n $DAILY_CHAR_LIMIT && ! $DAILY_CHAR_LIMIT =~ ^[1-9][0-9]*$ ]]; then
@@ -50,17 +59,26 @@ REQUIRED_COMMANDS=(aws python3)
 for command in "${REQUIRED_COMMANDS[@]}"; do
   command -v "$command" >/dev/null || { echo "FAIL thiếu $command trong CloudShell." >&2; exit 1; }
 done
+source "$ROOT/deployment/scripts/target.sh"
 
 cd "$ROOT"
 [[ -f deployment/template.yaml && -f backend/m5-trung-nghia/submit/translation.py ]] || {
-  echo 'FAIL checkout chưa có code mới. Đồng bộ toàn bộ sửa đổi từ D:\aws trước khi demo.' >&2
+  echo 'FAIL thư mục deploy thiếu template hoặc backend.' >&2
   exit 1
 }
 
-ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
-echo "AWS account: $ACCOUNT | region: us-east-1 | stack: tts-dev"
+ACCOUNT=${ACCOUNT:-$(aws sts get-caller-identity --query Account --output text)}
+echo "AWS account: $ACCOUNT | region: $AWS_REGION | stack: $STACK"
 
 if [[ $MODE == prepare ]]; then
+  python3 -c 'import boto3' >/dev/null 2>&1 || {
+    echo 'FAIL thiếu boto3 trong Python của CloudShell.' >&2
+    exit 1
+  }
+  node -e 'const [major, minor] = process.versions.node.split(".").map(Number); process.exit(major > 22 || major === 22 && minor >= 13 ? 0 : 1)' || {
+    echo 'FAIL cần Node.js 22.13+ để build web.' >&2
+    exit 1
+  }
   SAVED_REGION=""
   if [[ -f $STATE_FILE ]]; then
     SAVED_REGION=$(python3 - "$STATE_FILE" <<'PY'
@@ -81,7 +99,16 @@ PY
   fi
 
   PLAN_ARGS=(plan)
+  [[ $WITH_AWS_SERVICES != true ]] || PLAN_ARGS+=(--enable-aws-services)
   [[ -z $DAILY_CHAR_LIMIT ]] || PLAN_ARGS+=(--daily-char-limit "$DAILY_CHAR_LIMIT")
+  if [[ -n $TRANSLATOR_REGION ]]; then
+    python3 deployment/scripts/azure.py configure-translator --region "$TRANSLATOR_REGION"
+  fi
+  if [[ $WITH_GEMINI == true ]]; then
+    python3 deployment/scripts/azure.py configure-gemini
+    PLAN_ARGS+=(--gemini-parameter "/tts/$DEPLOY_ENV/gemini" --gemini-tts true --gemini-ocr true
+               --gemini-typo true --gemini-emotion true --gemini-translation true)
+  fi
   python3 deployment/scripts/azure.py "${PLAN_ARGS[@]}"
 
   if python3 - "$STATE_FILE" <<'PY'
@@ -98,34 +125,25 @@ PY
     python3 deployment/scripts/azure.py apply
   else
     echo 'Không có changeset mới; giữ nguyên stack hiện tại.'
+    python3 deployment/scripts/azure.py status
   fi
 
-  python3 deployment/scripts/azure.py status
   bash deployment/scripts/sandbox.sh web
-
-  DISTRIBUTION=$(aws cloudformation describe-stacks --stack-name tts-dev \
-    --query "Stacks[0].Outputs[?OutputKey=='DistributionId'].OutputValue" --output text)
-  INVALIDATION=$(aws cloudfront list-invalidations --distribution-id "$DISTRIBUTION" \
-    --query 'InvalidationList.Items[0].Id' --output text)
-  if [[ -n $INVALIDATION && $INVALIDATION != None ]]; then
-    echo 'Đợi CloudFront cập nhật web...'
-    aws cloudfront wait invalidation-completed --distribution-id "$DISTRIBUTION" --id "$INVALIDATION"
-  fi
 fi
 
 [[ -s $TOKEN_FILE ]] || {
-  echo 'FAIL không có ~/.tts-demo-token trong CloudShell này; cần mã của chủ stack để smoke và đăng nhập web.' >&2
+  echo 'FAIL thiếu mã demo của stack để kiểm tra HTTP và đăng nhập web.' >&2
   exit 1
 }
 TTS_SMOKE_SKIP_AI=1 bash deployment/scripts/sandbox.sh e2e-cf
 
-DOMAIN=$(aws cloudformation describe-stacks --stack-name tts-dev \
+DOMAIN=$(aws cloudformation describe-stacks --stack-name "$STACK" \
   --query "Stacks[0].Outputs[?OutputKey=='WebDomain'].OutputValue" --output text)
 [[ -n $DOMAIN && $DOMAIN != None ]] || { echo 'FAIL stack chưa có WebDomain.' >&2; exit 1; }
 echo "Web demo: https://$DOMAIN"
 echo 'Mã demo: chạy riêng bash deployment/scripts/sandbox.sh ma rồi nhập tại Cài đặt trên web.'
 echo 'Trên web: thử sửa typo → chọn bản gốc/bản sửa → tạo MP3; dịch tài liệu → duyệt bản dịch → tạo MP3; xem Stats/Lịch sử.'
 echo 'Gemini chỉ hoạt động nếu key SSM và hai feature flags đã được bật riêng trong stack.'
-aws lambda get-function-configuration --function-name tts-submit-dev \
+aws lambda get-function-configuration --function-name "tts-submit-$DEPLOY_ENV" \
   --query 'Environment.Variables.{Typo:GEMINI_TYPO_ENABLED,Translation:GEMINI_TRANSLATION_ENABLED,Model:GEMINI_MODEL}' \
   --output table

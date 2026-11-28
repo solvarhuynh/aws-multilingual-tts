@@ -84,7 +84,7 @@ def _read_key(name):
         return _cached_key
     import boto3
 
-    response = boto3.client("ssm", region_name="us-east-1").get_parameter(Name=name, WithDecryption=True)
+    response = boto3.client("ssm").get_parameter(Name=name, WithDecryption=True)
     key = response.get("Parameter", {}).get("Value")
     if not isinstance(key, str) or not key.strip():
         raise ValueError("Gemini key unavailable")

@@ -1,5 +1,4 @@
 # Lifecycle chỉ dọn bất đồng bộ theo tuổi; hết hạn chính xác do code kiểm expiresAt.
-# Dùng LabRole có sẵn, không tạo IAM role. Dữ liệu mất khi hết phiên Lab.
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
 Description: M3 private job and audio storage, shared layer and history Lambda
@@ -10,7 +9,7 @@ Parameters:
     Default: dev
   LabRoleArn:
     Type: String
-    Description: ARN of the existing LabRole
+    Description: Execution role ARN for the history function
   JobsPrefix:
     Type: String
     Default: jobs/
@@ -18,8 +17,37 @@ Parameters:
     Type: Number
     Default: 30
     MinValue: 1
+  EnableJobsTable:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['true', 'false']
+
+Conditions:
+  UseJobsTable: !Equals [!Ref EnableJobsTable, 'true']
 
 Resources:
+  JobsTable:
+    Type: AWS::DynamoDB::Table
+    Condition: UseJobsTable
+    DeletionPolicy: RetainExceptOnCreate
+    UpdateReplacePolicy: Retain
+    Properties:
+      TableName: !Sub tts-jobs-${Env}
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: userId
+          AttributeType: S
+        - AttributeName: jobId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: userId
+          KeyType: HASH
+        - AttributeName: jobId
+          KeyType: RANGE
+      TimeToLiveSpecification:
+        AttributeName: expiresAt
+        Enabled: true
+
   JobsBucket:
     Type: AWS::S3::Bucket
     Properties:
@@ -132,10 +160,13 @@ Resources:
         Variables:
           JOBS_BUCKET: !Ref JobsBucket
           JOBS_PREFIX: !Ref JobsPrefix
+          JOBS_TABLE: !If [UseJobsTable, !Ref JobsTable, '']
           AUDIO_BUCKET: !Ref AudioBucket
           JOB_TTL_DAYS: !Ref RetentionDays
 
 Outputs:
+  JobsTableName:
+    Value: !If [UseJobsTable, !Ref JobsTable, '']
   JobsBucketName:
     Value: !Ref JobsBucket
   AudioBucketName:

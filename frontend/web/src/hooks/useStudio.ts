@@ -6,7 +6,7 @@ import type { HistoryItem, HistoryResponse, Job, Language, SynthesizeInput, Text
 import { MAX_DOCUMENT_CHARS, checkedDocument, splitDocument } from '../../../shared/documents';
 import { HISTORY_SYNC_INTERVAL, mergeHistoryPage } from '../../../shared/history';
 import { expressionOptions } from '../../../shared/expression';
-import { providerOptions } from '../../../shared/voices';
+import { providerOptions, synthesisProvider } from '../../../shared/voices';
 import { detectLanguage, type LanguageDetection } from '../lib/language-detection';
 import { readDocumentPage, type DocumentMode } from '../../../shared/vision';
 import { markTtsDone, ttsTiming } from '../../../shared/tts-performance';
@@ -307,7 +307,7 @@ export function useEditor(
   const selectedVoice = language?.voices.find(v => v.id === voice);
   const styles = expressionOptions(selectedVoice?.styles, language?.autoEmotionEnabled);
   const style = styles.some(item => item.value === selectedStyle) ? selectedStyle : 'neutral';
-  const expression = { ...(style === 'neutral' ? {} : { style, ...(styleIntensity !== 1 ? { styleIntensity } : {}) }), ...(language?.provider === 'gemini' || language?.provider === 'vieneu' ? { provider: language.provider } : {}) };
+  const expression = { ...(style === 'neutral' ? {} : { style, ...(styleIntensity !== 1 ? { styleIntensity } : {}) }), ...synthesisProvider(language?.provider) };
   const activeClone = language?.provider === 'vieneu' ? { voiceProfileId: voice, voiceClone } : {};
   const approvalKey = (index: number, source: string, sourceLang = lang) => JSON.stringify([previewKey(index, source, sourceLang), voice, speed, expression, activeClone]);
   useEffect(() => {
@@ -381,7 +381,7 @@ export function useEditor(
     const activeLanguage = languages.find(item => item.lang === (translateTo || sourceLang));
     if (translateTo && activeLanguage?.provider === 'vieneu') { setError('VieNeu hiện chỉ tạo giọng tiếng Việt trực tiếp; hãy chọn Azure hoặc Gemini cho Dịch và đọc.'); return; }
     const activeVoice = activeLanguage?.voices.some(item => item.id === voice) ? voice : activeLanguage?.voices[0]?.id ?? '';
-    const activeExpression = activeVoice === voice ? expression : activeLanguage?.provider === 'gemini' || activeLanguage?.provider === 'vieneu' ? { provider: activeLanguage.provider } : {};
+    const activeExpression = activeVoice === voice ? expression : synthesisProvider(activeLanguage?.provider);
     const activeParts = splitDocument(text, activeLanguage?.maxChars);
     const part = activeParts[selectedPart] ?? '';
     const invalid = validateInput(part, speed);
@@ -555,8 +555,7 @@ export function useEditor(
     const activeLanguage = languages.find(item => item.lang === (translateTo || sourceLang));
     if (translateTo && activeLanguage?.provider === 'vieneu') { setError('VieNeu hiện chỉ tạo giọng tiếng Việt trực tiếp; hãy chọn Azure hoặc Gemini cho Dịch và đọc.'); return; }
     const activeVoice = activeLanguage?.voices.some(item => item.id === voice) ? voice : activeLanguage?.voices[0]?.id ?? '';
-    const activeExpression = activeVoice === voice ? expression
-      : activeLanguage?.provider === 'gemini' || activeLanguage?.provider === 'vieneu' ? { provider: activeLanguage.provider } : {};
+    const activeExpression = activeVoice === voice ? expression : synthesisProvider(activeLanguage?.provider);
     const activeClone = activeLanguage?.provider === 'vieneu' ? { voiceProfileId: activeVoice, voiceClone } : {};
     const activeParts = splitDocument(text, activeLanguage?.maxChars);
     if (translateTo && language?.translationEnabled === false) { setError("Chưa kết nối Azure Translator. Nhờ quản trị viên cấu hình dịch vụ dịch."); return; }

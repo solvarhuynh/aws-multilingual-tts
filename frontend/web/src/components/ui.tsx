@@ -282,20 +282,22 @@ export function Toggle({
   description,
   checked,
   onChange,
+  disabled,
 }: {
   label: string;
   description?: string;
   checked: boolean;
   onChange: (value: boolean) => void;
+  disabled?: boolean;
 }) {
   const descriptionId = useId();
   return (
-    <div className="preference-row">
+    <label className="preference-row">
       <span>
         <strong>{label}</strong>
         {description && <small id={descriptionId}>{description}</small>}
       </span>
-      <PreferenceSwitch label={label} descriptionId={description ? descriptionId : undefined} checked={checked} onChange={onChange} />
-    </div>
+      <PreferenceSwitch label={label} descriptionId={description ? descriptionId : undefined} checked={checked} onChange={onChange} disabled={disabled} />
+    </label>
   );
 }

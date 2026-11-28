@@ -1,6 +1,10 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
-Description: aws-multilingual-tts root stack for AWS Academy Sandbox
+Description: aws-multilingual-tts root stack
+
+Metadata:
+  AWSToolsMetrics:
+    AWSAgentToolkit: aws-cloudformation@3
 
 # Mỗi module giữ template riêng trong infra/; EventInvokeConfig duy nhất nằm ở M2.
 # Giá trị key không nằm ở đây; TtsApiParameterName chỉ là tên tham số SSM SecureString.
@@ -9,6 +13,16 @@ Parameters:
   Env:
     Type: String
     Default: dev
+  CreateExecutionRoles:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['true', 'false']
+    Description: Create project-scoped roles for Lambda instead of using the Academy LabRole
+  EnableAwsServices:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['true', 'false']
+    Description: Enable API Gateway, Amazon Polly and DynamoDB for the Sydney project
   AllowedOrigin:
     Type: String
     Default: '*'
@@ -33,7 +47,7 @@ Parameters:
   VoiceCloneModelPrefix:
     Type: String
     Default: voice-clone/vieneu-3.8.4
-    AllowedPattern: '[A-Za-z0-9/_-]+'
+    AllowedPattern: '(?!.*[.][.])[A-Za-z0-9/_.-]+'
   VoiceCloneMemoryMb:
     Type: Number
     Default: 3072
@@ -143,15 +157,170 @@ Parameters:
     MinValue: 1
     MaxValue: 10000
 
+Conditions:
+  UseProjectRoles: !Equals [!Ref CreateExecutionRoles, 'true']
+  UseSydneyServices: !And
+    - !Condition UseProjectRoles
+    - !Equals [!Ref EnableAwsServices, 'true']
+    - !Equals [!Ref Env, sydney]
+    - !Equals [!Ref AWS::Region, ap-southeast-2]
+
 Resources:
+  RouterRole:
+    Type: AWS::IAM::Role
+    Condition: UseProjectRoles
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Sub 'arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole'
+      Policies:
+        - PolicyName: InvokeHandlers
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource:
+                  - !Sub 'arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:tts-submit-${Env}'
+                  - !Sub 'arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:tts-voices-${Env}'
+                  - !Sub 'arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:tts-history-${Env}'
+                  - !Sub 'arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:tts-stats-${Env}'
+
+  ProcessingRole:
+    Type: AWS::IAM::Role
+    Condition: UseProjectRoles
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Sub 'arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole'
+      Policies:
+        - PolicyName: ProcessJobs
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource:
+                  - !Sub 'arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:tts-submit-${Env}'
+                  - !Sub 'arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:tts-synthesize-${Env}'
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource:
+                  - !Sub 'arn:${AWS::Partition}:s3:::tts-jobs-${Env}-${AWS::AccountId}'
+                  - !Sub 'arn:${AWS::Partition}:s3:::tts-audio-${Env}-${AWS::AccountId}'
+              - Effect: Allow
+                Action: [s3:GetObject, s3:PutObject, s3:DeleteObject]
+                Resource:
+                  - !Sub 'arn:${AWS::Partition}:s3:::tts-jobs-${Env}-${AWS::AccountId}/*'
+                  - !Sub 'arn:${AWS::Partition}:s3:::tts-audio-${Env}-${AWS::AccountId}/*'
+              - Effect: Allow
+                Action: ssm:GetParameter
+                Resource: !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/tts/${Env}/*'
+              - !If
+                - UseSydneyServices
+                - Effect: Allow
+                  Action: [dynamodb:GetItem, dynamodb:PutItem]
+                  Resource: !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/tts-jobs-${Env}'
+                - !Ref AWS::NoValue
+              - !If
+                - UseSydneyServices
+                - Effect: Allow
+                  Action: polly:SynthesizeSpeech
+                  Resource: '*'
+                  Condition:
+                    StringEquals:
+                      aws:RequestedRegion: !Ref AWS::Region
+                - !Ref AWS::NoValue
+
+  HistoryRole:
+    Type: AWS::IAM::Role
+    Condition: UseProjectRoles
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Sub 'arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole'
+      Policies:
+        - PolicyName: ManageHistory
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource:
+                  - !Sub 'arn:${AWS::Partition}:s3:::tts-jobs-${Env}-${AWS::AccountId}'
+                  - !Sub 'arn:${AWS::Partition}:s3:::tts-audio-${Env}-${AWS::AccountId}'
+              - Effect: Allow
+                Action: [s3:GetObject, s3:PutObject, s3:DeleteObject]
+                Resource:
+                  - !Sub 'arn:${AWS::Partition}:s3:::tts-jobs-${Env}-${AWS::AccountId}/${JobsPrefix}*'
+                  - !Sub 'arn:${AWS::Partition}:s3:::tts-audio-${Env}-${AWS::AccountId}/*'
+              - !If
+                - UseSydneyServices
+                - Effect: Allow
+                  Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:Query, dynamodb:DeleteItem]
+                  Resource: !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/tts-jobs-${Env}'
+                - !Ref AWS::NoValue
+
+  CatalogRole:
+    Type: AWS::IAM::Role
+    Condition: UseProjectRoles
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Sub 'arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole'
+      Policies:
+        - PolicyName: ReadJobStatisticsAndVoiceProfiles
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: !Sub 'arn:${AWS::Partition}:s3:::tts-jobs-${Env}-${AWS::AccountId}'
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource:
+                  - !Sub 'arn:${AWS::Partition}:s3:::tts-jobs-${Env}-${AWS::AccountId}/${JobsPrefix}*'
+                  - !Sub 'arn:${AWS::Partition}:s3:::tts-jobs-${Env}-${AWS::AccountId}/voice-profiles/*'
+              - !If
+                - UseSydneyServices
+                - Effect: Allow
+                  Action: [dynamodb:GetItem, dynamodb:Query]
+                  Resource: !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/tts-jobs-${Env}'
+                - !Ref AWS::NoValue
+
   Storage:
     Type: AWS::Serverless::Application
     Properties:
       Location: ../backend/m3-trung-duc/infra/storage.yaml
       Parameters:
         Env: !Ref Env
-        LabRoleArn: !Sub "arn:aws:iam::${AWS::AccountId}:role/LabRole"
+        LabRoleArn: !If [UseProjectRoles, !GetAtt HistoryRole.Arn, !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:role/LabRole']
         JobsPrefix: !Ref JobsPrefix
+        EnableJobsTable: !If [UseSydneyServices, 'true', 'false']
 
   TtsCore:
     Type: AWS::Serverless::Application
@@ -159,12 +328,15 @@ Resources:
       Location: ../backend/m2-trung-khang/infra/tts.yaml
       Parameters:
         Env: !Ref Env
-        LabRoleArn: !Sub "arn:aws:iam::${AWS::AccountId}:role/LabRole"
+        LabRoleArn: !If [UseProjectRoles, !GetAtt ProcessingRole.Arn, !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:role/LabRole']
+        VoicesRoleArn: !If [UseProjectRoles, !GetAtt CatalogRole.Arn, '']
         CommonLayerArn: !GetAtt Storage.Outputs.CommonLayerArn
         JobsBucket: !GetAtt Storage.Outputs.JobsBucketName
+        JobsTableName: !GetAtt Storage.Outputs.JobsTableName
+        PollyEnabled: !If [UseSydneyServices, 'true', 'false']
         JobsPrefix: !Ref JobsPrefix
         AudioBucket: !GetAtt Storage.Outputs.AudioBucketName
-        StoryCompletionFunctionName: !Sub "tts-submit-${Env}"
+        StoryCompletionFunctionName: !GetAtt Submit.Outputs.SubmitFunctionName
         TtsApiParameterName: !Ref TtsApiParameterName
         TtsProvider: !Ref TtsProvider
         AzureSpeechRegion: !Ref AzureSpeechRegion
@@ -188,12 +360,15 @@ Resources:
       Location: ../backend/m5-trung-nghia/infra/submit.yaml
       Parameters:
         Env: !Ref Env
-        LabRoleArn: !Sub "arn:aws:iam::${AWS::AccountId}:role/LabRole"
+        LabRoleArn: !If [UseProjectRoles, !GetAtt ProcessingRole.Arn, !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:role/LabRole']
+        StatsRoleArn: !If [UseProjectRoles, !GetAtt CatalogRole.Arn, '']
         CommonLayerArn: !GetAtt Storage.Outputs.CommonLayerArn
         JobsBucket: !GetAtt Storage.Outputs.JobsBucketName
+        JobsTableName: !GetAtt Storage.Outputs.JobsTableName
+        PollyEnabled: !If [UseSydneyServices, 'true', 'false']
         JobsPrefix: !Ref JobsPrefix
         AudioBucket: !GetAtt Storage.Outputs.AudioBucketName
-        SynthFunctionName: !GetAtt TtsCore.Outputs.SynthesizeFunctionName
+        SynthFunctionName: !Sub 'tts-synthesize-${Env}'
         TtsProvider: !Ref TtsProvider
         AzureSpeechRegion: !Ref AzureSpeechRegion
         MaxChars: !Ref MaxChars
@@ -228,6 +403,8 @@ Resources:
         Env: !Ref Env
         AllowedOrigin: !Ref AllowedOrigin
         DemoToken: !Ref DemoToken
+        RouterRoleArn: !If [UseProjectRoles, !GetAtt RouterRole.Arn, '']
+        EnableHttpApi: !If [UseSydneyServices, 'true', 'false']
 
   Hosting:
     Type: AWS::Serverless::Application
@@ -237,8 +414,15 @@ Resources:
         Env: !Ref Env
         RouterFunctionName: !GetAtt Api.Outputs.HttpRouterFunctionName
         RouterFunctionUrl: !GetAtt Api.Outputs.HttpRouterFunctionUrl
+        HttpApiEndpoint: !GetAtt Api.Outputs.HttpApiEndpoint
 
 Outputs:
+  HttpApiEndpoint:
+    Condition: UseSydneyServices
+    Value: !GetAtt Api.Outputs.HttpApiEndpoint
+  JobsTableName:
+    Condition: UseSydneyServices
+    Value: !GetAtt Storage.Outputs.JobsTableName
   HttpRouterFunctionUrl:
     Value: !GetAtt Api.Outputs.HttpRouterFunctionUrl
   JobsBucketName:

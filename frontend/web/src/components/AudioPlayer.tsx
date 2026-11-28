@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { usePlayback } from "../hooks/usePlayback";
 import { formatTime } from "../lib/data";
 import { Button, Icon, Slider, ToolArt } from "./ui";
@@ -17,6 +17,7 @@ export default function AudioPlayer({
   item,
   queue,
   onSelect,
+  onRefresh,
   onLibrary,
   volume,
   onVolume,
@@ -24,10 +25,12 @@ export default function AudioPlayer({
   playbackRequest,
   onPlayingChange,
   ordered = false,
+  ref,
 }: {
   item: HistoryItem | null;
   queue: HistoryItem[];
   onSelect: (item: HistoryItem) => Promise<unknown>;
+  onRefresh?: (item: HistoryItem) => Promise<HistoryItem | undefined>;
   onLibrary: () => void;
   volume: number;
   onVolume: (volume: number) => void;
@@ -35,6 +38,7 @@ export default function AudioPlayer({
   playbackRequest?: { jobId: string; serial: number } | null;
   ordered?: boolean;
   onPlayingChange?: (jobId: string | null) => void;
+  ref?: Ref<{ pause: () => void; toggle: () => Promise<void> }>;
 }) {
   const [downloading, setDownloading] = useState(false);
   const [repeat, setRepeat] = useState(false);
@@ -42,6 +46,20 @@ export default function AudioPlayer({
   const previousVolume = useRef(volume || .8);
   const { audioRef, source, playing, loading, elapsed, duration, progress, devicePlayback,
     stop, togglePlayback, seek, mediaEvents } = usePlayback(item, volume, repeat, notify);
+  async function playFromControl() {
+    if (switching) return;
+    if (item && audioRef.current?.error && onRefresh) {
+      setSwitching(true);
+      try {
+        if (await onRefresh(item)) notify("Đã tải lại bản thu. Bấm Phát để nghe.");
+      } finally {
+        setSwitching(false);
+      }
+      return;
+    }
+    await togglePlayback();
+  }
+  useImperativeHandle(ref, () => ({ pause: stop, toggle: playFromControl }));
   const [scrub, setScrub] = useState<{ source: string; time: number } | null>(null);
   const position = scrub?.source === source ? scrub.time : elapsed;
   useEffect(() => { if (volume > 0) previousVolume.current = volume; }, [volume]);
@@ -119,7 +137,7 @@ export default function AudioPlayer({
           className="player-play"
           disabled={!item || switching || loading}
           aria-busy={loading}
-          onClick={togglePlayback}
+          onClick={playFromControl}
           aria-label={playing ? "Tạm dừng âm thanh" : "Phát âm thanh"}
         >
           <Icon name={loading ? "clock" : playing ? "pause" : "play"} size={26} />
@@ -203,7 +221,7 @@ export default function AudioPlayer({
           <span>MP3</span>
         </Button>
       </div>
-      <audio key={source} ref={audioRef} src={item?.audioUrl || undefined} preload="metadata" loop={repeat} {...mediaEvents}
+      <audio ref={audioRef} src={item?.audioUrl || undefined} preload="metadata" loop={repeat} {...mediaEvents}
         onEnded={() => { mediaEvents.onEnded(); if (ordered && !repeat) void selectAdjacent(1); }}
         onCanPlay={() => { if (item?.audioUrl) markTtsPlayable(item.jobId); }} />
     </section>

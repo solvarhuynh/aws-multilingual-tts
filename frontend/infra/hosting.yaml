@@ -15,6 +15,12 @@ Parameters:
   RouterFunctionUrl:
     Type: String
     Description: Function URL of the HTTP router
+  HttpApiEndpoint:
+    Type: String
+    Default: ''
+
+Conditions:
+  UseHttpApi: !Not [!Equals [!Ref HttpApiEndpoint, '']]
 
 Mappings:
   # ID của managed policy do AWS cung cấp.
@@ -83,6 +89,15 @@ Resources:
                 - TLSv1.2
               # Chờ router (40s) trả kết quả khi stats quét gần giới hạn.
               OriginReadTimeout: 45
+          - !If
+            - UseHttpApi
+            - Id: gateway
+              DomainName: !Select [2, !Split ['/', !Ref HttpApiEndpoint]]
+              CustomOriginConfig:
+                OriginProtocolPolicy: https-only
+                OriginSSLProtocols: [TLSv1.2]
+                OriginReadTimeout: 35
+            - !Ref AWS::NoValue
         DefaultCacheBehavior:
           TargetOriginId: web
           ViewerProtocolPolicy: redirect-to-https
@@ -102,7 +117,7 @@ Resources:
             CachePolicyId: !FindInMap [CloudFrontPolicy, Ids, CachingDisabled]
             OriginRequestPolicyId: !FindInMap [CloudFrontPolicy, Ids, AllViewerExceptHostHeader]
           - PathPattern: /synthesize
-            TargetOriginId: api
+            TargetOriginId: !If [UseHttpApi, gateway, api]
             ViewerProtocolPolicy: https-only
             AllowedMethods: [GET, HEAD, OPTIONS, PUT, PATCH, POST, DELETE]
             CachePolicyId: !FindInMap [CloudFrontPolicy, Ids, CachingDisabled]
@@ -114,7 +129,7 @@ Resources:
             CachePolicyId: !FindInMap [CloudFrontPolicy, Ids, CachingDisabled]
             OriginRequestPolicyId: !FindInMap [CloudFrontPolicy, Ids, AllViewerExceptHostHeader]
           - PathPattern: /voices
-            TargetOriginId: api
+            TargetOriginId: !If [UseHttpApi, gateway, api]
             ViewerProtocolPolicy: https-only
             AllowedMethods: [GET, HEAD, OPTIONS, PUT, PATCH, POST, DELETE]
             CachePolicyId: !FindInMap [CloudFrontPolicy, Ids, CachingDisabled]
@@ -126,19 +141,19 @@ Resources:
             CachePolicyId: !FindInMap [CloudFrontPolicy, Ids, CachingDisabled]
             OriginRequestPolicyId: !FindInMap [CloudFrontPolicy, Ids, AllViewerExceptHostHeader]
           - PathPattern: /jobs/*
-            TargetOriginId: api
+            TargetOriginId: !If [UseHttpApi, gateway, api]
             ViewerProtocolPolicy: https-only
             AllowedMethods: [GET, HEAD, OPTIONS, PUT, PATCH, POST, DELETE]
             CachePolicyId: !FindInMap [CloudFrontPolicy, Ids, CachingDisabled]
             OriginRequestPolicyId: !FindInMap [CloudFrontPolicy, Ids, AllViewerExceptHostHeader]
           - PathPattern: /history
-            TargetOriginId: api
+            TargetOriginId: !If [UseHttpApi, gateway, api]
             ViewerProtocolPolicy: https-only
             AllowedMethods: [GET, HEAD, OPTIONS, PUT, PATCH, POST, DELETE]
             CachePolicyId: !FindInMap [CloudFrontPolicy, Ids, CachingDisabled]
             OriginRequestPolicyId: !FindInMap [CloudFrontPolicy, Ids, AllViewerExceptHostHeader]
           - PathPattern: /history/*
-            TargetOriginId: api
+            TargetOriginId: !If [UseHttpApi, gateway, api]
             ViewerProtocolPolicy: https-only
             AllowedMethods: [GET, HEAD, OPTIONS, PUT, PATCH, POST, DELETE]
             CachePolicyId: !FindInMap [CloudFrontPolicy, Ids, CachingDisabled]

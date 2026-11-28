@@ -11,7 +11,7 @@
 - `coded`: có source; `locally tested`: có kết quả test local được ghi trong CHANGELOG M5; `sandbox verified`: cần bằng chứng từ đúng phiên AWS; `deployed & demoed`: cần stack/web và MP3 thật. Không nâng mức chỉ vì có tài liệu/lệnh hướng dẫn.
 - Tại lúc lập báo cáo, sáu commit nêu ở mục 3 đã có trên `origin/m5-trungnghia`. **Đợt thay đổi sau commit `ae76ef0` về Gemini 3.6, dịch tài liệu và cầu nối local vẫn chỉ nằm trong working tree**: 23 file tracked đang sửa, 3 file mới chưa track; chưa có bằng chứng commit/push/deploy của đợt này. `frontend/web/.env.local` là file local được ignore và không chứa key.
 - Các kết quả kiểm thử ghi dưới đây lấy từ CHANGELOG/trao đổi trước đó. Lượt lập báo cáo này chỉ đọc code/diff/Git; không chạy lại toàn suite và không gọi AWS, Azure hay Gemini.
-- Repo hiện có `backend/m5-trung-nghia/REVIEW.md` là rà soát kỹ thuật của đợt OCR. Báo cáo này kể **trình tự thay đổi từ yêu cầu đến hiện tại**, gồm cả phần chưa push. Đọc `AGENTS.md`, `docs/ARCHITECTURE.md`, `docs/CONVENTIONS.md`, README/CHANGELOG M5 trước khi tiếp tục sửa code.
+- Repo có [bản rà soát OCR](OCR-REVIEW.md) là rà soát kỹ thuật của đợt OCR. Báo cáo này kể **trình tự thay đổi từ yêu cầu đến hiện tại**, gồm cả phần chưa push. Đọc `AGENTS.md`, `docs/ARCHITECTURE.md`, `docs/CONVENTIONS.md`, README/CHANGELOG M5 trước khi tiếp tục sửa code.
 
 ## 2. Trạng thái trước yêu cầu cải tiến
 
