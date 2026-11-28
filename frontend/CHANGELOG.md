@@ -5,6 +5,7 @@
 - Dùng chung cách chọn giọng theo catalog. Tạo giọng đọc và Dịch và đọc nhớ riêng nguồn, ngôn ngữ, giọng, tốc độ và sắc thái trên thiết bị. Chọn VieNeu ở màn tạo giọng không đổi nguồn của màn dịch.
 - `npm run dev` tự kết nối web với backend trên cùng máy. Thiết bị truy cập qua LAN và bản CloudFront tiếp tục dùng mã đã lưu. Web xóa danh sách phiên cũ khi thay mã và chỉ báo kết nối thành công khi đã tải được giọng.
 - Kiểm thử local đạt 151 ca web, 112 ca app và 25 ca runtime. Web build, app typecheck và lint đạt. Chưa nghiệm thu trên thiết bị thật.
+- Đã triển khai web từ commit `8d41f48` lên stack `tts-sydney`. Tải asset mới bằng `aws s3 sync`, cập nhật `index.html` sau cùng và đợi CloudFront hoàn tất invalidation. Hai URL HTML và các asset đã kiểm khớp SHA-256 của bản build. `GET /voices` trả 401 khi thiếu mã và 200 khi xác thực, với Azure Speech, Gemini TTS và Amazon Polly. Lượt này chưa tạo bản thu mới.
 
 ## 2026-11-28 — Dọn repo và bàn giao bản cập nhật
 
