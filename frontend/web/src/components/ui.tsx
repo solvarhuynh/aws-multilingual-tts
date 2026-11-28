@@ -22,6 +22,7 @@ import BookFill from "framework7-icons/react/esm/BookFill.js";
 import Camera from "framework7-icons/react/esm/Camera.js";
 import Checkmark from "framework7-icons/react/esm/Checkmark.js";
 import ChevronDown from "framework7-icons/react/esm/ChevronDown.js";
+import ChevronRight from "framework7-icons/react/esm/ChevronRight.js";
 import Clock from "framework7-icons/react/esm/Clock.js";
 import DocText from "framework7-icons/react/esm/DocText.js";
 import DocOnDoc from "framework7-icons/react/esm/DocOnDoc.js";
@@ -58,6 +59,7 @@ const icons: Record<string, typeof Waveform> = {
   arrow: ArrowRight,
   check: Checkmark,
   chevron: ChevronDown,
+  "chevron-right": ChevronRight,
   help: QuestionCircle,
   clock: Clock,
   download: ArrowDownToLine,

@@ -186,7 +186,7 @@ export const api = {
       throw new ApiError("Bản dịch Azure trả về không hợp lệ.", "INVALID_RESPONSE");
     return result;
   },
-  async stats(): Promise<Stats> {
+  async stats(signal?: AbortSignal): Promise<Stats> {
     if (DEMO) {
       const items = getDemoHistory();
       return {
@@ -199,7 +199,7 @@ export const api = {
         cacheHits: 0,
       };
     }
-    const data = await request<Stats>("/stats");
+    const data = await request<Stats>("/stats", { signal });
     const valid = (n: unknown) => typeof n === "number" && Number.isFinite(n) && n >= 0;
     if (
       !data ||

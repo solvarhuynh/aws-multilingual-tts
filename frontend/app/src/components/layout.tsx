@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ComponentRef, type PropsWithChildren, type ReactNode, type Ref } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View, type ScrollViewProps } from 'react-native';
 import { BlurTargetView } from 'expo-blur';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useBlurScene } from './BlurScene';
 import { SafeAreaProvider, useSafeAreaFrame } from 'react-native-safe-area-context';
 import { router, useIsFocused } from 'expo-router';
@@ -15,7 +16,11 @@ function FrameBody({ children, bottom = true }: PropsWithChildren<{ bottom?: boo
   const { insets } = useLayout();
   const focused = useIsFocused();
   return <View testID="screen-frame" pointerEvents={focused ? 'auto' : 'none'} style={[{ flex: 1, minHeight: 0, backgroundColor: colors.bg,
-    paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right, paddingBottom: bottom ? insets.bottom : 0 }]}>{children}</View>;
+    paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right, paddingBottom: bottom ? insets.bottom : 0 }]}>
+    <LinearGradient pointerEvents="none" colors={colors.screenTint} locations={[0, 0.6, 1]}
+      start={{ x: 0.12, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+    {children}
+  </View>;
 }
 export function ScreenFrame(props: PropsWithChildren<{ bottom?: boolean }>) {
   // Mỗi màn hình/modal là một gốc native riêng; không lấy padding từ SafeAreaView ở gốc app.

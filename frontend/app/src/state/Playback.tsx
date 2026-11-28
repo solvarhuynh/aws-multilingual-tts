@@ -27,11 +27,12 @@ function usePlaybackState() {
   const shareLock = useRef(false);
   const currentRef = useRef(current);
   const token = useRef(0);
+  const selection = useRef(0);
   const autoPlay = useRef(false);
   const repeatRef = useRef(repeat);
   useLayoutEffect(() => { repeatRef.current = repeat; }, [repeat]);
   const stop = useCallback(() => {
-    token.current += 1; autoPlay.current = false;
+    selection.current += 1; token.current += 1; autoPlay.current = false;
     player.pause(); void Speech.stop().catch(() => {}); setSpeaking(false);
     speechLoadingRef.current = false; setSpeechLoading(false);
   }, [player]);
@@ -42,7 +43,7 @@ function usePlaybackState() {
   }, [player, stop]);
   useEffect(() => {
     void setAudioModeAsync({ playsInSilentMode: true, shouldPlayInBackground: false }).catch(() => {});
-    return () => { token.current += 1; void Speech.stop().catch(() => {}); };
+    return () => { selection.current += 1; token.current += 1; void Speech.stop().catch(() => {}); };
   }, []);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/immutability
@@ -80,7 +81,7 @@ function usePlaybackState() {
       ]).finally(() => clearTimeout(timer));
       if (id !== token.current) return;
       const matches = available.filter(v => v.language.toLowerCase().startsWith(record.lang.slice(0, 2)));
-      if (!matches.length) { setNotice('Thiết bị chưa có giọng cho ngôn ngữ này. Hãy tải giọng đọc trong cài đặt iPhone.'); return; }
+      if (!matches.length) { setNotice('Thiết bị chưa có giọng cho ngôn ngữ này. Hãy kiểm tra cài đặt giọng đọc.'); return; }
       // Giọng thiết bị dùng để nghe thử; tên giọng máy chủ không giả làm giọng đã tải.
       const selected = matches.find(v => v.identifier === record.voice) ?? matches[0];
       const chunks = splitSpeech(record.text, Math.min(1800, Speech.maxSpeechInputLength));
@@ -106,43 +107,59 @@ function usePlaybackState() {
       if (id === token.current) { speechLoadingRef.current = false; setSpeechLoading(false); }
     }
   }, [setNotice]);
-  const start = useCallback(async (record: Recording) => {
+  const start = useCallback((record: Recording) => {
+    if (record.status !== 'DONE' || (!record.audioUrl && !record.local)) return false;
     finished.current = null;
     stop(); currentRef.current = record; setCurrent(record); setSpeechProgress(0);
     try {
       if (record.audioUrl) {
-        autoPlay.current = true; player.replace(record.audioUrl);
-      } else await speak(record);
-    } catch { setNotice('Không phát được âm thanh. Bạn hãy thử lại.'); }
+        autoPlay.current = true;
+        player.replace(record.audioUrl);
+      } else void speak(record).catch(() => setNotice('Không phát được giọng đọc trên máy.'));
+      return true;
+    } catch {
+      autoPlay.current = false;
+      setNotice('Không phát được âm thanh. Bạn hãy thử lại.');
+      return false;
+    }
   }, [player, speak, stop, setNotice]);
   const play = useCallback(async (record: Recording) => {
-    if (record.chapterAudio) {
-      const request = ++token.current;
-      const fresh = await freshRecording(record, api.job, storyBatchApi.chapterAudio);
-      if (request !== token.current) return;
-      record = fresh;
+    if (record.status !== 'DONE') {
+      setNotice(record.status === 'FAILED' ? 'Bản thu lỗi. Bạn có thể dùng lại nội dung để tạo mới.' : 'Bản thu đang được xử lý.');
+      return false;
     }
-    queueRef.current = record.chapterAudio ? [record] : [];
-    await start(record);
-  }, [start]);
+    const request = ++selection.current;
+    try {
+      if (record.chapterAudio || (!record.audioUrl && !record.local)) {
+        record = await freshRecording(record, api.job, storyBatchApi.chapterAudio);
+      }
+      if (request !== selection.current) return false;
+      queueRef.current = record.chapterAudio ? [record] : [];
+      return start(record);
+    } catch (error) {
+      if (request !== selection.current) return false;
+      if (record.chapterAudio) throw error;
+      setNotice(error instanceof Error ? error.message : 'Chưa mở được bản thu.');
+      return false;
+    }
+  }, [start, setNotice]);
   const playQueue = useCallback(async (items: Recording[]) => {
     const record = items[0];
     if (!record) return;
-    const request = ++token.current;
+    const request = ++selection.current;
     const job = await freshRecording(record, api.job, storyBatchApi.chapterAudio);
-    if (request !== token.current) return;
-    if (job.status !== 'DONE' || !job.audioUrl) throw new Error('Đoạn này chưa có âm thanh. Hãy làm mới.');
+    if (request !== selection.current) return;
     queueRef.current = items;
-    await start({ ...record, ...job });
+    start(job);
   }, [start]);
   const toggle = async () => {
     const record = currentRef.current;
     if (!record) return;
     if (record.audioUrl) {
       if (status.error && !DEMO) {
-        const request = token.current;
-        try { const job = await freshRecording(record, api.job, storyBatchApi.chapterAudio); if (request === token.current) await start(job); }
-        catch { setNotice('Chưa làm mới được liên kết. Hãy tải lại danh sách bản thu.'); }
+        const request = ++selection.current;
+        try { const job = await freshRecording(record, api.job, storyBatchApi.chapterAudio); if (request === selection.current) start(job); }
+        catch { if (request === selection.current) setNotice('Chưa làm mới được liên kết. Hãy tải lại danh sách bản thu.'); }
         return;
       }
       if (status.playing) player.pause();
@@ -150,8 +167,10 @@ function usePlaybackState() {
         try { if (status.currentTime >= status.duration - 0.1) await player.seekTo(0); player.play(); }
         catch { setNotice('Chưa phát được âm thanh.'); }
       }
-    } else if (speaking || speechLoadingRef.current) stop();
-    else { try { await speak(record); } catch { setNotice('Không phát được giọng đọc trên máy.'); } }
+    } else if (record.local) {
+      if (speaking || speechLoadingRef.current) stop();
+      else { try { await speak(record); } catch { setNotice('Không phát được giọng đọc trên máy.'); } }
+    }
   };
   const skip = useCallback(async (direction: number) => {
     const story = queueRef.current.length > 0;
@@ -161,13 +180,13 @@ function usePlaybackState() {
     const next = story ? index + direction : (Math.max(0, index) + direction + queue.length) % queue.length;
     const record = queue[next];
     if (!record) return;
-    const request = ++token.current;
+    const request = ++selection.current;
     try {
-      const job = record.local || DEMO ? record : await freshRecording(record, api.job, storyBatchApi.chapterAudio);
-      if (request !== token.current) return;
-      if (job.status !== 'DONE' || (!DEMO && !job.audioUrl)) throw new Error();
-      await start({ ...record, ...job });
-    } catch { setNotice('Chưa mở được bản thu tiếp theo. Hãy thử lại.'); }
+      const job = record.local ? record : await freshRecording(record, api.job, storyBatchApi.chapterAudio);
+      if (request === selection.current) start(job);
+    } catch {
+      if (request === selection.current) setNotice('Chưa mở được bản thu kế bên. Hãy thử lại.');
+    }
   }, [history, start, setNotice]);
   useEffect(() => {
     if (autoPlay.current || !status.didJustFinish || repeat || !queueRef.current.length || finished.current === current?.jobId) return;

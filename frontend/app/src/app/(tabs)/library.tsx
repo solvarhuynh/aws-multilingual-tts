@@ -1,15 +1,16 @@
-import { Alert, Platform, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, Platform, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 import { useRef, useState } from 'react';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router } from 'expo-router';
+import { router, useNavigation } from 'expo-router';
 import { Action, Circle, Empty, Icon, Label, SearchField } from '../../components/ui';
 import { Page } from '../../components/layout';
 import { useStudio } from '../../state/Studio';
 import { usePlayback } from '../../state/Playback';
-import { covers, date, languageNames, normalize, voiceName, type Recording } from '../../lib/model';
+import { covers, date, languageNames, normalize, recordingStatus, voiceName, type Recording } from '../../lib/model';
 
 export default function Library() {
-  const { colors, history, languages, removeRecording, setNotice, refresh, refreshing, cursor, setDraft } = useStudio();
+  const navigation = useNavigation();
+  const { colors, history, languages, removeRecording, setNotice, refresh, refreshing, historyState, cursor, setDraft } = useStudio();
   const { current, playing, play, toggle, clear } = usePlayback();
   const [query, setQuery] = useState('');
   const [deleting, setDeleting] = useState<string | null>(null);
@@ -32,25 +33,36 @@ export default function Library() {
       {items.map((record, index) => {
         const selected = current?.jobId === record.jobId;
         return <View key={record.jobId} style={[styles.record, { borderColor: colors.line }]}>
-          <View style={styles.recordTop}><Pressable accessibilityRole="button" accessibilityLabel={`Mở bản thu ${record.text.slice(0, 30)}`}
-            onPress={() => { void play(record); router.push('/recording'); }} style={styles.recordMain}>
+          <View style={styles.recordTop}><Pressable accessibilityRole={record.status === 'DONE' ? 'button' : undefined}
+            accessibilityLabel={record.status === 'DONE' ? `Mở bản thu ${record.title || record.text}` : undefined} disabled={record.status !== 'DONE'}
+            onPress={() => { void play(record).then(opened => { if (opened && navigation.isFocused()) router.push('/recording'); }); }} style={styles.recordMain}>
             <LinearGradient colors={covers[index % covers.length]} style={styles.cover}><Icon name="wave" color="#FFFFFF" size={28} /></LinearGradient>
-            <View style={{ flex: 1, minWidth: 0, gap: 8 }}><Label weight="600" size={18} lines={2}>{record.text}</Label><Label size={12} muted lines={1}>{date(record.createdAt)} · {voiceName(languages, record.voice)}</Label>
+            <View style={{ flex: 1, minWidth: 0, gap: 8 }}><Label weight="600" size={18} lines={2}>{record.title || record.text}</Label><Label size={12} muted lines={1}>{date(record.createdAt)} · {voiceName(languages, record.voice)}</Label>
               <Label size={12} muted>{languageNames[record.lang] ?? record.lang}{record.local ? ' · Nghe trên máy' : ''}</Label></View></Pressable>
-            <Circle name="trash" label="Xóa bản thu" size={36} disabled={deleting === record.jobId} onPress={() => remove(record)} />
+            <Circle name="trash" label="Xóa bản thu" size={36} disabled={deleting === record.jobId || record.status === 'PENDING' || record.status === 'PROCESSING'} onPress={() => remove(record)} />
           </View>
-          <View style={[styles.inlinePlayer, { backgroundColor: colors.raised }]}>
+          {record.status === 'DONE' ? <View style={[styles.inlinePlayer, { backgroundColor: colors.raised }]}>
             <Pressable accessibilityRole="button" accessibilityLabel={selected && playing ? 'Dừng bản thu' : 'Nghe bản thu'} onPress={() => selected ? void toggle() : void play(record)} style={styles.inlineControl}>
               <Icon name={selected && playing ? 'pause' : 'play'} size={20} /></Pressable>
             <View accessibilityElementsHidden style={styles.bars}>{Array.from({ length: 36 }, (_, i) =>
               <View key={i} style={{ flex: 1, borderRadius: 4, height: 5 + ((i * 17 + index * 11) % 28), backgroundColor: selected && playing ? colors.blue : colors.faint, opacity: 0.7 }} />)}</View>
             <Pressable accessibilityRole="button" accessibilityLabel="Chỉnh sửa nội dung" onPress={() => { setDraft(record.text); router.push('/compose'); }} style={styles.inlineControl}><Icon name="file" size={20} color={colors.secondary} /></Pressable>
-          </View>
+          </View> : <View style={styles.statusRow}>
+            <Label size={13} style={{ color: record.status === 'FAILED' ? colors.danger : colors.orange }}>{recordingStatus[record.status]}</Label>
+            {record.status === 'FAILED' && <Action icon="file" onPress={() => { setDraft(record.text); router.push('/compose'); }}>Dùng lại nội dung</Action>}
+          </View>}
         </View>;
       })}
-      {items.length === 0 && <><Empty icon="library" title={query ? 'Không tìm thấy bản thu' : 'Chưa có bản thu'}
-        detail={query ? 'Tìm theo nội dung hoặc tên giọng.' : 'Bản thu mới sẽ được lưu ở đây.'} />
-        {!query && <Action primary icon="plus" onPress={() => router.push('/compose')}>Tạo bản thu</Action>}</>}
+      {items.length === 0 && (
+        !history.length && (historyState === 'loading' || refreshing) ?
+          <View style={styles.placeholder} accessibilityLiveRegion="polite"><ActivityIndicator color={colors.blue} /><Label muted>Đang tải bản thu…</Label></View>
+          : !history.length && historyState === 'error' ?
+            <><Empty icon="library" title="Chưa tải được bản thu" detail="Kiểm tra kết nối hoặc mã truy cập trong Cài đặt." />
+              <Action onPress={() => void refresh()}>Thử lại</Action></>
+            : <><Empty icon="library" title={query ? 'Không tìm thấy bản thu' : 'Chưa có bản thu'}
+                detail={query ? 'Tìm theo nội dung hoặc tên giọng.' : 'Bản thu mới sẽ được lưu ở đây.'} />
+              {!query && <Action primary icon="plus" onPress={() => router.push('/compose')}>Tạo bản thu</Action>}</>
+      )}
       {cursor && <Action disabled={refreshing} onPress={() => void refresh(true)}>Tải thêm bản thu</Action>}
   </Page>;
 }
@@ -60,5 +72,7 @@ const styles = StyleSheet.create({
   cover: { width: 64, height: 82, flexShrink: 0, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   inlinePlayer: { flexDirection: 'row', alignItems: 'center', borderRadius: 28, padding: 6, gap: 10 },
   inlineControl: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  statusRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  placeholder: { alignItems: 'center', padding: 24, gap: 10 },
   bars: { flex: 1, height: 34, flexDirection: 'row', alignItems: 'center', gap: 3 },
 });

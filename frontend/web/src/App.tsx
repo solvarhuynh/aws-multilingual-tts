@@ -441,14 +441,13 @@ export default function App() {
             {page === "dashboard" && (
               <Dashboard
                 history={studio.history}
-                languages={studio.languages}
+                languages={studio.allLanguages}
                 navigate={navigate}
                 openRecording={playRecording}
                 playingJobId={playingJobId}
                 loadingHistory={studio.loadingHistory}
                 historyError={studio.historyError}
                 reloadHistory={studio.loadHistory}
-                hasMoreHistory={!!studio.nextCursor}
               />
             )}
             {page === "audiobooks" && <StoryPlaybackContext.Provider value={{ currentId: studio.currentAudio?.jobId ?? null,

@@ -21,6 +21,7 @@ export interface Recording extends Job {
   text: string; lang: string; voice: string; speed?: number; charCount: number; createdAt: string;
   local?: boolean;
 }
+export const recordingStatus = { PENDING: 'Đang chờ', PROCESSING: 'Đang xử lý', FAILED: 'Thất bại' } as const;
 export interface Correction { status: 'checked' | 'skipped'; reason?: string; originalText: string; correctedText: string; hasTypos: boolean; changes: { from: string; to: string; start: number; end: number }[] }
 export interface Preferences { theme: ThemeMode; reducedMotion: boolean; haptics: boolean; favorites: string[]; demoToken: string }
 export { MAX_PART_CHARS as MAX_CHARS } from "../../../shared/documents";

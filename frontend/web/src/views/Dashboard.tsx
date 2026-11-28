@@ -4,6 +4,14 @@ import { Button, Icon, Spinner, ToolArt } from "../components/ui";
 import { formatNumber, languageNames, shortDate } from "../lib/data";
 import type { HistoryItem, Language, Page, Stats } from "../lib/types";
 
+const tools = [
+  { page: "translation", title: "Dịch và đọc", icon: "translate" },
+  { page: "voices", title: "Chọn giọng đọc", icon: "mic" },
+  { page: "audiobooks", title: "Audio Truyện", icon: "book" },
+] as const;
+
+const jobStatus = { PENDING: "Đang chờ", PROCESSING: "Đang xử lý", FAILED: "Thất bại" } as const;
+
 export default function Dashboard({
   history,
   languages,
@@ -13,7 +21,6 @@ export default function Dashboard({
   loadingHistory,
   historyError,
   reloadHistory,
-  hasMoreHistory,
 }: {
   history: HistoryItem[];
   languages: Language[];
@@ -23,52 +30,37 @@ export default function Dashboard({
   loadingHistory: boolean;
   historyError: string;
   reloadHistory: () => Promise<void>;
-  hasMoreHistory: boolean;
 }) {
   const [stats, setStats] = useState<Stats | null>(null);
-  const [statsState, setStatsState] = useState<"loading" | "ready" | "unavailable" | "error">("loading");
+  const [statsError, setStatsError] = useState("");
   const [statsRequest, setStatsRequest] = useState(0);
+  const historyRevision = JSON.stringify(history.map(({ jobId, status, charCount }) => [jobId, status, charCount]));
+
+  const waitingForHistory = loadingHistory && !history.length;
+
   useEffect(() => {
-    let active = true;
-    setStatsState("loading");
-    api
-      .stats()
-      .then((result) => {
-        if (active) {
-          setStats(result);
-          setStatsState("ready");
-        }
-      })
-      .catch((reason: unknown) => {
-        if (active) {
-          setStats(null);
-          setStatsState(reason instanceof ApiError && reason.status === 503 ? "unavailable" : "error");
-        }
-      });
-    return () => {
-      active = false;
-    };
-  }, [history, statsRequest]);
-  const days = Array.from({ length: 7 }, (_, i) => {
-    const date = new Date();
-    date.setDate(date.getDate() - 6 + i);
-    return {
-      key: `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`,
-      label: date.toLocaleDateString("vi-VN", {
-        day: "2-digit",
-        month: "2-digit",
-      }),
-      count: history.filter((item) => {
-        const d = new Date(item.createdAt);
-        return (
-          d.getFullYear() === date.getFullYear() &&
-          d.getMonth() === date.getMonth() &&
-          d.getDate() === date.getDate()
-        );
-      }).length,
-    };
-  });
-  const maxCount = Math.max(1, ...days.map((d) => d.count));
+    if (waitingForHistory) return;
+    const controller = new AbortController();
+    setStatsError("");
+    void api.stats(controller.signal).then((result) => {
+      if (!controller.signal.aborted) setStats(result);
+    }).catch((error: unknown) => {
+      if (!controller.signal.aborted) setStatsError(error instanceof ApiError && error.status === 503
+        ? "Thống kê tạm chưa sẵn sàng." : "Chưa tải được thống kê.");
+    });
+    return () => controller.abort();
+  }, [historyRevision, waitingForHistory, statsRequest]);
+
+  const showStatsError = !stats && !!statsError;
+  const languageCount = new Set(languages
+    .filter(({ available, voices }) => available !== false && voices.length > 0)
+    .map(({ lang }) => lang)).size;
+  const metrics = [
+    { label: "Bản thu", value: stats?.totalJobs, icon: "headphones" },
+    { label: "Ký tự", value: stats?.totalChars, icon: "file" },
+    { label: "Ngôn ngữ", value: languages.length ? languageCount : undefined, icon: "translate" },
+  ];
+
   return (
     <div className="dashboard page-content">
       <div className="dashboard-tools">
@@ -76,146 +68,86 @@ export default function Dashboard({
           <div className="featured-copy">
             <h2 id="featured-tool-title">Tạo giọng đọc</h2>
             <Button className="primary-button" onClick={() => navigate("studio")}>
-              Tạo bản thu
-              <Icon name="arrow" size={16} />
+              Tạo bản thu <Icon name="arrow" size={17} />
             </Button>
           </div>
           <ToolArt />
         </section>
-        <div className="companion-tools">
-          {[
-            {
-              id: "translation" as const,
-              title: "Dịch và đọc",
-              icon: "translate",
-            },
-            {
-              id: "voices" as const,
-              title: "Chọn giọng đọc",
-              icon: "mic",
-            },
-          ].map((tool) => (
-            <Button className="companion-tool" key={tool.id} onClick={() => navigate(tool.id)}>
-              <Icon name={tool.icon} size={26} className="companion-icon" />
-              <span>
-                <strong>{tool.title}</strong>
-              </span>
-              <Icon name="arrow" size={17} />
-            </Button>
-          ))}
-        </div>
+        <section className="tools-card surface" aria-labelledby="dashboard-tools-title">
+          <h2 id="dashboard-tools-title">Công cụ</h2>
+          <div className="tool-list">
+            {tools.map(({ page, title, icon }) => (
+              <Button className="companion-tool" data-tool={page} key={page} onClick={() => navigate(page)}>
+                <Icon name={icon} size={22} className="companion-icon" />
+                <span>{title}</span>
+                <Icon name="chevron-right" size={13} />
+              </Button>
+            ))}
+          </div>
+        </section>
       </div>
-      <div className="overview-stats">
-        {[
-          {
-            title: "Bản thu đã tạo",
-            value: statsState === "ready" && stats ? formatNumber(stats.totalJobs) : "—",
-            icon: "headphones",
-          },
-          {
-            title: "Ký tự đã xử lý",
-            value: statsState === "ready" && stats ? formatNumber(stats.totalChars) : "—",
-            icon: "file",
-          },
-          {
-            title: "Ngôn ngữ hỗ trợ",
-            value: formatNumber(languages.length),
-            icon: "translate",
-          },
-        ].map((stat) => (
-          <article className="overview-stat surface" key={stat.title}>
-            <span className="stat-icon">
-              <Icon name={stat.icon} size={19} />
-            </span>
+
+      <section className="recent-card surface" aria-labelledby="recent-title">
+        <header className="section-title">
+          <h2 id="recent-title">Bản thu gần đây</h2>
+          <Button className="text-button" onClick={() => navigate("library")}>
+            Xem tất cả <Icon name="arrow" size={15} />
+          </Button>
+        </header>
+        {history.length ? (
+          <ul className="recent-records">
+            {history.slice(0, 3).map((item) => {
+              const title = item.title || item.text;
+              const playable = item.status === "DONE";
+              const playing = playingJobId === item.jobId;
+              const details = <>
+                <span className="recent-play" data-ready={playable}>
+                  <Icon name={playable ? (playing ? "pause" : "play") : item.status === "FAILED" ? "alert" : "clock"} size={17} />
+                </span>
+                <span className="recent-info">
+                  <strong title={title}>{title}</strong>
+                  <small>{languageNames[item.lang] || item.lang}</small>
+                </span>
+                {item.status === "DONE"
+                  ? <time dateTime={item.createdAt}>{shortDate(item.createdAt)}</time>
+                  : <span className="recent-status">{jobStatus[item.status]}</span>}
+              </>;
+              return (
+                <li key={item.jobId}>
+                  {playable ? <Button className="recent-row" onClick={() => void openRecording(item)}
+                    aria-label={`${playing ? "Tạm dừng" : "Phát"}: ${title}`}>{details}</Button>
+                    : <div className="recent-row">{details}</div>}
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <div className="recent-empty">
+            {loadingHistory ? <div role="status"><Spinner /> Đang tải bản thu…</div>
+              : historyError ? <><p>{historyError}</p><Button className="text-button" onClick={() => void reloadHistory()}>Tải lại lịch sử</Button></>
+              : <><Icon name="headphones" size={22} /><p>Chưa có bản thu</p></>}
+          </div>
+        )}
+      </section>
+
+      <section className="overview-stats surface" aria-label="Thống kê">
+        {!stats && !statsError && <span className="sr-only" role="status">Đang tải thống kê…</span>}
+        {showStatsError && (
+          <div className="dashboard-error">
+            <span role="alert">{statsError}</span>
+            <Button className="text-button" onClick={() => setStatsRequest((count) => count + 1)}>Thử lại</Button>
+          </div>
+        )}
+        {metrics.slice(showStatsError ? 2 : 0).map(({ label, value, icon }) => (
+          <div className="overview-stat" key={label}>
+            <Icon name={icon} size={25} className="stat-icon" />
             <div>
-              <small>{stat.title}</small>
-              <strong>{stat.value}</strong>
+              <strong>{value === undefined ? "—" : formatNumber(value)}</strong>
+              <small>{label}</small>
             </div>
-          </article>
+          </div>
         ))}
-      </div>
-      {statsState === "loading" && <p className="dashboard-note" role="status">Đang tải thống kê…</p>}
-      {statsState === "ready" && stats?.totalJobs === 0 &&
-        <p className="dashboard-note" role="status">Chưa có bản thu</p>}
-      {(statsState === "unavailable" || statsState === "error") &&
-        <div className="dashboard-error" role="alert">
-          <span>{statsState === "unavailable"
-            ? "Thống kê tạm chưa sẵn sàng. Lịch sử và tạo giọng vẫn dùng được."
-            : "Chưa tải được thống kê. Bạn vẫn có thể tạo bản thu."}</span>
-          <Button className="text-button" onClick={() => setStatsRequest((value) => value + 1)}>Thử tải lại</Button>
-        </div>}
-      <div className="dashboard-bottom">
-        <section className="recent-card surface">
-          <div className="section-title">
-            <h2>Bản thu gần đây</h2>
-            <Button className="text-button" onClick={() => navigate("library")}>
-              Xem tất cả
-              <Icon name="arrow" size={14} />
-            </Button>
-          </div>
-          {loadingHistory && !history.length ? <div className="recent-empty" role="status"><Spinner /><p>Đang tải bản thu…</p></div>
-            : historyError && !history.length ? <div className="recent-empty"><p>{historyError}</p><Button className="text-button" onClick={() => void reloadHistory()}>Tải lại lịch sử</Button></div>
-            : history.length ? (
-            <div className="recent-records">
-              {history.slice(0, 3).map((item) => (
-                <Button key={item.jobId} onClick={() => void openRecording(item)}
-                  aria-label={`${playingJobId === item.jobId ? "Tạm dừng" : item.status === "DONE" ? "Phát" : "Xem trạng thái"}: ${item.text.slice(0, 49)}`}>
-                  <span className="recent-play">
-                    <Icon name={playingJobId === item.jobId ? "pause" : item.status === "DONE" ? "play" : item.status === "FAILED" ? "alert" : "clock"} size={14} />
-                  </span>
-                  <span>
-                    <strong>{item.text.slice(0, 49)}</strong>
-                    <small>
-                      {languageNames[item.lang] || item.lang} · {shortDate(item.createdAt)}
-                    </small>
-                  </span>
-                  <Icon name="arrow" size={14} />
-                </Button>
-              ))}
-            </div>
-          ) : (
-            <div className="recent-empty">
-              <Icon name="headphones" size={23} />
-              <p>Chưa có bản thu</p>
-              <Button className="text-button" onClick={() => navigate("studio")}>Tạo bản thu đầu tiên<Icon name="arrow" size={14} /></Button>
-            </div>
-          )}
-        </section>
-        <section className="activity-card surface">
-          <div className="section-title">
-            <h2>Hoạt động gần đây</h2>
-            <span>7 ngày</span>
-          </div>
-          {loadingHistory && !history.length ? <div className="activity-empty"><Spinner /><p>Đang tải hoạt động…</p></div>
-            : historyError && !history.length ? <div className="activity-empty"><p>Hoạt động sẽ hiển thị khi tải được lịch sử.</p></div>
-            : days.some((day) => day.count > 0) ? (
-            <div
-              className="activity-chart"
-              role="img"
-              aria-label={days.map((d) => `${d.label}: ${d.count} bản thu`).join(", ")}
-            >
-              {days.map((d) => (
-                <div key={d.key}>
-                  <div className="activity-column">
-                    <span
-                      style={{
-                        height: `${d.count ? 8 + (d.count / maxCount) * 92 : 3}%`,
-                      }}
-                    />
-                    <small>{d.count || ""}</small>
-                  </div>
-                  <time>{d.label}</time>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="activity-empty">
-              <p>Chưa có hoạt động trong 7 ngày.</p>
-            </div>
-          )}
-          {hasMoreHistory && <p className="activity-note">Thống kê từ các bản thu đã tải.</p>}
-        </section>
-      </div>
+      </section>
     </div>
   );
 }

@@ -12,14 +12,16 @@ import { DEFAULT_VOICE_CLONE, type VoiceCloneSettings } from '../../../shared/vo
 const KEYS = { voiceSettings: 'tts.app.voice-settings.v1', preferences: 'tts.app.preferences.v1', recordings: 'tts.app.recordings.v1', draft: 'tts.app.draft.v1', translationDraft: 'tts.app.draft.translation.v1', submissions: 'tts.app.submissions.v1' };
 const defaults: Preferences = { theme: 'system', reducedMotion: false, haptics: true, favorites: [], demoToken: '' };
 const light = {
-  bg: '#F7F8FA', surface: '#FFFFFF', raised: '#EFF2F6', text: '#19232D', secondary: '#66717D',
-  faint: '#909BA8', line: '#E1E6EC', blue: '#0072BC', blueSoft: '#E4F2FC', glass: 'rgba(255,255,255,0.66)',
-  glassLine: 'rgba(255,255,255,0.88)', danger: '#B7283D', orange: '#B66D00', invert: '#FFFFFF',
+  bg: '#F2F6FA', surface: '#F9FBFF', raised: '#EAF2FA', text: '#232F3E', secondary: '#536171',
+  screenTint: ['#DFECFA', '#F4F8FC', '#FBF1E5'] as readonly [string, string, string],
+  faint: '#708095', line: '#D4E1EB', blue: '#0072BC', blueSoft: '#E4F2FC', glass: 'rgba(255,255,255,0.66)',
+  glassLine: 'rgba(255,255,255,0.88)', danger: '#B7283D', orange: '#905000', invert: '#FFFFFF',
 };
 const dark: typeof light = {
-  bg: '#000000', surface: '#1C1C1E', raised: '#2C2C2E', text: '#F5F5F7', secondary: '#AEAEB2',
-  faint: '#8E8E93', line: '#38383A', blue: '#64BDF6', blueSoft: '#173346', glass: 'rgba(28,28,30,0.32)',
-  glassLine: 'rgba(255,255,255,0.15)', danger: '#FF8F9D', orange: '#FFB653', invert: '#102330',
+  bg: '#000000', surface: '#111922', raised: '#1A2938', text: '#F5F5F7', secondary: '#BAC1CB',
+  screenTint: ['#0B2233', '#000000', '#20160D'],
+  faint: '#9BA9B8', line: '#304050', blue: '#77C8FF', blueSoft: '#173346', glass: 'rgba(17,25,34,0.36)',
+  glassLine: 'rgba(255,255,255,0.15)', danger: '#FF8F9D', orange: '#FFC06F', invert: '#102330',
 };
 async function read(key: string): Promise<unknown> {
   const raw = await AsyncStorage.getItem(key);
@@ -73,6 +75,7 @@ function useStudioState() {
   const [voiceClone, setVoiceClone] = useState<VoiceCloneSettings>(DEFAULT_VOICE_CLONE);
   const [cursor, setCursor] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [historyState, setHistoryState] = useState<'loading' | 'ready' | 'error'>(DEMO ? 'ready' : 'loading');
   const [notice, setNotice] = useState('');
   const mounted = useRef(true);
   const loading = useRef(false);
@@ -116,7 +119,10 @@ function useStudioState() {
         setAutoTranslation(saved.autoTranslation !== false);
         if (typeof saved.translationLang === 'string') setTranslationLang(saved.translationLang);
       }
-      if (DEMO && Array.isArray(items)) { const valid = items.filter(isRecording); historyRef.current = valid; setHistory(valid); }
+      if (DEMO && Array.isArray(items)) {
+        const valid = items.filter(isRecording).map(item => ({ ...item, local: item.local ?? !item.audioUrl }));
+        historyRef.current = valid; setHistory(valid);
+      }
       if (typeof text === 'string') setDraft(text);
       if (typeof translationText === 'string') setTranslationDraft(translationText);
       configureSubmissionStore(pending, async records => { await AsyncStorage.setItem(KEYS.submissions, JSON.stringify(records)); });
@@ -158,9 +164,11 @@ function useStudioState() {
       if (!mounted.current || request !== historyRequest.current) return;
       const next = mergeHistoryPage({ items: historyRef.current, nextCursor: cursorRef.current }, result, more, background);
       cursorRef.current = next.nextCursor; setCursor(next.nextCursor);
-      historyRef.current = next.items; setHistory(next.items);
+      historyRef.current = next.items; setHistory(next.items); setHistoryState('ready');
     } catch (error) {
-      if (mounted.current && request === historyRequest.current) setNotice(error instanceof Error ? error.message : 'Chưa tải được bản thu.');
+      if (!mounted.current || request !== historyRequest.current) return;
+      if (!historyRef.current.length) setHistoryState('error');
+      else if (!background) setNotice(error instanceof Error ? error.message : 'Chưa tải được bản thu.');
     } finally {
       if (mounted.current && request === historyRequest.current) { loading.current = false; setRefreshing(false); }
     }
@@ -190,24 +198,23 @@ function useStudioState() {
   }, []);
   useEffect(() => {
     if (DEMO || !ready || !active) return;
-    let cancelled = false;
-    const resume = async () => {
-      if (await reloadVoices(true) && !cancelled) await refresh(false, true);
-    };
-    void resume();
+    const initialSync = setTimeout(() => {
+      void reloadVoices(true);
+      void refresh(false, true);
+    }, 0);
     const timer = setInterval(() => { if (connected.current) void refresh(false, true); }, HISTORY_SYNC_INTERVAL);
-    return () => { cancelled = true; clearInterval(timer); };
+    return () => { clearTimeout(initialSync); clearInterval(timer); };
   }, [ready, active, preferences.demoToken, refresh, reloadVoices]);
   const updatePreferences = (patch: Partial<Preferences>) => {
     if (patch.demoToken !== undefined) {
       patch = { ...patch, demoToken: patch.demoToken.trim() };
       setDemoToken(patch.demoToken!);
-      if (patch.demoToken !== preferences.demoToken) {
+      if (!DEMO && patch.demoToken !== preferences.demoToken) {
         translationPreviews.current.clear(); translationApproved.current.clear(); translationCompleted.current.clear();
         voiceRequest.current++; historyRequest.current++;
         voicesLoading.current = false; loading.current = false; connected.current = false;
         historyRef.current = []; cursorRef.current = null;
-        setHistory([]); setCursor(null); setLanguages([]); setVoiceError(''); setLoadingVoices(true); setRefreshing(false);
+        setHistory([]); setHistoryState('loading'); setCursor(null); setLanguages([]); setVoiceError(''); setLoadingVoices(true); setRefreshing(false);
       }
     }
     setPreferences(p => ({ ...p, ...patch }));
@@ -216,14 +223,14 @@ function useStudioState() {
     const next = [recording, ...historyRef.current.filter(r => r.jobId !== recording.jobId)].slice(0, 200);
     if (DEMO && !await persist(KEYS.recordings, next)) throw new Error('Chưa lưu được bản thu. Hãy kiểm tra dung lượng máy rồi thử lại.');
     historyRequest.current++; loading.current = false; setRefreshing(false);
-    historyRef.current = next; setHistory(next);
+    historyRef.current = next; setHistory(next); setHistoryState('ready');
   };
   const removeRecording = async (id: string) => {
     if (!DEMO) await api.remove(id);
     const next = historyRef.current.filter(r => r.jobId !== id);
     if (DEMO && !await persist(KEYS.recordings, next)) throw new Error('Chưa xóa được bản thu trong bộ nhớ.');
     historyRequest.current++; loading.current = false; setRefreshing(false);
-    historyRef.current = next; setHistory(next);
+    historyRef.current = next; setHistory(next); setHistoryState('ready');
   };
   const haptic = () => {
     if (preferences.haptics) void Haptics.selectionAsync().catch(() => {});
@@ -231,7 +238,7 @@ function useStudioState() {
   return { colors, isDark, preferences, updatePreferences, reducedMotion, active, ready, history, languages, allLanguages: catalog, provider, providers, setProvider, translationProvider, translationProviders, translationLanguages, setTranslationProvider, draft, setDraft, translationDraft, setTranslationDraft,
     translationPreviews, translationApproved, translationCompleted,
     lang: speech.lang, voice: speech.voice, speech, translation, updateVoice,
-    autoSpeech, setAutoSpeech, autoTranslation, setAutoTranslation, translationLang, setTranslationLang, voiceClone, setVoiceClone, selectVoice, loadingVoices, voiceError, reloadVoices, saveRecording, removeRecording, refresh, refreshing, cursor,
+    autoSpeech, setAutoSpeech, autoTranslation, setAutoTranslation, translationLang, setTranslationLang, voiceClone, setVoiceClone, selectVoice, loadingVoices, voiceError, reloadVoices, saveRecording, removeRecording, refresh, refreshing, historyState, cursor,
     notice, setNotice, haptic };
 }
 const StudioContext = createContext<ReturnType<typeof useStudioState> | null>(null);

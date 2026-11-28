@@ -9,12 +9,13 @@ test("Dashboard dùng GET /stats: tải, rỗng, dữ liệu thật và lỗi 50
   const { default: Dashboard } = await env.load("views/Dashboard.tsx");
   const props = {
     history: [], languages: [], navigate: () => {}, openRecording: async () => {}, playingJobId: null,
-    loadingHistory: false, historyError: "", reloadHistory: async () => {}, hasMoreHistory: false,
+    loadingHistory: false, historyError: "", reloadHistory: async () => {},
   };
   let revision = 0;
   const values = () => [...env.mount.querySelectorAll(".overview-stat strong")].map(item => item.textContent);
-  const render = async (history = []) => act(async () => {
-    env.root.render(React.createElement(Dashboard, { ...props, history, key: ++revision }));
+  const render = async (history = [], overrides = {}, remount = true) => act(async () => {
+    if (remount) revision++;
+    env.root.render(React.createElement(Dashboard, { ...props, history, key: revision, ...overrides }));
     await settle();
   });
   try {
@@ -46,6 +47,49 @@ test("Dashboard dùng GET /stats: tải, rỗng, dữ liệu thật và lỗi 50
       assert.equal(calls, 2);
       assert.deepEqual(values().slice(0, 2), ["5", "80"]);
       assert.equal(env.mount.querySelector('[role="alert"]'), null);
+    });
+    await suite.test("đồng bộ lịch sử giữ số liệu và bỏ qua thay đổi link phát", async () => {
+      let calls = 0;
+      let reject;
+      api.stats = async () => {
+        if (++calls === 1) return { totalJobs: 39, totalChars: 27001, byLang: {}, cacheHits: 0 };
+        return new Promise((_, fail) => { reject = fail; });
+      };
+      const item = recording();
+      await render([item]);
+      assert.deepEqual(values().slice(0, 2), ["39", "27.001"]);
+      await render([{ ...item, audioUrl: "https://audio.test/renewed.mp3" }], {}, false);
+      assert.equal(calls, 1);
+      await render([recording("two"), item], {}, false);
+      assert.equal(calls, 2);
+      assert.deepEqual(values().slice(0, 2), ["39", "27.001"]);
+      await act(async () => { reject(new Error("Offline")); await settle(); });
+      assert.deepEqual(values().slice(0, 2), ["39", "27.001"]);
+    });
+    await suite.test("gộp công cụ, đếm ngôn ngữ khả dụng và chỉ phát bản thu đã xong", async () => {
+      api.stats = async () => ({ totalJobs: 2, totalChars: 34, byLang: {}, cacheHits: 0 });
+      const jobs = [recording(), { ...recording("pending"), text: "Chưa có âm thanh", status: "PROCESSING", audioUrl: null }];
+      const selected = [];
+      await render(jobs, {
+        languages: [
+          { lang: "vi-VN", provider: "azure", voices: [{ id: "Linh" }] },
+          { lang: "vi-VN", provider: "gemini", voices: [{ id: "Kore" }] },
+          { lang: "fr-FR", provider: "gemini", voices: [{ id: "Kore" }], available: false },
+          { lang: "en-US", provider: "polly", voices: [{ id: "Joanna" }] },
+          { lang: "ja-JP", provider: "vieneu", voices: [] },
+        ],
+        openRecording: async (item) => { selected.push(item.jobId); },
+        navigate: (page) => { selected.push(page); },
+      });
+      assert.equal(values()[2], "2");
+      assert.equal(env.mount.querySelectorAll(".tools-card button").length, 3);
+      assert.match(env.mount.querySelector(".recent-records").textContent, /Đang xử lý/);
+      assert.equal(env.mount.querySelectorAll(".recent-records button").length, 1);
+      await act(async () => {
+        env.mount.querySelector(".recent-records button").click();
+        env.mount.querySelector(".tools-card button:last-child").click();
+      });
+      assert.deepEqual(selected, ["one", "audiobooks"]);
     });
   } finally {
     await act(() => env.root.unmount());

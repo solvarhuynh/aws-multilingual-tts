@@ -1,5 +1,18 @@
 # CHANGELOG — M4
 
+## 2026-11-28 — Phối màu AWS và sửa viền Cài đặt giọng
+
+- Web dùng chung màu xanh HCMUTE và cam AWS trên nền, menu đang chọn, nhãn nguồn giọng, trạng thái bản thu và thanh phát. Expo dùng cùng bảng màu cho nền, bề mặt và trạng thái ở cả hai chế độ.
+- Khung soạn và bảng giọng dùng nền trong có viền đồng nhất. Tách bộ lọc kính khỏi các khung trong vùng cuộn để tránh vệt sát mép. Chừa đủ khoảng đệm cho hiệu ứng kính của thanh tốc độ trên màn hẹp.
+- Web build và 153 ca kiểm thử đạt. Chromium kiểm 8 màn hình ở 10 kích thước. Kiểm riêng viền bảng, tràn khung và đổi Azure/Gemini ở Tạo giọng đọc và Dịch và đọc, gồm chế độ tương phản cao. App qua typecheck, lint, 112 ca kiểm thử và Expo export iOS/Android/web. Đã kiểm Expo web với API giả lập; chưa kiểm trên thiết bị native thật.
+
+## 2026-11-28 — Tổng quan, nhận diện AWS và trạng thái bản thu
+
+- Web đặt thẻ Tạo giọng đọc cạnh cụm Công cụ, với Bản thu gần đây và dải thống kê bên dưới. Màn hẹp tự xếp một cột. Cỡ chữ menu là 15 px, tên TTS Studio và logo AWS nằm cùng hàng với vạch phân cách. Dùng cam AWS làm điểm nhấn trên thẻ tạo giọng và mục Audio Truyện.
+- Giữ vị trí các khối khi đồng bộ lịch sử và giữ số liệu đã tải khi API thống kê lỗi. Bỏ lượt gọi thống kê khi chỉ đổi liên kết phát. Đếm ngôn ngữ khả dụng theo toàn bộ catalog, mỗi mã ngôn ngữ một lần.
+- App gom Công cụ và bản thu gần đây theo nhóm. Trang chủ và Bản thu có trạng thái tải, rỗng, lỗi và thử lại. Chỉ mở trình phát cho bản thu đã xong và có nguồn phát hợp lệ. Bản cloud thiếu MP3 thử lấy link từ API, lỗi trả thông báo tại chỗ. Nghe thử trên thiết bị vẫn dùng chế độ dành riêng cho giọng máy.
+- Web build và 153 ca kiểm thử đạt. Kiểm giao diện Chromium trên 10 kích thước từ 320 đến 2.560 px, mở và thu gọn sidebar, menu hẹp, sáng và tối, chuyển tab và đồng bộ lịch sử. App qua typecheck, lint, 112 ca kiểm thử và Expo export iOS/Android/web. Bản Expo web kiểm ba kích thước, tải lỗi, thử lại, mở MP3 và dùng lại nội dung bản thu lỗi với API giả lập. Chưa nghiệm thu trên thiết bị native thật.
+
 ## 2026-11-28 — Cài đặt giọng trên web và app
 
 - Dùng chung cách chọn giọng theo catalog. Tạo giọng đọc và Dịch và đọc nhớ riêng nguồn, ngôn ngữ, giọng, tốc độ và sắc thái trên thiết bị. Chọn VieNeu ở màn tạo giọng không đổi nguồn của màn dịch.
