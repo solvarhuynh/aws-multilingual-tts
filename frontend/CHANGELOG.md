@@ -5,6 +5,7 @@
 - Web dùng chung màu xanh HCMUTE và cam AWS trên nền, menu đang chọn, nhãn nguồn giọng, trạng thái bản thu và thanh phát. Expo dùng cùng bảng màu cho nền, bề mặt và trạng thái ở cả hai chế độ.
 - Khung soạn và bảng giọng dùng nền trong có viền đồng nhất. Tách bộ lọc kính khỏi các khung trong vùng cuộn để tránh vệt sát mép. Chừa đủ khoảng đệm cho hiệu ứng kính của thanh tốc độ trên màn hẹp.
 - Web build và 153 ca kiểm thử đạt. Chromium kiểm 8 màn hình ở 10 kích thước. Kiểm riêng viền bảng, tràn khung và đổi Azure/Gemini ở Tạo giọng đọc và Dịch và đọc, gồm chế độ tương phản cao. App qua typecheck, lint, 112 ca kiểm thử và Expo export iOS/Android/web. Đã kiểm Expo web với API giả lập; chưa kiểm trên thiết bị native thật.
+- Web từ commit `8083c7f` đã lên stack `tts-sydney`. CloudFront hoàn tất làm mới cache, HTML và các bundle đầu vào khớp bản build theo SHA-256. Đã chạy lại các ca viền và chọn nguồn giọng trên bản CloudFront với dữ liệu giả lập. API chưa nhập mã trả 401 như trước.
 
 ## 2026-11-28 — Tổng quan, nhận diện AWS và trạng thái bản thu
 
