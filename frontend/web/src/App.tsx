@@ -104,24 +104,17 @@ export default function App() {
     setToast({ text, error });
     toastTimer.current = setTimeout(() => setToast(null), 5500);
   }, []);
-  const [target, setTarget] = useState("en-US");
   const isStudio = page === "studio" || page === "translation";
   // Hai trang soạn thảo độc lập (nội dung, tài liệu, giọng, bản nháp); lịch sử và trình phát dùng chung.
   const session = useSession(notify);
+  const translationSession = { ...session, ...session.translationVoices };
   const speechEditor = useEditor(session, notify, { draftKey: DRAFT_KEYS.speech });
-  const translationEditor = useEditor(session, notify, { draftKey: DRAFT_KEYS.translation, translateTo: target });
-  const studio = { ...session, ...(page === "translation" ? translationEditor : speechEditor) };
+  const translationEditor = useEditor(translationSession, notify, { draftKey: DRAFT_KEYS.translation, translation: true });
+  const target = translationEditor.target ?? "en-US";
+  const studio = page === "translation" ? { ...translationSession, ...translationEditor } : { ...session, ...speechEditor };
   useEffect(() => {
     if (languageFilter !== 'all' && !studio.languages.some(item => item.lang === languageFilter)) setLanguageFilter('all');
   }, [studio.provider, studio.languages, languageFilter]);
-  useEffect(() => {
-    if (studio.languages.length)
-      setTarget((previous) =>
-        studio.languages.some((l) => l.lang === previous && l.voices.length)
-          ? previous
-          : studio.languages.find((l) => l.voices.length)?.lang || previous,
-      );
-  }, [studio.languages]);
   const closeDialog = () => {
     setDialog(null);
     setQuery("");
@@ -133,7 +126,7 @@ export default function App() {
     setLanguageFilter("all");
   };
   const selectProvider = (value: string) => {
-    session.setProvider(value);
+    studio.setProvider(value);
     setLanguageFilter('all');
   };
   const navigate = useCallback((destination: Page) => {
@@ -252,8 +245,7 @@ export default function App() {
 
   function selectVoice(lang: string, id: string) {
     if (page === "translation") {
-      setTarget(lang);
-      studio.setVoice(id);
+      studio.chooseVoice(lang, id);
       closeDialog();
     } else {
       studio.chooseVoice(lang, id);
@@ -487,7 +479,10 @@ export default function App() {
                         if (!saveDemoToken(demoToken)) { notify('Không lưu được mã truy cập trên thiết bị.', true); return; }
                         if (!changed) { notify('Mã truy cập đã được lưu.'); return; }
                         setConnecting(true);
-                        try { await session.reconnect(); notify('Đã cập nhật kết nối.'); }
+                        try {
+                          if (await session.reconnect()) notify('Đã kết nối.');
+                          else notify('Chưa kết nối được. Kiểm tra mã truy cập và thử lại.', true);
+                        }
                         finally { setConnecting(false); }
                       }}
                     >
@@ -739,7 +734,6 @@ export default function App() {
                       onValueChange={selectProvider} options={studio.providers} disabled={studio.busy || studio.readingFile} /> :
                       <div className="engine-label"><Icon name="layers" size={17} /><span>{DEMO ? 'Giọng trên máy' : providerLabel(studio.language?.provider)}</span></div>}
                     {studio.provider === 'gemini' && <small>{studio.language?.available === false ? 'Chưa bật Gemini TTS ở máy chủ.' : 'Gemini 3.8 Flash TTS'}</small>}
-                    {page === 'translation' && studio.provider === 'vieneu' && <small>VieNeu chưa hỗ trợ Dịch và đọc; chọn Azure hoặc Gemini.</small>}
                   </div>
                   {page === 'translation' && <div className="setting-field translation-provider"><span>Dịch văn bản</span><strong>Azure Translator</strong></div>}
                   <div className="setting-field">
@@ -757,7 +751,7 @@ export default function App() {
                   {page === "translation" && (
                     <div className="setting-field">
                       <label htmlFor="target-language">Dịch sang</label>
-                      <Select id="target-language" label="Dịch sang" value={target} onValueChange={setTarget}
+                      <Select id="target-language" label="Dịch sang" value={target} onValueChange={translationEditor.selectTarget}
                         disabled={studio.busy || studio.readingFile || studio.loadingVoices}
                         options={studio.languages.filter((l) => l.voices.length).map((l) => ({ value: l.lang, label: languageNames[l.lang] || l.lang }))} />
                     </div>
@@ -847,7 +841,7 @@ export default function App() {
                     className="reset-button"
                     disabled={studio.busy}
                     onClick={() => {
-                      studio.setSpeed(1);
+                      studio.setSpeed(0.9);
                       studio.setStyle('neutral');
                       studio.setVoiceClone(DEFAULT_VOICE_CLONE);
                       const initial =

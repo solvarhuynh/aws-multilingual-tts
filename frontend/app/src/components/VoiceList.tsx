@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Action, Icon, Label, Empty, SearchField } from './ui';
 import { useStudio } from '../state/Studio';
@@ -9,16 +9,19 @@ import ProviderPicker from './ProviderPicker';
 import VoiceCloneManager from './VoiceCloneManager';
 import { voiceGender } from '../../../shared/voices';
 
-export default function VoiceList({ onSelect, selected, onlyLanguage, showProvider = true }: { onSelect?: (lang: string, id: string) => void; selected?: { lang: string; voice: string }; onlyLanguage?: string; showProvider?: boolean }) {
-  const { languages, provider, colors, lang, voice, selectVoice, preferences, updatePreferences, haptic, loadingVoices, voiceError, reloadVoices } = useStudio();
+export default function VoiceList({ onSelect, selected, onlyLanguage, showProvider = true, translation = false }: { onSelect?: (lang: string, id: string) => void; selected?: { lang: string; voice: string }; onlyLanguage?: string; showProvider?: boolean; translation?: boolean }) {
+  const studio = useStudio();
+  const { colors, lang, voice, selectVoice, preferences, updatePreferences, haptic, loadingVoices, voiceError, reloadVoices } = studio;
+  const [languages, provider] = translation
+    ? [studio.translationLanguages, studio.translationProvider] : [studio.languages, studio.provider];
   const { current, playing, loading, play, stop } = usePlayback();
   const [query, setQuery] = useState('');
   const [selection, setSelection] = useState({ provider, value: 'all' });
   const filter = selection.provider === provider ? selection.value : 'all';
   const setFilter = (value: string) => setSelection({ provider, value });
-  const all = useMemo(() => languages.filter(l => l.provider === provider && (!onlyLanguage || l.lang === onlyLanguage) &&
+  const all = languages.filter(l => l.provider === provider && (!onlyLanguage || l.lang === onlyLanguage) &&
     (provider !== 'gemini' || filter === 'saved' || l.lang === (filter === 'all' ? onlyLanguage ?? lang : filter)))
-    .flatMap(l => l.voices.map(v => ({ ...v, lang: l.lang }))), [languages, onlyLanguage, provider, filter, lang]);
+    .flatMap(l => l.voices.map(v => ({ ...v, lang: l.lang })));
   const filtered = all.filter(v => (filter === 'all' || (filter === 'saved' ? preferences.favorites.includes(`${v.lang}/${v.id}`) : v.lang === filter)) &&
     normalize(`${v.name ?? v.id} ${v.description ?? ''} ${languageNames[v.lang] ?? v.lang} ${voiceGender(v.gender)}`).includes(normalize(query)));
   if (showProvider && provider === 'vieneu' && !onlyLanguage && !DEMO) return <>

@@ -235,11 +235,15 @@ def main():
                     print('Chưa có Speech key/catalog. Có thể xem UI; tạo MP3 cần điền key rồi mở lại.', flush=True)
             api_url = f'http://127.0.0.1:{port}'
             services.start('API', [sys.executable, '-u', str(server.HERE / 'runtime' / 'server.py'), '--env-file',
-                                   str(args.env_file.resolve()), '--host', values['LOCAL_HOST'], '--public-url', public_url])
+                                   str(args.env_file.resolve()), '--host', values['LOCAL_HOST'], '--public-url', public_url,
+                                   '--trusted-loopback'])
             services.ready(api_url + '/health')
         env = frontend_env(os.environ, api_url, ip)
         print(f'Web: http://127.0.0.1:5173 | App API: {env["EXPO_PUBLIC_API_BASE_URL"]}', flush=True)
-        print('Quét QR Expo Go bên dưới. Nhập cùng mã truy cập tại Cài đặt web/app. Ctrl+C dừng cả nhóm.', flush=True)
+        if args.api_url:
+            print('Quét QR Expo Go. Web và app kết nối lại bằng mã đã lưu. Ctrl+C dừng cả nhóm.', flush=True)
+        else:
+            print('Web local tự kết nối. Expo Go trên điện thoại dùng mã đã lưu. Ctrl+C dừng cả nhóm.', flush=True)
         if ip == '127.0.0.1':
             print('Chỉ dùng simulator trên máy này; cần IP LAN và cùng Wi-Fi để mở trên điện thoại.', flush=True)
         services.start('WEB', ['node', 'node_modules/vite/bin/vite.js', '--host', '127.0.0.1'], cwd=WEB, env=env)

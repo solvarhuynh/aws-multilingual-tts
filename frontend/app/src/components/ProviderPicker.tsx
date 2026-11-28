@@ -2,8 +2,12 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { useStudio } from '../state/Studio';
 import { Label } from './ui';
 
-export default function ProviderPicker({ disabled = false }: { disabled?: boolean }) {
-  const { colors, provider, providers, setProvider, languages, haptic } = useStudio();
+export default function ProviderPicker({ disabled = false, translation = false }: { disabled?: boolean; translation?: boolean }) {
+  const studio = useStudio();
+  const { colors, haptic } = studio;
+  const [provider, providers, setProvider, languages] = translation
+    ? [studio.translationProvider, studio.translationProviders, studio.setTranslationProvider, studio.translationLanguages] as const
+    : [studio.provider, studio.providers, studio.setProvider, studio.languages] as const;
   if (providers.length < 2) return null;
   return <View style={{ gap: 8 }}>
     <View accessibilityRole="radiogroup" accessibilityLabel="Nguồn giọng đọc" style={[styles.group, { backgroundColor: colors.raised }]}>

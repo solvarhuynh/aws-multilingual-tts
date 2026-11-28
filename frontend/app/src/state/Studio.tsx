@@ -3,12 +3,13 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { AccessibilityInfo, Appearance, AppState, useColorScheme } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { api, configureSubmissionStore, DEMO, setDemoToken } from '../lib/api';
-import { DEFAULT_SPEED, demoLanguages, isRecording, type Input, type Language, type Preferences, type Recording } from '../lib/model';
+import { demoLanguages, isRecording, type EditorMode, type Input, type Language, type Preferences, type Recording } from '../lib/model';
 import { HISTORY_SYNC_INTERVAL, mergeHistoryPage } from '../../../shared/history';
 import { providerOptions } from '../../../shared/voices';
+import { readVoiceSettings, resolveProvider, resolveVoiceSettings, updateVoiceSettings, type VoiceSettings } from '../../../shared/voice-settings';
 import { DEFAULT_VOICE_CLONE, type VoiceCloneSettings } from '../../../shared/voice-clone';
 
-const KEYS = { preferences: 'tts.app.preferences.v1', recordings: 'tts.app.recordings.v1', draft: 'tts.app.draft.v1', translationDraft: 'tts.app.draft.translation.v1', submissions: 'tts.app.submissions.v1' };
+const KEYS = { voiceSettings: 'tts.app.voice-settings.v1', preferences: 'tts.app.preferences.v1', recordings: 'tts.app.recordings.v1', draft: 'tts.app.draft.v1', translationDraft: 'tts.app.draft.translation.v1', submissions: 'tts.app.submissions.v1' };
 const defaults: Preferences = { theme: 'system', reducedMotion: false, haptics: true, favorites: [], demoToken: '' };
 const light = {
   bg: '#F7F8FA', surface: '#FFFFFF', raised: '#EFF2F6', text: '#19232D', secondary: '#66717D',
@@ -34,9 +35,15 @@ function useStudioState() {
   const [history, setHistory] = useState<Recording[]>([]);
   const [catalog, setLanguages] = useState<Language[]>(DEMO ? demoLanguages : []);
   const [selectedProvider, setProvider] = useState('');
-  const provider = catalog.some(l => l.provider === selectedProvider) ? selectedProvider : catalog[0]?.provider ?? '';
+  const provider = resolveProvider(catalog, selectedProvider);
   const languages = useMemo(() => catalog.filter(l => DEMO || l.provider === provider), [catalog, provider]);
   const providers = useMemo(() => providerOptions(catalog), [catalog]);
+  const [chosenTranslationProvider, setTranslationProvider] = useState('');
+  const translationCatalog = useMemo(() => catalog.filter(item => item.provider !== 'vieneu'), [catalog]);
+  const translationProvider = resolveProvider(translationCatalog, chosenTranslationProvider);
+  const translationLanguages = useMemo(() => translationCatalog.filter(item => DEMO || item.provider === translationProvider),
+    [translationCatalog, translationProvider]);
+  const translationProviders = useMemo(() => providerOptions(translationCatalog), [translationCatalog]);
   // Tạo giọng đọc và Dịch và đọc giữ bản nháp riêng; bản nháp cũ trước khi tách thuộc về Tạo giọng đọc.
   const [draft, setDraft] = useState('');
   const [translationDraft, setTranslationDraft] = useState('');
@@ -46,14 +53,23 @@ function useStudioState() {
   useEffect(() => {
     translationPreviews.current.clear(); translationApproved.current.clear(); translationCompleted.current.clear();
   }, [translationDraft]);
-  const [selection, setSelection] = useState({ lang: 'vi-VN', voice: 'Linh' });
-  const selectedLanguage = languages.find(l => l.lang === selection.lang) ?? languages.find(l => l.lang === 'vi-VN') ?? languages[0];
-  const lang = selectedLanguage?.lang ?? selection.lang;
-  const voice = selection.voice === '' ? '' : selectedLanguage?.voices.some(v => v.id === selection.voice) ? selection.voice : selectedLanguage?.voices[0]?.id ?? '';
+  const [voiceSettings, setVoiceSettings] = useState<VoiceSettings>({});
+  const [autoSpeech, setAutoSpeech] = useState(true);
+  const [translationLang, setTranslationLang] = useState('vi-VN');
+  const [autoTranslation, setAutoTranslation] = useState(true);
+  const speech = resolveVoiceSettings(languages, voiceSettings['speech/' + provider]);
+  const translation = resolveVoiceSettings(translationLanguages, voiceSettings['translation/' + translationProvider], 'en-US');
+  const updateVoice = useCallback((mode: EditorMode, patch: VoiceSettings[string]) => {
+    const key = mode + '/' + (mode === 'translation' ? translationProvider : provider);
+    setVoiceSettings(current => updateVoiceSettings(current, key, patch));
+  }, [provider, translationProvider]);
+  const selectVoice = useCallback((lang: string, voice: string, automatic = false) => {
+    if (!automatic) setAutoSpeech(false);
+    updateVoice('speech', { lang, voice });
+  }, [updateVoice]);
   const [loadingVoices, setLoadingVoices] = useState(!DEMO);
   const [voiceError, setVoiceError] = useState('');
   const voiceRequest = useRef(0);
-  const [speed, setSpeed] = useState(DEFAULT_SPEED);
   const [voiceClone, setVoiceClone] = useState<VoiceCloneSettings>(DEFAULT_VOICE_CLONE);
   const [cursor, setCursor] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -79,7 +95,7 @@ function useStudioState() {
   useEffect(() => {
     mounted.current = true;
     let alive = true;
-    Promise.all([read(KEYS.preferences), read(KEYS.recordings), read(KEYS.draft), read(KEYS.translationDraft), read(KEYS.submissions)]).then(([p, items, text, translationText, pending]) => {
+    Promise.all([read(KEYS.preferences), read(KEYS.recordings), read(KEYS.draft), read(KEYS.translationDraft), read(KEYS.submissions), read(KEYS.voiceSettings)]).then(([p, items, text, translationText, pending, voice]) => {
       if (!alive) return;
       if (p && typeof p === 'object') {
         const value = p as Partial<Preferences>;
@@ -90,6 +106,15 @@ function useStudioState() {
           demoToken: typeof value.demoToken === 'string' ? value.demoToken : '',
         });
         setDemoToken(typeof value.demoToken === 'string' ? value.demoToken : '');
+      }
+      if (voice && typeof voice === 'object') {
+        const saved = voice as { provider?: unknown; translationProvider?: unknown; settings?: unknown; autoSpeech?: unknown; autoTranslation?: unknown; translationLang?: unknown };
+        if (typeof saved.provider === 'string') setProvider(saved.provider);
+        if (typeof saved.translationProvider === 'string') setTranslationProvider(saved.translationProvider);
+        setVoiceSettings(readVoiceSettings(saved.settings));
+        setAutoSpeech(saved.autoSpeech !== false);
+        setAutoTranslation(saved.autoTranslation !== false);
+        if (typeof saved.translationLang === 'string') setTranslationLang(saved.translationLang);
       }
       if (DEMO && Array.isArray(items)) { const valid = items.filter(isRecording); historyRef.current = valid; setHistory(valid); }
       if (typeof text === 'string') setDraft(text);
@@ -103,6 +128,9 @@ function useStudioState() {
     return () => { alive = false; mounted.current = false; motion.remove(); state.remove(); };
   }, []);
   useEffect(() => { if (ready) void persist(KEYS.preferences, preferences); }, [ready, preferences, persist]);
+  useEffect(() => {
+    if (ready) void persist(KEYS.voiceSettings, { provider: selectedProvider, translationProvider: chosenTranslationProvider, settings: voiceSettings, autoSpeech, autoTranslation, translationLang });
+  }, [ready, selectedProvider, chosenTranslationProvider, voiceSettings, autoSpeech, autoTranslation, translationLang, persist]);
   useEffect(() => { Appearance.setColorScheme?.(preferences.theme === 'system' ? 'unspecified' : preferences.theme); }, [preferences.theme]);
   useEffect(() => {
     if (!ready) return;
@@ -149,8 +177,6 @@ function useStudioState() {
       if (!first) throw new Error('Máy chủ chưa có giọng đọc. Hãy tải lại sau.');
       connected.current = true;
       setLanguages(result); setVoiceError('');
-      setSelection(previous => result.some(l => l.lang === previous.lang && (previous.voice === '' || l.voices.some(v => v.id === previous.voice)))
-        ? previous : { lang: first.lang, voice: first.voices[0].id });
       return true;
     } catch (error) {
       if (mounted.current && request === voiceRequest.current) {
@@ -186,7 +212,6 @@ function useStudioState() {
     }
     setPreferences(p => ({ ...p, ...patch }));
   };
-  const selectVoice = useCallback((lang: string, voice: string) => setSelection({ lang, voice }), []);
   const saveRecording = async (recording: Recording) => {
     const next = [recording, ...historyRef.current.filter(r => r.jobId !== recording.jobId)].slice(0, 200);
     if (DEMO && !await persist(KEYS.recordings, next)) throw new Error('Chưa lưu được bản thu. Hãy kiểm tra dung lượng máy rồi thử lại.');
@@ -203,9 +228,10 @@ function useStudioState() {
   const haptic = () => {
     if (preferences.haptics) void Haptics.selectionAsync().catch(() => {});
   };
-  return { colors, isDark, preferences, updatePreferences, reducedMotion, active, ready, history, languages, allLanguages: catalog, provider, providers, setProvider, draft, setDraft, translationDraft, setTranslationDraft,
+  return { colors, isDark, preferences, updatePreferences, reducedMotion, active, ready, history, languages, allLanguages: catalog, provider, providers, setProvider, translationProvider, translationProviders, translationLanguages, setTranslationProvider, draft, setDraft, translationDraft, setTranslationDraft,
     translationPreviews, translationApproved, translationCompleted,
-    lang, voice, speed, setSpeed, voiceClone, setVoiceClone, selectVoice, loadingVoices, voiceError, reloadVoices, saveRecording, removeRecording, refresh, refreshing, cursor,
+    lang: speech.lang, voice: speech.voice, speech, translation, updateVoice,
+    autoSpeech, setAutoSpeech, autoTranslation, setAutoTranslation, translationLang, setTranslationLang, voiceClone, setVoiceClone, selectVoice, loadingVoices, voiceError, reloadVoices, saveRecording, removeRecording, refresh, refreshing, cursor,
     notice, setNotice, haptic };
 }
 const StudioContext = createContext<ReturnType<typeof useStudioState> | null>(null);

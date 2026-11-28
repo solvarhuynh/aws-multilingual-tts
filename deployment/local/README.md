@@ -21,7 +21,7 @@ npm run dev
 - **Web:** mở `http://127.0.0.1:5173`.
 - **App:** quét QR bằng Expo Go SDK 58; máy và điện thoại cùng Wi-Fi. Nhấn `i`/`a` trong terminal Expo nếu muốn mở simulator/emulator đã cài.
 - **Backend:** port theo `LOCAL_PORT`, mặc định `8000`. Lệnh tự nhận IPv4 LAN, bind API trên LAN và dùng cùng địa chỉ cho URL phát MP3 của app.
-- Vào **Cài đặt → Mã truy cập** trên cả web/app, nhập `DEMO_TOKEN` đã điền trong env backend. Lệnh không in mã hoặc tự đưa mã vào bundle.
+- Web tại `http://127.0.0.1:5173` tự kết nối. Simulator cùng máy cũng dùng được khi chạy `npm run dev -- --ip 127.0.0.1`. Với Expo Go trên điện thoại, nhập `DEMO_TOKEN` một lần trong **Cài đặt → Mã truy cập**. Lần sau app dùng lại mã đã lưu.
 - **Ctrl+C:** dừng API, Vite, Metro và các tiến trình con. Một dịch vụ lỗi thì các dịch vụ còn lại cũng dừng. Cổng bận sẽ báo lỗi, không tự tắt ứng dụng khác hoặc đổi cổng ngầm.
 
 Lệnh chỉ đọc env backend; truyền API base cho hai frontend trong phiên chạy, không sửa các file env đang có. Nếu catalog thiếu, khác vùng hoặc là bản cũ chưa có dữ liệu sắc thái và đã có Speech key, lệnh tự gọi Azure lấy catalog một lần trước khi mở ba dịch vụ; chưa tạo MP3. Những lần sau dùng lại catalog local. Không cần lệnh `voices` riêng trong cách chạy này. API mở trên mạng nội bộ để điện thoại truy cập; dùng mã demo riêng và mạng tin cậy.
@@ -261,7 +261,7 @@ OCR_DAILY_CALL_LIMIT=100
 
 Không thay `GEMINI_MODEL` của typo/dịch/cảm xúc. OCR không cần bật ba cờ tính năng đó và không đổi Azure Speech/Translator. Mặc định file mẫu tắt OCR để không gọi provider ngoài ý muốn. Key thật không được commit hoặc đưa vào `VITE_*`/`EXPO_PUBLIC_*`. Không cần key/resource OCR khác.
 
-Ctrl+C tiến trình dev rồi chạy `npm run dev` từ gốc repo; nhập cùng mã demo của backend vào Cài đặt web/app. Chọn **Gemini · Trực tuyến** ở trang soạn thảo → nhập/chụp ảnh → **Kiểm tra tài liệu** → đối chiếu dấu, tên riêng, số, sửa nếu cần → **Dùng nội dung**. PDF có lớp chữ không gọi Gemini; trang scan gửi từng trang. Thử ảnh rõ trước, rồi bảng/ảnh nghiêng; không thể khôi phục chắc chắn chữ đã mất nét.
+Ctrl+C tiến trình dev rồi chạy `npm run dev` từ gốc repo. Web tự kết nối. Expo Go trên điện thoại dùng lại mã đã lưu trong Cài đặt. Chọn **Gemini · Trực tuyến** ở trang soạn thảo → nhập/chụp ảnh → **Kiểm tra tài liệu** → đối chiếu dấu, tên riêng, số, sửa nếu cần → **Dùng nội dung**. PDF có lớp chữ không gọi Gemini; trang scan gửi từng trang. Thử ảnh rõ trước, rồi bảng/ảnh nghiêng; không thể khôi phục chắc chắn chữ đã mất nét.
 
 Mỗi ảnh sau chuẩn bị tối đa 2 MiB, một trang tối đa 20.000 ký tự; bộ nhập vẫn giữ 50 MiB/tệp, 200 trang PDF/30 trang scan và 200.000 ký tự toàn tài liệu. Không cắt thiếu trang để báo thành công. Mỗi trang dùng một lượt quota riêng; lỗi/hủy không tự hoàn lượt đã dùng. Key/model/quota/timeout báo rõ, không chuyển ngầm sang OCR cũ. Nếu `OCR_NOT_CONFIGURED`, kiểm cờ/env và khởi động lại API; app dùng AWS thì phải bật trên stack AWS, không dùng env local.
 

@@ -246,10 +246,6 @@ Trong yêu cầu tiếp theo cùng ngày, người dùng giao bật Gemini TTS l
 
 Người dùng giao `TTS-INTEGRATION-03`: web/app gọi Azure Translator để preview, cho sửa và xác nhận bản dịch, sau đó kiểm typo trên văn bản đích rồi mới gọi `/synthesize` với `lang` đích và `translateTo=null`. API Gemini `/text/translate` vẫn độc lập; client cũ dùng `translateTo` vẫn tương thích. Endpoint mới `POST /text/preview-translation` đi qua M1 → M5 → worker M2 đồng bộ, dùng adapter Azure hiện có; không tạo job/MP3 và không dùng quota TTS. Frontend giữ preview trong phiên cho phần tài liệu đã lấy, duyệt từng phần; kết quả không có manifest bền vững qua reload. Gemini correction cho phép giữ gốc, chọn đề xuất hoặc tự chỉnh; lỗi/skipped báo rõ rồi dùng văn bản đã chọn. Chưa gọi provider/AWS thật hoặc deploy trong task này; M1/M2/M4 review diff theo owner. Hợp đồng chi tiết ở CONVENTIONS và hướng dẫn bật typo thủ công ở AZURE-SPEECH.
 
-## 17. Hướng dẫn cá nhân GUIDE.md
-
-`GUIDE.md` ở thư mục gốc là bản giải thích dễ đọc, riêng cho người dùng hiện tại và được ignore khỏi Git theo yêu cầu. Sau mỗi commit mới do người dùng tạo hoặc sau khi pull/merge commit mới của thành viên, nếu đang hỗ trợ người dùng trong workspace này thì cập nhật GUIDE.md: ghi commit/hash/ngày, thay đổi chức năng, file/owner bị ảnh hưởng, cách dùng và mức kiểm chứng; giữ lịch sử phần cũ và sửa nội dung đã lỗi thời. Không coi GUIDE.md là nguồn hợp đồng kỹ thuật; README/CHANGELOG của owner, CONVENTIONS và code mới là nguồn chuẩn. Vì GUIDE.md bị ignore, thay đổi này không tự được gửi tới máy của thành viên khác; khi hướng dẫn họ, nói rõ cần tạo/cập nhật bản local tương ứng.
-
 ## 18. Audio Truyện STORY-01A — 14/11/2026
 
 Được triển khai Project → Chapter → Segment và nhập chương dài trên web, quản lý cơ bản trên Expo. M1 route `/audiobooks*` và CORS; M5 giữ handler riêng trong submit Lambda; M3 sở hữu S3 metadata/CAS; M4 giữ UI, parser tài liệu và CloudFront. Nguồn chuẩn là [hợp đồng Audio Truyện](docs/CONVENTIONS.md#audio-truyện-story-01a--project-chapter-segment-14112026). Không tạo MP3 hàng loạt, queue, AI phân vai hoặc dịch cả chương trong STORY-01A. Dữ liệu nằm ở jobs bucket dưới `audiobooks/demo/`; local Moto mất dữ liệu khi dừng backend, cần xuất backup trước khi kết thúc Lab. Thay đổi M1/M3/M4 cần owner review; code/test local không có nghĩa đã deploy AWS.
@@ -287,7 +283,7 @@ Dùng Liquid Glass có chừng mực cho điều khiển/điều hướng, khôn
 
 Người dùng giao rà luồng rồi commit/push lên main và toàn bộ nhánh thành viên. Phản hồi tải truyện/chương phải gắn với phiên đang mở, không được mở lại màn vừa đóng; lưu lần đầu không đổi key làm khởi tạo lại màn soạn. Back ở app đi lần lượt Chương → Truyện → Thư viện → trang trước; nội dung chưa lưu cần giữ/bỏ rõ ràng. Đổi hash/Back trình duyệt web cũng qua kiểm tra rời trang, chọn lại trang hiện tại giữ nội dung. Đóng modal phục hồi focus không cuộn lệch trang. Khóa thao tác rời bảng đang lưu/dịch; tạm dừng trước khi đóng.
 
-Đồng bộ nhánh bằng fast-forward hoặc merge giữ lịch sử sau khi fetch và kiểm tra chênh lệch; không force-push hay ghi đè commit thành viên. Đây là quyền Git, không phải quyền triển khai AWS hoặc gọi provider thật. GUIDE cá nhân cập nhật sau commit và tiếp tục được ignore.
+Đồng bộ nhánh bằng fast-forward hoặc merge giữ lịch sử sau khi fetch và kiểm tra chênh lệch; không force-push hay ghi đè commit thành viên. Đây là quyền Git, không phải quyền triển khai AWS hoặc gọi provider thật.
 
 ## 24. Tích hợp M5 và rà lỗi — 17/11/2026
 
@@ -296,3 +292,9 @@ Người dùng giao gộp toàn bộ code M5, sửa lỗi liên quan frontend/ba
 Giữ cài đặt riêng từng provider, không dùng giọng thiết bị để giả giọng VieNeu. Worker kiểm hồ sơ/scope/cờ bật trước model; WAV phải có đủ dữ liệu PCM thật. Checkpoint ghép chương dùng ETag trả trực tiếp từ lần ghi, không đọc lại rồi nhận lease của writer khác. MP3 chương dùng tham chiếu project/chapter/plan để lấy lại URL, không gọi `/jobs/{planId}`; web/app dùng chung trình phát và helper trong `shared/story-playback.ts`. Local chỉ ký link tới MP3 job/chương đúng scope, không mở đường đọc object tùy ý.
 
 Màn duyệt dịch không cho sửa phần cũ trong lúc tải phần mới hoặc thay kế hoạch khi còn bản chỉnh chưa lưu. Phần trăm audio lấy checkpoint backend, không tăng giả theo thời gian chờ. Giữ Liquid Glass, thanh bên gọn, animation và cài đặt giảm chuyển động. Build/export/mock và kiểm Chrome không thay nghiệm thu native thật, quyền Sandbox hay chất lượng model VieNeu.
+
+## 25. Cài đặt giọng và kết nối local
+
+Tạo giọng và Dịch và đọc lưu lựa chọn riêng theo nguồn. Web và app dùng `frontend/shared/voice-settings.ts` để kiểm giọng, ngôn ngữ, tốc độ và sắc thái theo catalog trước khi gửi request. Chỉ đổi giọng mặc định trong nguồn đang chọn khi giọng cũ không còn. Bản thu và catalog dùng chung API. Cài đặt cá nhân vẫn lưu trên thiết bị.
+
+`npm run dev` cho phép runtime Moto tự xác thực request từ loopback tới Host loopback. Luồng Expo Go qua LAN và CloudFront dùng mã đã lưu sau khi kết nối lần đầu. Giữ nguyên xác thực cloud và không truyền mã qua biến bundler hoặc QR.

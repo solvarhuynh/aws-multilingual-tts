@@ -1,3 +1,4 @@
+import { MIN_READING_SPEED as MIN_SPEED, MAX_READING_SPEED as MAX_SPEED } from '../../../shared/voice-settings';
 import { MAX_PART_CHARS as MAX_CHARS } from "../../../shared/documents";
 import type { Language, Page } from "./types";
 
@@ -55,9 +56,9 @@ export const samples: Record<string, string> = {
     "도서관은 월요일부터 토요일까지, 오전 여덟 시부터 오후 여섯 시까지 운영합니다.\n\n온라인으로 도서를 검색할 수 있습니다. 도서관 안에서는 조용히 해 주세요.",
 };
 export { MAX_PART_CHARS as MAX_CHARS } from "../../../shared/documents";
-export const MIN_SPEED = 0.7;
-export const MAX_SPEED = 1.2;
-export const DEFAULT_SPEED = 0.9;
+export {
+  MIN_READING_SPEED as MIN_SPEED, MAX_READING_SPEED as MAX_SPEED, DEFAULT_READING_SPEED as DEFAULT_SPEED,
+} from '../../../shared/voice-settings';
 export const starterPresets = [
   {
     id: "announcement",

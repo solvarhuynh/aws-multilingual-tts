@@ -17,6 +17,7 @@ test('Đổi Azure/Gemini giữ nháp, chọn đúng giọng và không gửi c�
   ];
   function Harness({ target }) { studio = useStudio(() => {}, target); return null; }
   async function mount(catalog = languages, target = null) {
+    await act(() => { env.win.localStorage.clear(); });
     submitted = []; api.voices = async () => catalog; api.history = async () => ({ items: [], nextCursor: null });
     api.correct = async text => ({ status: 'skipped', originalText: text, correctedText: text, hasTypos: false });
     api.synthesize = async input => { submitted.push(input); return { ...recording(), provider: input.provider, engine: input.provider === 'gemini' ? 'gemini-3.8-flash-tts' : null }; };
@@ -48,13 +49,13 @@ test('Đổi Azure/Gemini giữ nháp, chọn đúng giọng và không gửi c�
       await act(() => studio.setProvider('azure'));
       assert.equal(studio.voice, 'HoaiMy'); assert.equal(studio.style, 'neutral');
       await act(async () => { await studio.generate(); });
-      assert.equal(submitted[1].provider, undefined); assert.equal(submitted[1].style, undefined);
+      assert.equal(submitted[1].provider, 'azure'); assert.equal(submitted[1].style, undefined);
     });
     await suite.test('Gemini chưa bật không gửi job dù có catalog để xem', async () => {
       await mount(languages.map(l => l.provider === 'gemini' ? { ...l, available: false } : l));
       await act(() => studio.setProvider('gemini'));
       await act(async () => { await studio.generate(); await studio.generateAll(); });
-      assert.match(studio.error, /Chưa bật Gemini/); assert.equal(submitted.length, 0);
+      assert.match(studio.error, /Nguồn giọng này chưa được bật/); assert.equal(submitted.length, 0);
     });
     await suite.test('đổi nguồn lúc kiểm chữ bỏ phản hồi đến muộn, không đọc với provider cũ', async () => {
       await mount(); let resolve;
@@ -65,6 +66,26 @@ test('Đổi Azure/Gemini giữ nháp, chọn đúng giọng và không gửi c�
       await act(() => studio.setProvider('gemini'));
       await act(async () => { resolve({ status: 'skipped', hasTypos: false, originalText: studio.text, correctedText: studio.text }); await generation; });
       assert.equal(submitted.length, 0); assert.equal(studio.busy, false); assert.equal(studio.review, null);
+    });
+    await suite.test('nhớ cấu hình từng nguồn sau khi mở lại và không trộn với màn dịch', async () => {
+      await mount();
+      await act(() => studio.setProvider('gemini'));
+      await act(() => studio.chooseVoice('vi-VN', 'Kore'));
+      await act(() => { studio.setStyle('cheerful'); studio.setSpeed(1.1); });
+      await act(() => studio.setProvider('azure'));
+      assert.deepEqual([studio.voice, studio.speed, studio.style], ['HoaiMy', 0.9, 'neutral']);
+      await act(() => studio.setProvider('gemini'));
+      await act(async () => {
+        env.root.render(React.createElement(Harness, { key: ++revision, target: 'en-US' }));
+        await settle();
+      });
+      assert.deepEqual([studio.provider, studio.voice], ['azure', 'Jenny']);
+      await act(async () => { env.root.render(React.createElement(Harness, { key: ++revision })); await settle(); });
+      assert.deepEqual([studio.provider, studio.voice, studio.speed, studio.style], ['gemini', 'Kore', 1.1, 'cheerful']);
+      api.voices = async () => languages.map(item => item.provider === 'gemini' && item.lang === 'vi-VN'
+        ? { ...item, voices: [{ id: 'Puck', gender: 'N' }] } : item);
+      await act(async () => { await studio.loadVoices(); });
+      assert.deepEqual([studio.provider, studio.voice, studio.style], ['gemini', 'Puck', 'neutral']);
     });
     await suite.test('chọn đúng provider, không trộn giọng của nguồn khác cùng ngôn ngữ', async () => {
       await mount([...languages, { lang: 'en-US', provider: 'elevenlabs', engine: null, voices: [{ id: 'Other', gender: 'M' }] }]);

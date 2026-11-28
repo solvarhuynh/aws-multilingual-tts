@@ -25,7 +25,7 @@ import { shrinkImage } from '../lib/image';
 import { base64Bytes, checkedText, extractDocument, MAX_FILE_BYTES } from '../lib/document';
 import { DEFAULT_SPEED, languageNames, MAX_CHARS, MAX_SPEED, MIN_SPEED, number, samples, validate, type Correction, type EditorMode, type Input, type Recording } from '../lib/model';
 import { checkedDocument, MAX_DOCUMENT_CHARS, OCR_LANGUAGES, splitDocument, wordCount } from '../../../shared/documents';
-import { expressionHint, expressionOptions } from '../../../shared/expression';
+import { expressionHint } from '../../../shared/expression';
 import { synthesisProvider } from '../../../shared/voices';
 import { markTtsDone, ttsNow, ttsTiming } from '../../../shared/tts-performance';
 import { correctionNotice as correctionFailureNotice, skippableCorrection } from '../../../shared/correction-check';
@@ -48,8 +48,10 @@ function ComposeBody({ keyboard }: { keyboard: { visible: boolean; height: numbe
   const [draft, setDraft] = mode === 'translation'
     ? [studio.translationDraft, studio.setTranslationDraft]
     : [studio.draft, studio.setDraft];
-  const { colors, isDark, lang: speechLang, voice, speed, setSpeed, voiceClone, setVoiceClone, selectVoice, languages, loadingVoices, saveRecording, setNotice } = studio;
-  const [translationLang, setTranslationLang] = useState('vi-VN');
+  const { colors, isDark, lang: speechLang, voiceClone, setVoiceClone, selectVoice, loadingVoices, saveRecording, setNotice } = studio;
+  const { translationLang, setTranslationLang } = studio;
+  const provider = mode === 'translation' ? studio.translationProvider : studio.provider;
+  const languages = mode === 'translation' ? studio.translationLanguages : studio.languages;
   const lang = mode === 'translation' ? translationLang : speechLang;
   const sourceLanguages = useMemo(() => mode === 'translation'
     ? studio.allLanguages.filter((item, index, list) => list.findIndex(other => other.lang === item.lang) === index)
@@ -64,13 +66,16 @@ function ComposeBody({ keyboard }: { keyboard: { visible: boolean; height: numbe
   const importPreview = useRef<string | undefined>(undefined);
   const [importWarning, setImportWarning] = useState('');
   const [viewportHeight, setViewportHeight] = useState(usableHeight);
-  const [selectedTarget, setTarget] = useState('en-US');
-  const target = languages.some(l => l.lang === selectedTarget) || !languages.length
-    ? selectedTarget : languages.find(l => l.lang !== lang)?.lang ?? selectedTarget;
-  const [targetVoice, setTargetVoice] = useState('Joanna');
-  const [expressionSelection, setExpressionSelection] = useState({ key: '', style: 'neutral', intensity: 1 });
+  const { lang: target, voice: selectedTargetVoice } = studio.translation;
+  const settings = mode === 'translation' ? studio.translation : studio.speech;
+  const { speed, style, intensity: styleIntensity, styles: styleOptions, language: voiceLanguage } = settings;
+  const updateVoice = (patch: Parameters<typeof studio.updateVoice>[1]) => studio.updateVoice(mode, patch);
+  const setSpeed = (speed: number) => updateVoice({ speed });
+  const setStyle = (style: string) => updateVoice({ lang: settings.lang, voice: settings.voice, style, intensity: 1 });
+  const setStyleIntensity = (intensity: number) => updateVoice({ lang: settings.lang, voice: settings.voice, intensity });
   const [checkSpelling, setCheckSpelling] = useState(false);
-  const [autoLanguage, setAutoLanguage] = useState(true);
+  const [autoLanguage, setAutoLanguage] = mode === 'translation'
+    ? [studio.autoTranslation, studio.setAutoTranslation] : [studio.autoSpeech, studio.setAutoSpeech];
   const [languageDetection, setLanguageDetection] = useState<LanguageDetection | null>(null);
   const [detectedDraft, setDetectedDraft] = useState('');
   const [busy, setBusy] = useState(false);
@@ -84,8 +89,7 @@ function ComposeBody({ keyboard }: { keyboard: { visible: boolean; height: numbe
   const [fileKind, setFileKind] = useState('pdf');
   const [scan, setScan] = useState(false);
   const [importStage, setImportStage] = useState('');
-  const partLimit = languages.find(item => item.lang === (mode === 'translation' ? target : lang))?.maxChars ?? MAX_CHARS;
-  // eslint-disable-next-line react-hooks/preserve-manual-memoization -- Tách tài liệu dài cần cache theo giới hạn số.
+  const partLimit = voiceLanguage?.maxChars ?? MAX_CHARS;
   const parts = useMemo(() => splitDocument(draft, partLimit), [draft, partLimit]);
   const [partIndex, setPartIndex] = useState(0);
   const selectedPart = Math.min(partIndex, Math.max(0, parts.length - 1));
@@ -102,8 +106,8 @@ function ComposeBody({ keyboard }: { keyboard: { visible: boolean; height: numbe
   const locked = useRef(false);
   const languageLock = useRef(false);
   const languageChoiceRevision = useRef(0);
-  const providerRef = useRef(studio.provider);
-  useLayoutEffect(() => { providerRef.current = studio.provider; }, [studio.provider]);
+  const providerRef = useRef(provider);
+  useLayoutEffect(() => { providerRef.current = provider; }, [provider]);
   const submitting = useRef(false);
   const pendingInput = useRef<{ input: Input; document: string; index: number; limit: number; approvalKey?: string } | null>(null);
   const checkedTexts = useRef(new Set<string>());
@@ -127,12 +131,11 @@ function ComposeBody({ keyboard }: { keyboard: { visible: boolean; height: numbe
       if (found.status !== 'detected' || !found.language || found.language === lang) return;
       if (mode === 'translation') { setTranslationLang(found.language); return; }
       const next = languages.find(item => item.lang === found.language && item.voices.length);
-      if (next) selectVoice(found.language, next.voices.some(item => item.id === voice) ? voice : next.voices[0].id);
+      if (next) selectVoice(found.language, '', true);
     }, 320);
     return () => { active = false; clearTimeout(timer); };
-  }, [draft, autoLanguage, languages, lang, voice, selectVoice, mode]);
+  }, [draft, autoLanguage, languages, lang, selectVoice, setTranslationLang, mode]);
   useEffect(() => () => { token.current++; correctionWait.current?.abort(); importRevision.current++; if (pdfTimer.current) clearTimeout(pdfTimer.current); }, []);
-  const selectedTargetVoice = languages.find(l => l.lang === target)?.voices.find(v => v.id === targetVoice)?.id ?? languages.find(l => l.lang === target)?.voices[0]?.id ?? '';
   const readyLanguage = async (): Promise<string | null> => {
     if (!autoLanguage) return lang;
     let found: LanguageDetection;
@@ -152,20 +155,11 @@ function ComposeBody({ keyboard }: { keyboard: { visible: boolean; height: numbe
       setError('Nguồn giọng hiện tại chưa hỗ trợ ngôn ngữ dự đoán. Hãy chọn thủ công.'); return null;
     }
     if (found.language !== lang) {
-      selectVoice(found.language, next.voices.some(item => item.id === voice) ? voice : next.voices[0].id);
+      selectVoice(found.language, '', true);
     }
     return found.language;
   };
-  const voiceLanguage = languages.find(l => l.lang === (mode === 'translation' ? target : lang));
-  const availableVoice = voiceLanguage?.voices.find(v => v.id === (mode === 'translation' ? selectedTargetVoice : voice));
-  const expressionKey = `${studio.provider}:${availableVoice?.id ?? ''}`;
-  if (expressionSelection.key !== expressionKey) setExpressionSelection({ key: expressionKey, style: 'neutral', intensity: 1 });
-  const selectedStyle = expressionSelection.key === expressionKey ? expressionSelection.style : 'neutral';
-  const styleIntensity = expressionSelection.key === expressionKey ? expressionSelection.intensity : 1;
-  const setStyle = (style: string) => setExpressionSelection(previous => ({ ...previous, key: expressionKey, style }));
-  const setStyleIntensity = (intensity: number) => setExpressionSelection(previous => ({ ...previous, key: expressionKey, intensity }));
-  const styleOptions = expressionOptions(availableVoice?.styles, voiceLanguage?.autoEmotionEnabled);
-  const style = styleOptions.some(item => item.value === selectedStyle) ? selectedStyle : 'neutral';
+  const availableVoice = voiceLanguage?.voices.find(v => v.id === settings.voice);
   const expression = { ...(style === 'neutral' ? {} : { style, ...(styleIntensity !== 1 ? { styleIntensity } : {}) }), ...synthesisProvider(voiceLanguage?.provider) };
   const previewKey = (index: number, source: string, sourceLang = lang) => JSON.stringify([index, source, sourceLang, target]);
   const approvalKey = (index: number, source: string, sourceLang = lang) => JSON.stringify([previewKey(index, source, sourceLang), selectedTargetVoice, speed, expression, voiceClone]);
@@ -244,11 +238,11 @@ function ComposeBody({ keyboard }: { keyboard: { visible: boolean; height: numbe
   const generate = async (index = selectedPart) => {
     const preprocessingStarted = ttsNow();
     if (mode === 'translation' && studio.provider === 'vieneu') { setError('VieNeu hiện chỉ tạo giọng tiếng Việt trực tiếp; hãy chọn Azure hoặc Gemini cho Dịch và đọc.'); return; }
-    if (voiceLanguage?.available === false) { setError('Chưa bật Gemini TTS ở máy chủ.'); return; }
+    if (voiceLanguage?.available === false) { setError('Nguồn giọng này chưa được bật trên máy chủ.'); return; }
     if (locked.current || languageLock.current || importLock.current) return;
     const currentDraft = draft;
     const currentChoice = languageChoiceRevision.current;
-    const currentProvider = studio.provider;
+    const currentProvider = provider;
     languageLock.current = true;
     let sourceLang: string | null;
     try { sourceLang = await readyLanguage(); } finally { languageLock.current = false; }
@@ -258,12 +252,11 @@ function ComposeBody({ keyboard }: { keyboard: { visible: boolean; height: numbe
       setError('Chưa cấu hình Azure Translator.'); return;
     }
     const activeLanguage = languages.find(item => item.lang === (mode === 'translation' ? target : sourceLang));
-    const activeVoice = mode === 'translation' ? selectedTargetVoice
-      : activeLanguage?.voices.some(item => item.id === voice) ? voice : activeLanguage?.voices[0]?.id ?? '';
+    const activeVoice = activeLanguage === voiceLanguage ? settings.voice : activeLanguage?.voices[0]?.id ?? '';
     if (!activeVoice || loadingVoices) { setError('Hãy chờ tải xong và chọn một giọng đọc.'); return; }
     try { checkedDocument(draft); } catch (reason) { setError((reason as Error).message); return; }
     const activeParts = splitDocument(draft, activeLanguage?.maxChars ?? MAX_CHARS);
-    const activeExpression = activeVoice === (mode === 'translation' ? selectedTargetVoice : voice)
+    const activeExpression = activeLanguage === voiceLanguage && activeVoice === settings.voice
       ? expression : synthesisProvider(activeLanguage?.provider);
     const activeClone = activeLanguage?.provider === 'vieneu' ? { voiceProfileId: activeVoice, voiceClone } : {};
     const input: Input = { text: activeParts[index] ?? '', lang: sourceLang, voice: activeVoice, speed, translateTo: mode === 'translation' ? target : null, ...activeExpression, ...activeClone };
@@ -289,12 +282,12 @@ function ComposeBody({ keyboard }: { keyboard: { visible: boolean; height: numbe
     await checkAndSubmit(input, id, index);
   };
   const generateAll = async () => {
-    if (voiceLanguage?.available === false) { setError('Chưa bật Gemini TTS ở máy chủ.'); return; }
+    if (voiceLanguage?.available === false) { setError('Nguồn giọng này chưa được bật trên máy chủ.'); return; }
     if (locked.current || languageLock.current || importLock.current || !availableVoice || loadingVoices) return;
     try { checkedDocument(draft); } catch (reason) { setError((reason as Error).message); return; }
     const currentDraft = draft;
     const currentChoice = languageChoiceRevision.current;
-    const currentProvider = studio.provider;
+    const currentProvider = provider;
     languageLock.current = true;
     let sourceLang: string | null;
     try { sourceLang = await readyLanguage(); } finally { languageLock.current = false; }
@@ -302,9 +295,8 @@ function ComposeBody({ keyboard }: { keyboard: { visible: boolean; height: numbe
     const activeLanguage = languages.find(item => item.lang === (mode === 'translation' ? target : sourceLang));
     if (mode === 'translation' && activeLanguage?.provider === 'vieneu') { setError('VieNeu hiện chỉ tạo giọng tiếng Việt trực tiếp; hãy chọn Azure hoặc Gemini cho Dịch và đọc.'); return; }
     const activeParts = splitDocument(draft, activeLanguage?.maxChars ?? MAX_CHARS);
-    const activeVoice = mode === 'translation' ? selectedTargetVoice
-      : activeLanguage?.voices.some(item => item.id === voice) ? voice : activeLanguage?.voices[0]?.id ?? '';
-    const activeExpression = activeVoice === (mode === 'translation' ? selectedTargetVoice : voice)
+    const activeVoice = activeLanguage === voiceLanguage ? settings.voice : activeLanguage?.voices[0]?.id ?? '';
+    const activeExpression = activeLanguage === voiceLanguage && activeVoice === settings.voice
       ? expression : synthesisProvider(activeLanguage?.provider);
     const activeClone = activeLanguage?.provider === 'vieneu' ? { voiceProfileId: activeVoice, voiceClone } : {};
     if (mode === 'speech' && !checkSpelling) {
@@ -439,7 +431,7 @@ function ComposeBody({ keyboard }: { keyboard: { visible: boolean; height: numbe
         {!keyboard.visible && <>
           {mode === 'translation' && <Label size={12} muted>Dịch · Azure Translator</Label>}
           {studio.providers.length > 1 && <Label size={13} weight="600">{mode === 'translation' ? 'Giọng sau khi dịch' : 'Nguồn giọng đọc'}</Label>}
-          <ProviderPicker disabled={busy || importing} />
+          <ProviderPicker disabled={busy || importing} translation={mode === 'translation'} />
         </>}
         {mode === 'translation' && studio.provider === 'vieneu' && <Label size={12} style={{ color: colors.orange }}>VieNeu chưa hỗ trợ Dịch và đọc. Chọn Azure hoặc Gemini ở nguồn giọng.</Label>}
         {mode === 'speech' && <Action disabled={busy || importing} onPress={() => setSheet('source')}>
@@ -523,8 +515,8 @@ function ComposeBody({ keyboard }: { keyboard: { visible: boolean; height: numbe
       catch (error) { setError((error as Error).message); }
     }} />}
     <Sheet title="Chọn giọng đọc" visible={sheet === 'voices'} close={() => setSheet(null)}>
-      <VoiceList showProvider={false} onlyLanguage={mode === 'translation' ? target : undefined} selected={mode === 'translation' ? { lang: target, voice: selectedTargetVoice } : undefined}
-        onSelect={(_, id) => { if (mode === 'translation') setTargetVoice(id); else { languageChoiceRevision.current++; setAutoLanguage(false); } setSheet(null); }} />
+      <VoiceList showProvider={false} translation={mode === 'translation'} onlyLanguage={mode === 'translation' ? target : undefined} selected={mode === 'translation' ? { lang: target, voice: selectedTargetVoice } : undefined}
+        onSelect={(_, id) => { if (mode === 'translation') updateVoice({ lang: target, voice: id }); else { languageChoiceRevision.current++; setAutoLanguage(false); } setSheet(null); }} />
     </Sheet>
     <Sheet title="Cài đặt giọng đọc" visible={sheet === 'settings'} close={() => setSheet(null)}>
       {mode === 'speech' && <Pressable accessibilityRole="switch" accessibilityLabel="Kiểm tra chính tả bằng AI"
@@ -543,14 +535,14 @@ function ComposeBody({ keyboard }: { keyboard: { visible: boolean; height: numbe
         </Pressable>)}
       </View>
       {styleOptions.length < 2 && availableVoice && <Label size={13} muted>{expressionHint(voiceLanguage?.provider, availableVoice.styles)}</Label>}
-      {style === 'auto' && <Label size={13} muted>{studio.provider === 'gemini' ? 'Gemini tự điều chỉnh cảm xúc khi đọc theo nội dung.' : 'Gửi đoạn đọc cho Gemini để chọn sắc thái.'}</Label>}
+      {style === 'auto' && <Label size={13} muted>{provider === 'gemini' ? 'Gemini tự điều chỉnh cảm xúc khi đọc theo nội dung.' : 'Gửi đoạn đọc cho Gemini để chọn sắc thái.'}</Label>}
       {style !== 'neutral' && availableVoice?.styleIntensityRange && <>
         <Label size={18} weight="600">Cường độ sắc thái · {styleIntensity.toFixed(1).replace('.', ',')}×</Label>
         <Slider accessibilityLabel="Cường độ sắc thái" value={styleIntensity} onValueChange={value => setStyleIntensity(Math.round(value * 10) / 10)}
           minimumValue={0.1} maximumValue={2} step={0.1} minimumTrackTintColor={colors.blue} maximumTrackTintColor={colors.line}
           thumbTintColor={colors.blue} style={{ width: '100%', height: 44 }} />
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Label size={13} muted>Nhẹ · 0,1</Label><Label size={13} muted>Mạnh · 2,0</Label></View>
-        {studio.provider === 'gemini' && <Label size={12} muted>Mức tương đối; âm thanh có thể khác Azure.</Label>}
+        {provider === 'gemini' && <Label size={12} muted>Mức tương đối; âm thanh có thể khác Azure.</Label>}
       </>}
       </>}
       <Label size={18} weight="600">Tốc độ đọc</Label><Label size={34} weight="600" style={{ color: colors.blue }}>{speed.toFixed(2).replace('.', ',')}×</Label>
@@ -566,7 +558,7 @@ function ComposeBody({ keyboard }: { keyboard: { visible: boolean; height: numbe
           languageChoiceRevision.current++; setAutoLanguage(false); setLanguageDetection(null);
           if (mode === 'translation') setTranslationLang(l.lang); else selectVoice(l.lang, l.voices[0].id);
         }
-        else { setTarget(l.lang); setTargetVoice(l.voices[0].id); }
+        else if (l.lang !== target) updateVoice({ lang: l.lang, voice: '' });
         setSheet(null);
       }}>{languageNames[l.lang] ?? l.lang}</Action>)}
     </Sheet>

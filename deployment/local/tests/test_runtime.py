@@ -5,10 +5,12 @@ import os
 from pathlib import Path
 import struct
 import tempfile
+import threading
 import time
 import unittest
 from unittest.mock import patch
-from urllib.error import URLError
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
 import zlib
 
 from deployment.local.runtime import server
@@ -79,6 +81,29 @@ class RuntimeTests(unittest.TestCase):
         response = io.BytesIO(b'ID3\x04fixture-audio')
         response.headers = {'Content-Type': 'audio/mpeg'}
         return response
+
+    def test_launcher_only_connects_automatically_on_loopback(self):
+        self.runtime.values['LOCAL_PUBLIC_URL'] = 'http://192.168.5.2:8000'
+        handler = server.handler_class(self.runtime, trusted_loopback=True)
+        with server.ThreadingHTTPServer(('127.0.0.1', 0), handler) as http:
+            thread = threading.Thread(target=http.serve_forever, daemon=True)
+            thread.start()
+            url = f'http://127.0.0.1:{http.server_port}/voices'
+            try:
+                with urlopen(Request(url, headers={'X-Demo-Token': 'stale-browser-value'}), timeout=5) as response:
+                    self.assertEqual(response.status, 200)
+                for headers, expected in [
+                    ({'Sec-Fetch-Site': 'cross-site'}, 401),
+                    ({'Origin': 'https://unrelated.example'}, 403),
+                    ({'Host': '192.168.5.2', 'X-Forwarded-For': '127.0.0.1'}, 401),
+                ]:
+                    with self.subTest(headers=headers), self.assertRaises(HTTPError) as error:
+                        urlopen(Request(url, headers=headers), timeout=5)
+                    self.assertEqual(error.exception.code, expected)
+                    error.exception.close()
+            finally:
+                http.shutdown()
+                thread.join(timeout=5)
 
     def test_timeout_twice_becomes_failed_in_polling_and_history(self):
         self.request.side_effect = URLError(TimeoutError('private-network-detail'))

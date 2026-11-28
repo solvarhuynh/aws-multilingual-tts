@@ -1,3 +1,4 @@
+import { MIN_READING_SPEED as MIN_SPEED, MAX_READING_SPEED as MAX_SPEED } from '../../../shared/voice-settings';
 import { MAX_PART_CHARS as MAX_CHARS } from "../../../shared/documents";
 import type { CatalogLanguage as Language } from '../../../shared/voices';
 export type ThemeMode = 'system' | 'light' | 'dark';
@@ -23,9 +24,9 @@ export interface Recording extends Job {
 export interface Correction { status: 'checked' | 'skipped'; reason?: string; originalText: string; correctedText: string; hasTypos: boolean; changes: { from: string; to: string; start: number; end: number }[] }
 export interface Preferences { theme: ThemeMode; reducedMotion: boolean; haptics: boolean; favorites: string[]; demoToken: string }
 export { MAX_PART_CHARS as MAX_CHARS } from "../../../shared/documents";
-export const MIN_SPEED = 0.7;
-export const MAX_SPEED = 1.2;
-export const DEFAULT_SPEED = 0.9;
+export {
+  MIN_READING_SPEED as MIN_SPEED, MAX_READING_SPEED as MAX_SPEED, DEFAULT_READING_SPEED as DEFAULT_SPEED,
+} from '../../../shared/voice-settings';
 export { languageNames } from '../../../shared/languages';
 export const demoLanguages: Language[] = [
   { lang: 'vi-VN', provider: 'device', engine: null, voices: [{ id: 'Linh', gender: 'F' }, { id: 'Minh', gender: 'M' }] },

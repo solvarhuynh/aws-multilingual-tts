@@ -1,5 +1,11 @@
 # CHANGELOG — M4
 
+## 2026-11-28 — Cài đặt giọng trên web và app
+
+- Dùng chung cách chọn giọng theo catalog. Tạo giọng đọc và Dịch và đọc nhớ riêng nguồn, ngôn ngữ, giọng, tốc độ và sắc thái trên thiết bị. Chọn VieNeu ở màn tạo giọng không đổi nguồn của màn dịch.
+- `npm run dev` tự kết nối web với backend trên cùng máy. Thiết bị truy cập qua LAN và bản CloudFront tiếp tục dùng mã đã lưu. Web xóa danh sách phiên cũ khi thay mã và chỉ báo kết nối thành công khi đã tải được giọng.
+- Kiểm thử local đạt 151 ca web, 112 ca app và 25 ca runtime. Web build, app typecheck và lint đạt. Chưa nghiệm thu trên thiết bị thật.
+
 ## 2026-11-28 — Dọn repo và bàn giao bản cập nhật
 
 - Rút gọn README gốc để dẫn đến đúng hướng dẫn local, Sydney hoặc AWS Academy. Giữ banner và logo. Cập nhật trạng thái triển khai theo bằng chứng đã ghi và chuyển báo cáo OCR về thư mục tham khảo của M5.

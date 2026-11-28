@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { api, DEMO, getDemoToken } from "../lib/api";
 import { extractDocument } from "../lib/document";
-import { DEFAULT_SPEED, readStored, samples, storeValue, validateInput } from "../lib/data";
+import { readStored, samples, storeValue, validateInput } from "../lib/data";
 import type { HistoryItem, HistoryResponse, Job, Language, SynthesizeInput, TextCorrection } from "../lib/types";
 import { MAX_DOCUMENT_CHARS, checkedDocument, splitDocument } from '../../../shared/documents';
 import { HISTORY_SYNC_INTERVAL, mergeHistoryPage } from '../../../shared/history';
-import { expressionOptions } from '../../../shared/expression';
 import { providerOptions, synthesisProvider } from '../../../shared/voices';
+import { readVoiceSettings, resolveProvider, resolveVoiceSettings, updateVoiceSettings } from '../../../shared/voice-settings';
 import { detectLanguage, type LanguageDetection } from '../lib/language-detection';
 import { readDocumentPage, type DocumentMode } from '../../../shared/vision';
 import { markTtsDone, ttsTiming } from '../../../shared/tts-performance';
@@ -17,7 +17,7 @@ import { storyBatchApi } from '../lib/story-batch-api';
 
 type Review = { input: SynthesizeInput; correction: TextCorrection; documentText: string; partIndex: number; partLimit?: number; translation?: boolean; sourceLang?: string; approvalKey?: string };
 type Notify = (message: string, error?: boolean) => void;
-type EditorOptions = { draftKey?: string; translateTo?: string | null };
+type EditorOptions = { draftKey?: string; translation?: boolean; defaultTarget?: string };
 export type Session = ReturnType<typeof useSession>;
 
 // Mỗi trang soạn thảo giữ bản nháp riêng; bản nháp cũ trước khi tách thuộc về Tạo giọng đọc.
@@ -27,13 +27,21 @@ function preferredLanguage(languages: Language[]) {
   return languages.find((l) => l.lang === "vi-VN" && l.voices.length) || languages.find((l) => l.voices.length);
 }
 
+function useVoiceCatalog(catalog: Language[], key: string) {
+  const [selected, setProvider] = useState(() => readStored<string>(key, ''));
+  useEffect(() => { storeValue(key, selected); }, [key, selected]);
+  const provider = resolveProvider(catalog, selected);
+  const languages = useMemo(() => catalog.filter(l => DEMO || l.provider === provider), [catalog, provider]);
+  const providers = useMemo(() => providerOptions(catalog), [catalog]);
+  return { provider, providers, languages, setProvider };
+}
+
 /** Dữ liệu dùng chung mọi trang: danh sách giọng, lịch sử và bản thu đang mở. */
 export function useSession(notify: Notify) {
   const [catalog, setLanguages] = useState<Language[]>([]);
-  const [selectedProvider, setProvider] = useState('');
-  const provider = catalog.some(l => l.provider === selectedProvider) ? selectedProvider : catalog[0]?.provider ?? '';
-  const languages = useMemo(() => catalog.filter(l => DEMO || l.provider === provider), [catalog, provider]);
-  const providers = useMemo(() => providerOptions(catalog), [catalog]);
+  const speechVoices = useVoiceCatalog(catalog, 'voxa.voice-provider.v1');
+  const translationCatalog = useMemo(() => catalog.filter(item => item.provider !== 'vieneu'), [catalog]);
+  const translationVoices = useVoiceCatalog(translationCatalog, 'voxa.translation-provider.v1');
   const [loadingVoices, setLoadingVoices] = useState(true);
   const [voiceError, setVoiceError] = useState("");
   const [history, setHistory] = useState<HistoryItem[]>([]);
@@ -177,14 +185,15 @@ export function useSession(notify: Notify) {
   async function reconnect() {
     voiceRequest.current++; historyRequest.current++; recordingRequest.current++;
     completed.current.clear(); historyPage.current = { items: [], nextCursor: null };
-    setHistory([]); setNextCursor(null); setCurrentAudio(null);
-    await Promise.all([loadVoices(), loadHistory()]);
+    connected.current = false;
+    setLanguages([]); setHistory([]); setNextCursor(null); setCurrentAudio(null);
+    const [ready] = await Promise.all([loadVoices(), loadHistory()]);
+    return ready;
   }
 
   return {
     reconnect,
-    provider, providers, setProvider, allLanguages: catalog,
-    languages,
+    ...speechVoices, translationVoices, allLanguages: catalog,
     loadingVoices,
     voiceError,
     loadVoices,
@@ -205,26 +214,40 @@ export function useSession(notify: Notify) {
 export function useEditor(
   session: Session,
   notify: Notify,
-  { draftKey = DRAFT_KEYS.speech, translateTo = null }: EditorOptions = {},
+  { draftKey = DRAFT_KEYS.speech, translation = false, defaultTarget = 'en-US' }: EditorOptions = {},
 ) {
   const { languages, completed, showRecording } = session;
-  const sourceLanguages = useMemo(() => translateTo
+  const sourceLanguages = useMemo(() => translation
     ? session.allLanguages.filter((item, index, list) => list.findIndex(other => other.lang === item.lang) === index)
-    : languages, [languages, session.allLanguages, translateTo]);
+    : languages.filter(item => item.voices.length), [languages, session.allLanguages, translation]);
   const languagesRef = useRef(languages);
   useLayoutEffect(() => { languagesRef.current = languages; }, [languages]);
   const [text, setText] = useState(() => {
     const draft = readStored<unknown>(draftKey, "");
     return typeof draft === "string" ? draft.slice(0, MAX_DOCUMENT_CHARS) : "";
   });
-  const [lang, setLang] = useState("vi-VN");
-  const [autoLanguage, setAutoLanguage] = useState(true);
+  const [sourceLang, setSourceLang] = useState(() => {
+    const saved = readStored<unknown>(draftKey + '.source-language', 'vi-VN');
+    return typeof saved === 'string' ? saved : 'vi-VN';
+  });
+  useEffect(() => { if (translation) storeValue(draftKey + '.source-language', sourceLang); }, [draftKey, sourceLang, translation]);
+  const [autoLanguage, setAutoLanguage] = useState(() => readStored<unknown>(draftKey + '.auto-language', true) !== false);
+  useEffect(() => { storeValue(draftKey + '.auto-language', autoLanguage); }, [draftKey, autoLanguage]);
   const [languageDetection, setLanguageDetection] = useState<LanguageDetection | null>(null);
-  const [voiceNeedsSelection, setVoiceNeedsSelection] = useState(false);
-  const [voice, setVoice] = useState("");
-  const [speed, setSpeed] = useState(DEFAULT_SPEED);
-  const [selectedStyle, setStyle] = useState('neutral');
-  const [styleIntensity, setStyleIntensity] = useState(1);
+  const [settings, setSettings] = useState(() => readVoiceSettings(readStored(draftKey + '.voice-settings', {})));
+  const settingsKey = (translation ? 'translation/' : 'speech/') + session.provider;
+  const preferred = settings[settingsKey];
+  const output = resolveVoiceSettings(languages, preferred, translation ? defaultTarget : 'vi-VN');
+  const { language, voice, styles, speed, style, intensity: styleIntensity } = output;
+  const lang = translation ? sourceLang : output.lang;
+  const translateTo = translation ? output.lang : null;
+  const updateSettings = useCallback((patch: NonNullable<typeof preferred>) => {
+    setSettings(previous => updateVoiceSettings(previous, settingsKey, patch));
+  }, [settingsKey]);
+  useEffect(() => { storeValue(draftKey + '.voice-settings', settings); }, [draftKey, settings]);
+  const setSpeed = (speed: number) => updateSettings({ speed });
+  const setStyle = (style: string) => updateSettings({ lang: output.lang, voice, style, intensity: 1 });
+  const setStyleIntensity = (intensity: number) => updateSettings({ lang: output.lang, voice, intensity });
   const [voiceClone, setVoiceClone] = useState<VoiceCloneSettings>(DEFAULT_VOICE_CLONE);
   const [checkSpelling, setCheckSpelling] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -243,7 +266,7 @@ export function useEditor(
   const [documentReview, setDocumentReview] = useState<{ text: string; file: File; warning: string; revision: number } | null>(null);
   const [importWarning, setImportWarning] = useState('');
   const importController = useRef<AbortController | null>(null);
-  const partLimit = languages.find(item => item.lang === (translateTo || lang))?.maxChars;
+  const partLimit = language?.maxChars;
   const parts = useMemo(() => splitDocument(text, partLimit), [text, partLimit]);
   const [partIndex, setPartIndex] = useState(0);
   const selectedPart = Math.min(partIndex, Math.max(0, parts.length - 1));
@@ -277,11 +300,6 @@ export function useEditor(
     return () => window.clearTimeout(timer);
   }, [draftKey, text]);
   useEffect(() => {
-    if (translateTo) return;
-    const initial = preferredLanguage(languages);
-    if (initial) setLang((previous) => (languages.some((l) => l.lang === previous && l.voices.length) ? previous : initial.lang));
-  }, [languages, translateTo]);
-  useEffect(() => {
     if (!autoLanguage) { setLanguageDetection(null); return; }
     if (!text.trim()) { setLanguageDetection(null); return; }
     let active = true;
@@ -292,42 +310,27 @@ export function useEditor(
       setLanguageDetection(found);
       if (found.status !== 'detected' || !found.language || !sourceLanguages.some(item => item.lang === found.language)) return;
       if (found.language !== lang) {
-        if (!translateTo) {
-          setVoice(previous => languages.find(item => item.lang === found.language)?.voices.some(item => item.id === previous)
-            ? previous : languages.find(item => item.lang === found.language)?.voices[0]?.id ?? '');
-          setVoiceNeedsSelection(false);
-        }
-        setLang(found.language);
+        if (translation) setSourceLang(found.language);
+        else updateSettings({ lang: found.language, voice: '' });
       }
     }, 320);
     return () => { active = false; window.clearTimeout(timer); };
-  }, [text, autoLanguage, languages, sourceLanguages, lang, translateTo]);
+  }, [text, autoLanguage, sourceLanguages, lang, translation, updateSettings]);
 
-  const language = languages.find((l) => l.lang === (translateTo || lang));
-  const selectedVoice = language?.voices.find(v => v.id === voice);
-  const styles = expressionOptions(selectedVoice?.styles, language?.autoEmotionEnabled);
-  const style = styles.some(item => item.value === selectedStyle) ? selectedStyle : 'neutral';
   const expression = { ...(style === 'neutral' ? {} : { style, ...(styleIntensity !== 1 ? { styleIntensity } : {}) }), ...synthesisProvider(language?.provider) };
   const activeClone = language?.provider === 'vieneu' ? { voiceProfileId: voice, voiceClone } : {};
   const approvalKey = (index: number, source: string, sourceLang = lang) => JSON.stringify([previewKey(index, source, sourceLang), voice, speed, expression, activeClone]);
-  useEffect(() => {
-    setVoice((previous) =>
-      language?.voices.some((v) => v.id === previous) ? previous : voiceNeedsSelection ? '' : language?.voices[0]?.id || "",
-    );
-  }, [language, voiceNeedsSelection]);
-  useEffect(() => { setStyle('neutral'); setStyleIntensity(1); }, [language?.provider, voice]);
-
   function selectLanguage(value: string) {
     revision.current++;
     if (value === 'auto') { setAutoLanguage(true); return; }
     setAutoLanguage(false); setLanguageDetection(null);
-    if (value !== lang) {
-      if (!translateTo) {
-        setVoice(previous => languages.find(item => item.lang === value)?.voices.some(item => item.id === previous) ? previous : '');
-        setVoiceNeedsSelection(true);
-      }
-    }
-    setLang(value);
+    if (translation) setSourceLang(value);
+    else if (value !== lang) updateSettings({ lang: value, voice: '' });
+  }
+
+  function selectTarget(value: string) {
+    revision.current++;
+    if (value !== translateTo) updateSettings({ lang: value, voice: '' });
   }
 
   function updateText(value: string) {
@@ -346,9 +349,8 @@ export function useEditor(
   }
   function chooseVoice(code: string, id: string) {
     revision.current++;
-    if (!translateTo) { setAutoLanguage(false); setLang(code); }
-    setVoice(id);
-    setVoiceNeedsSelection(false);
+    if (!translation) setAutoLanguage(false);
+    updateSettings({ lang: code, voice: id });
     setError("");
   }
 
@@ -369,7 +371,7 @@ export function useEditor(
 
   async function generate() {
     const preprocessingStarted = performance.now();
-    if (language?.available === false) { setError('Chưa bật Gemini TTS ở máy chủ.'); return; }
+    if (language?.available === false) { setError('Nguồn giọng này chưa được bật trên máy chủ.'); return; }
     if (documentReview) return;
     if (submitLock.current || languageLock.current || fileLock.current || reviewRef.current || batchLock.current) return;
     try { checkedDocument(text); } catch (reason) { setError((reason as Error).message); return; }
@@ -380,8 +382,8 @@ export function useEditor(
     if (!sourceLang || beforeDetection !== revision.current || languagesRef.current !== languages) return;
     const activeLanguage = languages.find(item => item.lang === (translateTo || sourceLang));
     if (translateTo && activeLanguage?.provider === 'vieneu') { setError('VieNeu hiện chỉ tạo giọng tiếng Việt trực tiếp; hãy chọn Azure hoặc Gemini cho Dịch và đọc.'); return; }
-    const activeVoice = activeLanguage?.voices.some(item => item.id === voice) ? voice : activeLanguage?.voices[0]?.id ?? '';
-    const activeExpression = activeVoice === voice ? expression : synthesisProvider(activeLanguage?.provider);
+    const activeVoice = activeLanguage === language ? voice : activeLanguage?.voices[0]?.id ?? '';
+    const activeExpression = activeLanguage === language && activeVoice === voice ? expression : synthesisProvider(activeLanguage?.provider);
     const activeParts = splitDocument(text, activeLanguage?.maxChars);
     const part = activeParts[selectedPart] ?? '';
     const invalid = validateInput(part, speed);
@@ -543,7 +545,7 @@ export function useEditor(
   }
 
   async function generateAll() {
-    if (language?.available === false) { setError('Chưa bật Gemini TTS ở máy chủ.'); return; }
+    if (language?.available === false) { setError('Nguồn giọng này chưa được bật trên máy chủ.'); return; }
     if (documentReview) return;
     if (batchLock.current || submitLock.current || languageLock.current || fileLock.current || reviewRef.current) return;
     try { checkedDocument(text); } catch (reason) { setError((reason as Error).message); return; }
@@ -554,8 +556,8 @@ export function useEditor(
     if (!sourceLang || beforeDetection !== revision.current || languagesRef.current !== languages) return;
     const activeLanguage = languages.find(item => item.lang === (translateTo || sourceLang));
     if (translateTo && activeLanguage?.provider === 'vieneu') { setError('VieNeu hiện chỉ tạo giọng tiếng Việt trực tiếp; hãy chọn Azure hoặc Gemini cho Dịch và đọc.'); return; }
-    const activeVoice = activeLanguage?.voices.some(item => item.id === voice) ? voice : activeLanguage?.voices[0]?.id ?? '';
-    const activeExpression = activeVoice === voice ? expression : synthesisProvider(activeLanguage?.provider);
+    const activeVoice = activeLanguage === language ? voice : activeLanguage?.voices[0]?.id ?? '';
+    const activeExpression = activeLanguage === language && activeVoice === voice ? expression : synthesisProvider(activeLanguage?.provider);
     const activeClone = activeLanguage?.provider === 'vieneu' ? { voiceProfileId: activeVoice, voiceClone } : {};
     const activeParts = splitDocument(text, activeLanguage?.maxChars);
     if (translateTo && language?.translationEnabled === false) { setError("Chưa kết nối Azure Translator. Nhờ quản trị viên cấu hình dịch vụ dịch."); return; }
@@ -601,12 +603,8 @@ export function useEditor(
       setError('Nguồn giọng hiện tại chưa hỗ trợ ngôn ngữ dự đoán. Hãy chọn thủ công.'); return null;
     }
     if (lang !== found.language) {
-      setLang(found.language);
-      if (!translateTo) {
-        setVoice(previous => languages.find(item => item.lang === found.language)?.voices.some(item => item.id === previous)
-          ? previous : languages.find(item => item.lang === found.language)?.voices[0]?.id ?? '');
-        setVoiceNeedsSelection(false);
-      }
+      if (translation) setSourceLang(found.language);
+      else updateSettings({ lang: found.language, voice: '' });
     }
     return found.language;
   }
@@ -692,7 +690,7 @@ export function useEditor(
     documentLang, setDocumentLang, importWarning,
     cancelImport: () => importController.current?.abort(),
     fileName,
-    setVoice,
+    target: translateTo, selectTarget,
     error,
     job,
     translationResult,
@@ -704,6 +702,7 @@ export function useEditor(
 /** Một phiên với một trang soạn thảo, dùng cho test và màn hình chỉ có một editor. */
 export function useStudio(notify: Notify, translateTo: string | null = null) {
   const session = useSession(notify);
-  const editor = useEditor(session, notify, { translateTo });
-  return { ...session, ...editor };
+  const voiceSession = translateTo ? { ...session, ...session.translationVoices } : session;
+  const editor = useEditor(voiceSession, notify, { translation: !!translateTo, defaultTarget: translateTo ?? undefined });
+  return { ...voiceSession, ...editor };
 }

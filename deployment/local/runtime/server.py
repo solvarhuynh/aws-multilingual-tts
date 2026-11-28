@@ -422,7 +422,7 @@ class Runtime:
             body.close()
 
 
-def handler_class(runtime):
+def handler_class(runtime, *, trusted_loopback=False):
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):
             pass
@@ -520,8 +520,14 @@ def handler_class(runtime):
                 body = self.rfile.read(length).decode('utf-8') if length else None
             except (ValueError, UnicodeError):
                 return self.error(400, 'INVALID_INPUT', 'Body hoặc Content-Length không hợp lệ.')
+            headers = dict(self.headers)
+            if (trusted_loopback and self.client_address[0] == '127.0.0.1'
+                    and host in {'localhost', '127.0.0.1'}
+                    and self.headers.get('Sec-Fetch-Site') != 'cross-site'):
+                headers = {key: value for key, value in headers.items() if key.lower() != 'x-demo-token'}
+                headers['X-Demo-Token'] = runtime.values['DEMO_TOKEN']
             event = {'rawPath': path.path, 'requestContext': {'http': {'method': self.command}},
-                     'headers': dict(self.headers), 'queryStringParameters': {key: values[0] for key, values in parse_qs(path.query).items()},
+                     'headers': headers, 'queryStringParameters': {key: values[0] for key, values in parse_qs(path.query).items()},
                      'body': body, 'isBase64Encoded': False}
             result = runtime.router.handler(event, LocalContext())
             self.send(result['statusCode'], result['body'].encode(), result['headers'])
@@ -544,6 +550,7 @@ def main():
     parser.add_argument('--env-file', type=Path, default=ENV_FILE)
     parser.add_argument('--host', choices=['127.0.0.1', 'localhost', '0.0.0.0'])
     parser.add_argument('--public-url', help='URL local/LAN để phát MP3; không ghi đè file env.')
+    parser.add_argument('--trusted-loopback', action='store_true', help='Tự xác thực web và simulator trên máy chạy backend.')
     args = parser.parse_args()
     try:
         configure_tls()
@@ -552,7 +559,8 @@ def main():
             fetch_voices(values)
             return
         with Runtime(values) as runtime:
-            with ThreadingHTTPServer((values['LOCAL_HOST'], int(values['LOCAL_PORT'])), handler_class(runtime)) as server:
+            handler = handler_class(runtime, trusted_loopback=args.trusted_loopback)
+            with ThreadingHTTPServer((values['LOCAL_HOST'], int(values['LOCAL_PORT'])), handler) as server:
                 print(f"Local API: {values['LOCAL_PUBLIC_URL']} | Dữ liệu trong RAM, mất khi tắt. Không dùng AWS thật.", flush=True)
                 if not (DATA / 'voices.azure.json').is_file():
                     print('Chưa có catalog. Điền key rồi chạy: .venv/bin/python deployment/local/runtime/server.py voices', flush=True)

@@ -10,7 +10,7 @@ export const voiceGender = (gender: string) => gender === 'F' ? 'Nữ' : gender 
 export const providerOptions = (languages: CatalogLanguage[]) => [...new Set(languages.map(l => l.provider))].map(value => ({ value, label: providerName(value) }));
 
 export function synthesisProvider(provider?: string) {
-  return provider === 'gemini' || provider === 'vieneu' || provider === 'polly' ? { provider } : {};
+  return provider && Object.hasOwn(providerNames, provider) ? { provider } : {};
 }
 
 export function catalogLanguages(value: unknown, maxChars: number, strictLimit = false): CatalogLanguage[] {

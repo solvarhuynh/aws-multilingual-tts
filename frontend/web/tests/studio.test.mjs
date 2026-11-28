@@ -165,7 +165,7 @@ test("Luồng tạo giọng và dữ liệu đến không đúng thứ tự", as
       await mount(); let release, pending;
       api.correct = (text) => new Promise((resolve) => { release = () => resolve(correction(text)); });
       await act(() => { pending = studio.generate(); });
-      await act(() => studio.setSpeed(1.5));
+      await act(() => studio.setSpeed(1.1));
       await act(async () => { release(); await pending; });
       assert.equal(studio.review, null); assert.equal(submitted.length, 0); assert.equal(studio.busy, false);
     });
@@ -377,7 +377,7 @@ test("Tạo giọng đọc và Dịch và đọc giữ nội dung, tài liệu v
   function Harness() {
     const session = useSession(() => {});
     speech = useEditor(session, () => {}, { draftKey: DRAFT_KEYS.speech });
-    translation = useEditor(session, () => {}, { draftKey: DRAFT_KEYS.translation, translateTo: "en-US" });
+    translation = useEditor(session, () => {}, { draftKey: DRAFT_KEYS.translation, translation: true });
     return null;
   }
   try {

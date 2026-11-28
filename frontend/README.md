@@ -175,6 +175,8 @@ Trong app Cài đặt → Kết nối → Mã truy cập; nhập mã do chủ la
 
 Trang chủ: chạm trực tiếp vào sóng âm trong thẻ **Tạo giọng đọc** để mở trình soạn thảo. Sóng phản hồi khi chạm, chuyển sang màn soạn thảo toàn màn hình; chế độ giảm chuyển động bỏ hiệu ứng. Văn bản mẫu nằm trong một nhóm để giảm chiều cao và số khung riêng.
 
+Tạo giọng đọc và Dịch và đọc nhớ nguồn, ngôn ngữ, giọng, tốc độ và sắc thái theo từng nguồn trên mỗi thiết bị. Web và app dùng chung cách kiểm theo catalog; nếu giọng đã lưu không còn thì dùng giọng khả dụng trong cùng nguồn. Giọng và bản thu lấy từ cùng API, còn các lựa chọn cá nhân và giao diện sáng/tối lưu riêng trên từng thiết bị. VieNeu nằm ở Tạo giọng đọc.
+
 Web có bộ chọn **Nguồn giọng đọc** trong cài đặt giọng; app chọn **Azure/Gemini** phía trên ô giọng hoặc ở trang Giọng đọc. Gemini có 30 giọng theo tài liệu, 71 lựa chọn ngôn ngữ/vùng và sắc thái trong cài đặt giọng. Bản nháp giữ nguyên khi đổi nguồn. Gemini chưa bật báo rõ; không dùng giọng thiết bị để giả nghe thử Gemini. Catalog tách theo provider và chỉ hiển thị một ngôn ngữ khi duyệt giọng Gemini để tránh lặp hàng nghìn thẻ.
 
 ### Nhại giọng VieNeu — thử nghiệm local/AWS
