@@ -70,7 +70,7 @@ Web/app gửi văn bản và giọng đã chọn tới API. API trả `202`, wor
 
 ## Triển khai
 
-- **AWS cá nhân Sydney** (`ap-southeast-2`, stack `tts-sydney`). Xem cách chuẩn bị CloudShell, review changeset, nâng cấp stack hiện có và nghiệm thu Polly/DynamoDB. [Hướng dẫn Sydney](docs/AWS-SYDNEY.md)
+- **AWS cá nhân Sydney** (`ap-southeast-2`, stack `tts-sydney`). Xem cách chuẩn bị CloudShell, review changeset, nâng cấp stack hiện có và nghiệm thu Polly/DynamoDB. [Hướng dẫn Sydney](docs/AWS-SYDNEY.md) · [Dự toán chi phí](docs/AWS-COST-ESTIMATE.md)
 - **AWS Academy** (`us-east-1`, stack `tts-dev`). Xem cách tạo Speech/Translator resource, lưu key, áp dụng changeset và đưa web lên CloudFront. [Hướng dẫn Azure và AWS Academy](docs/AZURE-SPEECH.md)
 
 Key provider nằm ở backend hoặc SSM. Chỉ đặt API base công khai trong `VITE_*` và `EXPO_PUBLIC_*`. Người dùng nhập mã demo ở từng giao diện. Việc triển khai thực hiện riêng trong CloudShell hoặc Lab IDE.
@@ -126,5 +126,6 @@ Khi thay đổi route, asset hoặc cấu hình Expo, chạy `npx expo export --
 
 - Phụ thuộc, cấu hình định tuyến và mô hình triển khai. [Kiến trúc](docs/ARCHITECTURE.md)
 - Endpoint, dữ liệu, auth, giới hạn, lỗi và retry. [Hợp đồng API](docs/CONVENTIONS.md)
+- Thành phần tính phí, giả định workload, công thức và cách đối chiếu Billing. [Dự toán chi phí AWS](docs/AWS-COST-ESTIMATE.md)
 - Khung báo cáo và bằng chứng nghiệm thu. [Báo cáo](docs/REPORT.md)
 - Giấy phép của mã nguồn và tài nguyên. [App](frontend/app/LICENSE) · [Thư viện app](frontend/app/licenses/) · [Thư viện web](frontend/web/public/licenses/) · [Font](frontend/web/public/fonts/OFL.txt)

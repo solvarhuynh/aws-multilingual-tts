@@ -71,7 +71,7 @@ frontend/app/public/pdf/
 frontend/app/assets/generated/
 frontend/web/**/release/
 
-/story/
+/stories/
 
 # VieNeu model, voice sample, virtualenv, cache and generated audio
 /voice-local/

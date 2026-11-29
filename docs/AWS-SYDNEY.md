@@ -1,6 +1,6 @@
 # Triển khai và nghiệm thu AWS Sydney
 
-Bản cập nhật ngày 28/11/2026 đưa ba dịch vụ bắt buộc của đề bài vào stack `tts-sydney`. Đợt cập nhật đã ghi nhận stack `UPDATE_COMPLETE`, API Gateway và CloudFront trả catalog Azure/Polly, bảng DynamoDB `ACTIVE`. Nhóm còn cần tạo và nghe một bản thu Polly mới, sau đó đối chiếu item DynamoDB và MP3 trong S3. [Bằng chứng triển khai](../frontend/CHANGELOG.md#2026-11-28--triển-khai-bản-liquid-glass-lên-sydney) · [Các bước nghiệm thu](#4-nghiệm-thu-và-chia-việc)
+Bản cập nhật ngày 28/11/2026 đưa ba dịch vụ bắt buộc của đề bài vào stack `tts-sydney`. Đợt cập nhật đã ghi nhận stack `UPDATE_COMPLETE`, API Gateway và CloudFront trả catalog Azure/Polly, bảng DynamoDB `ACTIVE`. Nhóm còn cần tạo và nghe một bản thu Polly mới, sau đó đối chiếu item DynamoDB và MP3 trong S3. [Bằng chứng triển khai](../frontend/CHANGELOG.md#2026-11-28--triển-khai-bản-liquid-glass-lên-sydney) · [Dự toán chi phí](AWS-COST-ESTIMATE.md) · [Các bước nghiệm thu](#4-nghiệm-thu-và-chia-việc)
 
 ## 1. Luồng chạy và các phần đã đổi
 
