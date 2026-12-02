@@ -33,10 +33,10 @@ Web và Expo dùng ELD 2.1.1 chạy offline trên thiết bị. Model nguồn l�
 Sau khi clone, cài dependency đúng thư mục và kiểm model:
 
 ```bash
-cd frontend/web
-npm ci
-npm run verify:language-model
-npm run build
+npm --prefix frontend/app ci
+npm --prefix frontend/web ci
+npm --prefix frontend/web run verify:language-model
+npm --prefix frontend/web run build
 ```
 
 Với Expo Go/native, từ gốc repo:
@@ -48,7 +48,7 @@ npm run verify:language-model
 npx expo start
 ```
 
-Nếu deploy web từ CloudShell, bước tương đương đã nằm trong script deploy: sau khi clone nhánh đã được nhóm chọn và stack có Outputs hosting, chạy `bash deployment/scripts/sandbox.sh web` tại gốc repo. Script chạy `npm ci`, production build, `aws s3 sync dist ...` và invalidation; không cần tải hay chép model thủ công. Web build đặt model tại `frontend/web/dist/assets/static.small-<hash>.js`; script đồng bộ cả thư mục nên CloudFront phục vụ chunk từ cùng S3 origin như website.
+Khi triển khai web từ CloudShell, chạy `bash deployment/scripts/sandbox.sh web` tại gốc repo sau khi stack có Outputs hosting. Script cài dependency web/Expo, xuất giao diện Expo cho màn dọc vào `dist/mobile/` và đồng bộ toàn bộ `dist/` lên S3. Cả hai bố cục dùng API cùng máy chủ và các tài nguyên OCR/PDF do bản build web đóng gói.
 
 Máy có nhiều mạng/VPN thì chỉ định đúng IP Wi-Fi của máy:
 

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from 'react-dom';
 import { DEMO, getDemoToken, saveDemoToken } from "./lib/api";
 import AudioPlayer from "./components/AudioPlayer";
 import Sidebar from "./components/Sidebar";
@@ -48,6 +49,7 @@ import type { HistoryItem, Page, Preferences } from "./lib/types";
 import { MAX_DOCUMENT_CHARS, OCR_LANGUAGES, wordCount } from '../../shared/documents';
 import { expressionHint } from '../../shared/expression';
 import { DEFAULT_VOICE_CLONE, stabilityFromTemperature, temperatureFromStability } from '../../shared/voice-clone';
+import { DEMO_TOKEN_STORAGE } from '../../shared/demo-access';
 
 type Dialog = "voices" | "menu" | null;
 const pages = [
@@ -75,7 +77,7 @@ function getPreferences(): Preferences {
   };
 }
 
-export default function App() {
+export default function App({ visible = true }: { visible?: boolean }) {
   const [page, setPage] = useState<Page>(currentPage);
   const pageRef = useRef(page);
   const [storyQueue, setStoryQueue] = useState<HistoryItem[]>([]);
@@ -86,7 +88,7 @@ export default function App() {
   const [systemReducedMotion, setSystemReducedMotion] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const [demoToken, setDemoToken] = useState(getDemoToken);
   const [connecting, setConnecting] = useState(false);
-  useTheme(preferences.theme);
+  useTheme(preferences.theme, visible);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => readStored<boolean>("tts.sidebar.collapsed", false) === true);
   const sidebarMotion = useSidebarMotion(() => setSidebarCollapsed((value) => !value), preferences.reducedMotion);
   const [playbackRequest, setPlaybackRequest] = useState<{ jobId: string; serial: number } | null>(null);
@@ -106,7 +108,8 @@ export default function App() {
   }, []);
   const isStudio = page === "studio" || page === "translation";
   // Hai trang soạn thảo độc lập (nội dung, tài liệu, giọng, bản nháp); lịch sử và trình phát dùng chung.
-  const session = useSession(notify);
+  const session = useSession(notify, visible);
+  const { reconnect } = session;
   const translationSession = { ...session, ...session.translationVoices };
   const speechEditor = useEditor(session, notify, { draftKey: DRAFT_KEYS.speech });
   const translationEditor = useEditor(translationSession, notify, { draftKey: DRAFT_KEYS.translation, translation: true });
@@ -115,6 +118,22 @@ export default function App() {
   useEffect(() => {
     if (languageFilter !== 'all' && !studio.languages.some(item => item.lang === languageFilter)) setLanguageFilter('all');
   }, [studio.provider, studio.languages, languageFilter]);
+  useEffect(() => {
+    if (!visible) {
+      player.current?.pause();
+      setPlaybackRequest(null);
+    }
+  }, [visible]);
+  useEffect(() => {
+    if (DEMO) return;
+    const syncToken = (event: StorageEvent) => {
+      if (event.key !== DEMO_TOKEN_STORAGE && event.key !== null) return;
+      setDemoToken(getDemoToken());
+      void reconnect(visible);
+    };
+    window.addEventListener('storage', syncToken);
+    return () => window.removeEventListener('storage', syncToken);
+  }, [reconnect, visible]);
   const closeDialog = () => {
     setDialog(null);
     setQuery("");
@@ -199,7 +218,13 @@ export default function App() {
   async function playRecording(item: HistoryItem) {
     if (!item.storyChapterId) setStoryQueue([]);
     if (studio.currentAudio?.jobId === item.jobId && player.current) {
+      studio.cancelRecordingLoad();
       await player.current.toggle();
+      return;
+    }
+    if (!DEMO && item.status === 'DONE' && item.audioUrl) {
+      flushSync(() => { void studio.openRecording(item, true); });
+      await player.current?.toggle();
       return;
     }
     const selected = await studio.openRecording(item);
@@ -437,6 +462,10 @@ export default function App() {
               onRecording={(item) => { navigate("library"); void playRecording(item); }} />
           </PageHeader>
           <h1 className="page-title">{title}</h1>
+          {studio.accessRequired && page !== 'settings' && <div className="access-notice surface">
+            <span>{getDemoToken() ? 'Mã truy cập chưa hợp lệ.' : 'Nhập mã truy cập để dùng TTS Studio.'}</span>
+            <Button className="secondary-button" onClick={() => navigate('settings')}>Nhập mã</Button>
+          </div>}
           <main id="main-content" key={page} className={`route-view ${isStudio ? "studio-route" : ""}`}>
             {page === "dashboard" && (
               <Dashboard
@@ -474,9 +503,8 @@ export default function App() {
                       onSubmit={async (event) => {
                         event.preventDefault();
                         if (connecting || speechEditor.busy || translationEditor.busy || speechEditor.readingFile || translationEditor.readingFile) return;
-                        const changed = demoToken.trim() !== getDemoToken();
                         if (!saveDemoToken(demoToken)) { notify('Không lưu được mã truy cập trên thiết bị.', true); return; }
-                        if (!changed) { notify('Mã truy cập đã được lưu.'); return; }
+                        setDemoToken(getDemoToken());
                         setConnecting(true);
                         try {
                           if (await session.reconnect()) notify('Đã kết nối.');
@@ -485,6 +513,7 @@ export default function App() {
                         finally { setConnecting(false); }
                       }}
                     >
+                      {studio.accessRequired && <p>Mã do nhóm cung cấp. Trình duyệt lưu mã sau khi bạn nhập.</p>}
                       <label htmlFor="demo-token">Mã truy cập</label>
                       <input
                         id="demo-token"

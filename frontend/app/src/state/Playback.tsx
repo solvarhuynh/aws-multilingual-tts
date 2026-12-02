@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type PropsWithChildren } from 'react';
-import { AppState, Platform, Share } from 'react-native';
+import { Platform, Share } from 'react-native';
 import { useAudioPlayer, useAudioPlayerStatus, setAudioModeAsync } from 'expo-audio';
 import * as Speech from 'expo-speech';
 import * as FileSystem from 'expo-file-system/legacy';
@@ -12,7 +12,7 @@ import { freshRecording } from '../../../shared/story-playback';
 import { storyBatchApi } from '../lib/story-api';
 
 function usePlaybackState() {
-  const { setNotice, history } = useStudio();
+  const { setNotice, history, active, preferences } = useStudio();
   const player = useAudioPlayer(null, { updateInterval: 250 });
   const status = useAudioPlayerStatus(player);
   const queueRef = useRef<Recording[]>([]);
@@ -50,19 +50,24 @@ function usePlaybackState() {
     player.loop = repeat;
   }, [player, repeat]);
   useEffect(() => {
-    const subscription = AppState.addEventListener('change', state => { if (state !== 'active') stop(); });
-    return () => subscription.remove();
-  }, [stop]);
+    if (active) return;
+    const timer = setTimeout(stop, 0);
+    return () => clearTimeout(timer);
+  }, [active, stop]);
+  useEffect(() => { clear(); }, [preferences.demoToken, clear]);
   useEffect(() => {
     const subscription = player.addListener('playbackStatusUpdate', next => {
-      if (autoPlay.current && next.error) {
+      const jobId = currentRef.current?.audioUrl ? currentRef.current.jobId : null;
+      if (next.error && jobId && (autoPlay.current || Platform.OS === 'web')) {
         autoPlay.current = false;
         setNotice('Chưa tải được âm thanh. Chạm phát để thử làm mới liên kết.');
       }
-      if (autoPlay.current && next.isLoaded && currentRef.current?.audioUrl) {
-        autoPlay.current = false;
-        markTtsPlayable(currentRef.current.jobId);
-        player.play();
+      if (jobId && next.isLoaded) {
+        markTtsPlayable(jobId);
+        if (autoPlay.current) {
+          autoPlay.current = false;
+          player.play();
+        }
       }
     });
     return () => subscription.remove();
@@ -113,8 +118,9 @@ function usePlaybackState() {
     stop(); currentRef.current = record; setCurrent(record); setSpeechProgress(0);
     try {
       if (record.audioUrl) {
-        autoPlay.current = true;
+        autoPlay.current = Platform.OS !== 'web';
         player.replace(record.audioUrl);
+        if (Platform.OS === 'web') player.play();
       } else void speak(record).catch(() => setNotice('Không phát được giọng đọc trên máy.'));
       return true;
     } catch {

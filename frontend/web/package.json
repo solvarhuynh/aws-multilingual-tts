@@ -10,8 +10,10 @@
     "test:ui": "node --test tests/*.test.mjs",
     "verify:language-model": "node ../scripts/verify-eld-model.mjs web",
     "prepare": "node scripts/prepare-documents.mjs && npm run verify:language-model",
-    "predev": "node scripts/prepare-documents.mjs && npm run verify:language-model",
-    "prebuild": "node scripts/prepare-documents.mjs && npm run verify:language-model"
+    "predev": "npm run prepare && npm run prepare:mobile",
+    "prebuild": "npm run prepare",
+    "postbuild": "npm run prepare:mobile -- --production",
+    "prepare:mobile": "node scripts/prepare-mobile.mjs"
   },
   "dependencies": {
     "@radix-ui/react-select": "2.4.1",

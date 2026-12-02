@@ -66,6 +66,7 @@ deployment/local/data/
 frontend/.cache/
 frontend/web/public/ocr/
 frontend/web/public/pdf/
+frontend/web/public/mobile/
 frontend/app/public/ocr/
 frontend/app/public/pdf/
 frontend/app/assets/generated/

@@ -17,10 +17,13 @@ step_web() {
     [ -n "$value" ] && [ "$value" != None ] || { echo "FAIL stack chưa có đủ Outputs hosting"; exit 1; }
   done
   (
+    npm --prefix "$ROOT/frontend/app" ci --no-audit --no-fund --ignore-scripts --cache "${TMPDIR:-/tmp}/tts-web-npm-$UID"
     cd "$ROOT/frontend/web"
     npm ci --no-audit --no-fund --cache "${TMPDIR:-/tmp}/tts-web-npm-$UID"
     VITE_API_BASE_URL="https://$domain" npm run build
-    aws s3 sync dist "s3://$bucket" --delete --only-show-errors
+    aws s3 sync dist "s3://$bucket" --exclude 'index.html' --exclude 'mobile/index.html' --only-show-errors
+    aws s3 cp dist/mobile/index.html "s3://$bucket/mobile/index.html" --cache-control no-cache --only-show-errors
+    aws s3 cp dist/index.html "s3://$bucket/index.html" --cache-control no-cache --only-show-errors
   )
   invalidation=$(aws cloudfront create-invalidation --distribution-id "$distribution" --paths '/*' \
     --query Invalidation.Id --output text)

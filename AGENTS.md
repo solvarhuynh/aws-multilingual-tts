@@ -298,3 +298,5 @@ Màn duyệt dịch không cho sửa phần cũ trong lúc tải phần mới ho
 Tạo giọng và Dịch và đọc lưu lựa chọn riêng theo nguồn. Web và app dùng `frontend/shared/voice-settings.ts` để kiểm giọng, ngôn ngữ, tốc độ và sắc thái theo catalog trước khi gửi request. Chỉ đổi giọng mặc định trong nguồn đang chọn khi giọng cũ không còn. Bản thu và catalog dùng chung API. Cài đặt cá nhân vẫn lưu trên thiết bị.
 
 `npm run dev` cho phép runtime Moto tự xác thực request từ loopback tới Host loopback. Luồng Expo Go qua LAN và CloudFront dùng mã đã lưu sau khi kết nối lần đầu. Giữ nguyên xác thực cloud và không truyền mã qua biến bundler hoặc QR.
+
+Trình duyệt mở giao diện Expo ở màn dọc và giao diện Vite ở màn ngang. Web build xuất Expo tại `dist/mobile/`; `sandbox.sh web` đồng bộ cả thư mục build. Hai bố cục dùng một kho mã demo theo origin, còn native Expo Go lưu riêng. Bản thu đã có link phát dùng link từ lịch sử trước và làm mới từ API khi cần. Khi đổi bố cục, tạm dừng âm thanh và ngừng đồng bộ nền giọng đọc/lịch sử ở giao diện ẩn.

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import Slider from '@react-native-community/slider';
+import { GlassSlider } from '../components/GlassControls';
 import { router } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import { Action, Circle, Glass, Icon, Label, Wave } from '../components/ui';
@@ -41,8 +41,8 @@ function Player() {
               {current.resolvedStyle && current.resolvedStyle !== 'neutral' ? ` · ${expressionName(current.resolvedStyle)}` : ''}</Label>
             <Label size={12} muted>{date(current.createdAt)}{current.local ? ' · Giọng trên thiết bị' : ' · Bản thu MP3'}</Label></View>
           <View>
-            <Slider accessibilityLabel="Vị trí phát" disabled={!canSeek} value={Math.min(position, total || 1)} minimumValue={0} maximumValue={total || 1}
-              onSlidingComplete={seek} minimumTrackTintColor={colors.blue} maximumTrackTintColor={colors.line} thumbTintColor={colors.blue} style={{ height: 36 }} />
+            <GlassSlider label="Vị trí phát" disabled={!canSeek} value={Math.min(position, total || 1)}
+              min={0} max={total || 1} onCommit={seek} />
             <View style={styles.time}><Label size={12} muted>{time(position)}</Label><Label size={12} muted>{time(total)}</Label></View>
           </View>
           <View style={styles.controls}>

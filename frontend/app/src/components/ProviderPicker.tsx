@@ -1,6 +1,7 @@
+import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useStudio } from '../state/Studio';
-import { Label } from './ui';
+import { Icon, Label } from './ui';
 
 export default function ProviderPicker({ disabled = false, translation = false }: { disabled?: boolean; translation?: boolean }) {
   const studio = useStudio();
@@ -8,20 +9,32 @@ export default function ProviderPicker({ disabled = false, translation = false }
   const [provider, providers, setProvider, languages] = translation
     ? [studio.translationProvider, studio.translationProviders, studio.setTranslationProvider, studio.translationLanguages] as const
     : [studio.provider, studio.providers, studio.setProvider, studio.languages] as const;
+  const [expanded, setExpanded] = useState(false);
   if (providers.length < 2) return null;
   return <View style={{ gap: 8 }}>
-    <View accessibilityRole="radiogroup" accessibilityLabel="Nguồn giọng đọc" style={[styles.group, { backgroundColor: colors.raised }]}>
-      {providers.map(item => <Pressable key={item.value} accessibilityRole="radio" accessibilityLabel={item.label}
-        accessibilityState={{ checked: provider === item.value, disabled }} disabled={disabled}
-        onPress={() => { if (provider !== item.value) { haptic(); setProvider(item.value); } }}
-        style={[styles.option, { backgroundColor: provider === item.value ? colors.surface : 'transparent', opacity: disabled ? 0.5 : 1 }]}>
-        <Label size={15} weight="600" style={{ color: provider === item.value ? colors.blue : colors.secondary }}>{item.label}</Label>
-      </Pressable>)}
+    <View style={[styles.group, { backgroundColor: colors.surface, borderColor: colors.line }]}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Chọn nguồn giọng đọc" aria-expanded={expanded} disabled={disabled}
+        onPress={() => setExpanded(!expanded)} style={[styles.option, { opacity: disabled ? 0.5 : 1 }]}>
+        <Icon name="wave" size={20} color={colors.blue} />
+        <Label size={15} weight="500" style={styles.fill}>{providers.find(item => item.value === provider)?.label}</Label>
+        <View style={{ transform: [{ rotate: expanded ? '90deg' : '0deg' }] }}><Icon name="next" size={14} color={colors.secondary} /></View>
+      </Pressable>
+      {expanded && <View accessibilityRole="radiogroup" accessibilityLabel="Nguồn giọng đọc">
+        {providers.map(item => <Pressable key={item.value} accessibilityRole="radio" accessibilityLabel={item.label}
+          aria-checked={provider === item.value} disabled={disabled}
+          onPress={() => { if (provider !== item.value) { haptic(); setProvider(item.value); } setExpanded(false); }}
+          style={[styles.option, { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line,
+            backgroundColor: provider === item.value ? colors.blueSoft : 'transparent' }]}>
+          <Label size={15} style={styles.fill}>{item.label}</Label>
+          {provider === item.value && <Icon name="check" size={18} color={colors.blue} />}
+        </Pressable>)}
+      </View>}
     </View>
-    {provider === 'gemini' && <Label size={12} muted>{languages[0]?.available === false ? 'Chưa bật Gemini TTS ở máy chủ.' : 'Gemini 3.8 Flash TTS'}</Label>}
+    {languages[0]?.available === false && <Label size={12} muted>Nguồn giọng này chưa được bật trên máy chủ.</Label>}
   </View>;
 }
 const styles = StyleSheet.create({
-  group: { flexDirection: 'row', flexWrap: 'wrap', padding: 4, gap: 4, borderRadius: 22 },
-  option: { flexGrow: 1, flexBasis: 110, minHeight: 44, padding: 10, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  group: { borderRadius: 18, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
+  option: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingHorizontal: 14, paddingVertical: 12 },
+  fill: { flex: 1, minWidth: 0 },
 });

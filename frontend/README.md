@@ -128,9 +128,13 @@ Cả hai giao diện có thể dùng API Python local trước, rồi chuyển s
 
 ### Web
 
-Chạy cả backend + web + app từ **gốc repo** bằng `npm run dev` sau khi cài dependency và điền `deployment/local/.env.local`. Lệnh tự nối API/IP LAN, hiển thị QR Expo Go và dừng cả ba khi Ctrl+C; xem [hướng dẫn local](../deployment/local/README.md). Các lệnh dưới đây dành cho chạy riêng từng dịch vụ.
+Chạy backend local, web và app từ **gốc repo** bằng `npm run dev` sau khi cài dependency và điền `deployment/local/.env.local`. Lệnh tự nối API/IP LAN, hiển thị QR Expo Go và dừng cả ba khi Ctrl+C. Amazon Polly và lịch sử trên AWS có trong chế độ `--api-url` khi stack cung cấp chúng. [Hướng dẫn local](../deployment/local/README.md)
 
-Để web/app dùng chung backend AWS đã triển khai, chạy `npm run dev -- --api-url https://TEN-MIEN.cloudfront.net` trên máy cá nhân. Chế độ này không đọc key local hoặc chạy Python API; cả hai dùng catalog/lịch sử của cùng stack. Nhập cùng mã demo trong Cài đặt từng giao diện, app bấm Kết nối. Web/app làm mới bản thu lúc trở lại foreground và mỗi 15 giây đang mở; làm mới nền giữ trang đã tải thêm và không chồng request. Xem [luồng dùng chung AWS](../deployment/local/README.md#web-và-app-dùng-chung-backend-aws). Bản nháp vẫn riêng theo thiết bị, theo phạm vi người dùng chốt ngày 10/11/2026.
+Để web/app dùng chung backend AWS đã triển khai, chạy `npm run dev -- --api-url https://TEN-MIEN.cloudfront.net` trên máy cá nhân. Chế độ này dùng catalog và lịch sử của cùng stack. Khi mở trên trình duyệt hoặc thiết bị mới, nhập mã demo ở Cài đặt. Màn dọc và ngang trên cùng trình duyệt, cùng địa chỉ web dùng chung mã đã lưu. Expo Go trên điện thoại lưu mã riêng. Bản thu làm mới khi quay lại giao diện và mỗi 15 giây trong lúc đang mở. [Luồng dùng chung AWS](../deployment/local/README.md#web-và-app-dùng-chung-backend-aws)
+
+Trình duyệt trên điện thoại và máy tính bảng dùng giao diện Expo ở màn dọc, giao diện web ở màn ngang. Khi xoay, các mục tương ứng được giữ và trình phát ở giao diện ẩn tạm dừng. Nội dung đang soạn được giữ trong bản nháp của giao diện đó. Expo web được đóng gói ở `web/dist/mobile/` và dùng chung API, tài nguyên OCR/PDF với website.
+
+Trong màn soạn thảo của app, nút thanh trượt mở **Cài đặt giọng đọc**. Đổi nguồn trên bảng này, chạm hàng giọng đang chọn để xem danh sách giọng. Nhóm **Cách đọc** chứa tốc độ và sắc thái của nguồn đang dùng. Cường độ xuất hiện khi giọng và sắc thái hỗ trợ. **Dịch và đọc** lưu lựa chọn riêng. App dùng thanh trượt và công tắc của hệ điều hành, còn giao diện Expo trong trình duyệt dùng điều khiển kính cho web.
 
 Trong `frontend/web`, sao chép `.env.example` thành `.env.local` để nối Python local theo [hướng dẫn](../deployment/local/README.md). API mặc định `127.0.0.1:8000`, Vite proxy `/api`. Khi chuyển Sandbox, dùng domain CloudFront của phiên lab hiện tại. Chỉ dùng URL công khai; mã demo nhập trong Cài đặt, không đặt token hoặc khóa Gemini/Azure vào biến `VITE_*`:
 
@@ -140,12 +144,12 @@ LOCAL_API_TARGET=http://127.0.0.1:8000
 ```
 
 ```bash
-cd frontend/web
-npm ci
-npm run dev
+npm --prefix frontend/app ci
+npm --prefix frontend/web ci
+npm --prefix frontend/web run dev
 ```
 
-Web cần Node ≥20.19. `npm run build` tạo dist; `npm run test:ui` chạy kiểm thử local. Upload từ CloudShell bằng `bash deployment/scripts/sandbox.sh web` ở gốc repo, script tự lấy domain/bucket từ Outputs; không cần quy trình ZIP hosting riêng.
+Web cần Node 22.13+ theo phiên bản Expo. `npm --prefix frontend/web run build` tạo cả hai bố cục trong `web/dist/`. `npm --prefix frontend/web run test:ui` chạy kiểm thử local. Khi được giao triển khai, chạy `bash deployment/scripts/sandbox.sh web` từ gốc repo. Script tự cài dependency và lấy domain/bucket từ Outputs. Upload toàn bộ `dist/` để CloudFront có cả giao diện màn dọc.
 
 Clone mới tự cài và kiểm chứng ELD trong `npm ci`; có thể kiểm lại rõ ràng trước build bằng `npm run verify:language-model`. Quy trình deploy web `sandbox.sh web` tự chạy `npm ci`, build rồi đồng bộ toàn bộ `dist/` lên S3, nên chunk model được tải lên cùng các asset khác. Chỉ cần chạy thử ứng dụng; không chép model thủ công.
 

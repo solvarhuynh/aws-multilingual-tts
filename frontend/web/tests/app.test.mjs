@@ -363,5 +363,19 @@ test("Ứng dụng: điều hướng, sidebar, loading và modal", async (suite)
       await act(() => dialog.dispatchEvent(new env.win.Event("cancel", { cancelable: true })));
       assert.equal(closes, 1); assert.equal(document.querySelector("dialog"), null);
     });
+    await suite.test('Phát từ lịch sử dùng ngay đường dẫn đã có', async () => {
+      let lookups = 0;
+      let plays = 0;
+      const item = recording();
+      api.history = async () => ({ items: [item], nextCursor: null });
+      api.job = async () => { lookups++; return item; };
+      env.win.HTMLMediaElement.prototype.play = async () => { plays++; };
+      await act(async () => { env.root.render(React.createElement(App, { key: 'history-play' })); await settle(); });
+      await click(env.mount.querySelector('.sidebar a[href="#dashboard"]'));
+      await click(env.mount.querySelector('.recent-records button'));
+      assert.equal(env.mount.querySelector('audio').src, item.audioUrl);
+      assert.equal(plays, 1);
+      assert.equal(lookups, 0);
+    });
   } finally { await act(() => env.root.unmount()); await env.close(); }
 });

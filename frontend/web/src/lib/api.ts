@@ -4,22 +4,21 @@ import type { HistoryItem, HistoryResponse, Job, Language, SynthesizeInput, Stat
 import { SubmissionLedger, isSubmissionRejected } from '../../../shared/submissions';
 import { checkedRecognition, type DocumentPage, type DocumentResult } from '../../../shared/vision';
 import { checkedVoiceProfile, checkedVoiceProfiles, type VoiceProfile } from '../../../shared/voice-clone';
+import { readDemoToken, writeDemoToken } from '../../../shared/demo-access';
 
 export const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? "").trim().replace(/\/+$/, "");
 export const DEMO = !API_BASE;
 const AI_BASE = (import.meta.env.DEV ? import.meta.env.VITE_LOCAL_AI_BASE_URL || API_BASE : API_BASE).trim().replace(/\/+$/, "");
 const HISTORY_KEY = "voxa.demo.history.v1";
-const TOKEN_KEY = "voxa.demoToken.v1";
 const submissions = new SubmissionLedger();
 submissions.configure(readStored('voxa.pendingSubmits.v1', {}), async records => {
   if (!storeValue('voxa.pendingSubmits.v1', records)) throw new ApiError('Không lưu được mã yêu cầu. Hãy cho phép lưu trữ trước khi tạo bản thu.', 'STORAGE');
 });
 
 export function getDemoToken(): string {
-  const token = readStored<unknown>(TOKEN_KEY, "");
-  return typeof token === "string" ? token : "";
+  return readDemoToken() ?? "";
 }
-export const saveDemoToken = (token: string) => storeValue(TOKEN_KEY, token.trim());
+export const saveDemoToken = writeDemoToken;
 
 // CloudFront OAC yêu cầu hash của đúng body với POST; crypto.subtle chỉ có trên HTTPS.
 async function bodyHash(body: string): Promise<string | null> {

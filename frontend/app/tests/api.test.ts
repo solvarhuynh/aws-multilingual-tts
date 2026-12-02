@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 import { createHash } from 'node:crypto';
 import { api, checkedJob, configureSubmissionStore, request, setDemoToken } from '../src/lib/api';
+import { providerOptions } from '../../shared/voices';
+import { resolveProvider, resolveVoiceSettings } from '../../shared/voice-settings';
 const original = globalThis.fetch;
 configureSubmissionStore({}, async () => {});
 after(() => { globalThis.fetch = original; });
@@ -51,6 +53,31 @@ test('Nhận giọng Azure có tên từ API', async () => {
     voices: [{ id: 'vi-VN-HoaiMyNeural', name: 'Hoài My', gender: 'F' }] };
   globalThis.fetch = async () => new Response(JSON.stringify({ languages: [language] }));
   assert.deepEqual(await api.voices(), [language]);
+});
+test('Catalog AWS giữ Polly, chuyển từ Gemini tiếng Việt sang đúng giọng Polly và gửi provider', async () => {
+  const gemini = { lang: 'vi-VN', provider: 'gemini', engine: 'tts', voices: [{ id: 'Kore', gender: 'F' }] };
+  const polly = { lang: 'en-US', provider: 'polly', engine: 'standard', voices: [{ id: 'Joanna', gender: 'F' }] };
+  globalThis.fetch = async () => new Response(JSON.stringify({ languages: [gemini], providers: [
+    { id: 'gemini', enabled: true, languages: [gemini] },
+    { id: 'polly', enabled: true, languages: [polly] },
+  ] }));
+  const catalog = await api.voices();
+  assert.deepEqual(providerOptions(catalog), [
+    { value: 'gemini', label: 'Gemini TTS' }, { value: 'polly', label: 'Amazon Polly' },
+  ]);
+  const provider = resolveProvider(catalog, 'polly');
+  const selected = resolveVoiceSettings(catalog.filter(item => item.provider === provider), { lang: 'vi-VN', voice: 'Kore' });
+  assert.equal(selected.lang, 'en-US');
+  assert.equal(selected.voice, 'Joanna');
+  let body: Record<string, unknown> = {};
+  globalThis.fetch = async (_, init) => {
+    body = JSON.parse(String(init?.body));
+    return new Response(JSON.stringify({ jobId: 'polly-fixture', status: 'PENDING', audioUrl: null }), { status: 202 });
+  };
+  await api.synthesize({ provider, lang: selected.lang, voice: selected.voice, text: 'Hello.', speed: 1, translateTo: null });
+  assert.equal(body.provider, 'polly');
+  assert.equal(body.voice, 'Joanna');
+  assert.equal(body.lang, 'en-US');
 });
 test('Lỗi máy chủ và dữ liệu sai không trở thành thành công', async () => {
   globalThis.fetch = async () => new Response(JSON.stringify({ error: { code: 'PROVIDER_ERROR', message: 'Giọng đọc tạm bận.' } }), { status: 502 });

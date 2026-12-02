@@ -1,11 +1,11 @@
 import { useEffect, useRef, type ComponentRef, type PropsWithChildren, type ReactNode, type Ref } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View, type ScrollViewProps } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View, type ScrollViewProps } from 'react-native';
 import { BlurTargetView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useBlurScene } from './BlurScene';
 import { SafeAreaProvider, useSafeAreaFrame } from 'react-native-safe-area-context';
 import { router, useIsFocused } from 'expo-router';
-import { Circle, Label } from './ui';
+import { Circle, Icon, Label } from './ui';
 import { useLayout } from '../hooks/useLayout';
 import { useKeyboardState } from '../hooks/useKeyboard';
 import { useStudio } from '../state/Studio';
@@ -62,17 +62,24 @@ export function Page({ children, title, tabs = false, close = false, onClose, fo
   title: string; tabs?: boolean; blurTarget?: boolean; close?: boolean; onClose?: () => void; footer?: ReactNode; ref?: Ref<ComponentRef<typeof ScrollView>>;
 }>) {
   const keyboard = useKeyboardState();
+  const { colors, accessRequired } = useStudio();
   return <ScreenFrame bottom={!tabs && !keyboard.visible}><KeyboardArea>
     {close ? <Header title={title} left={<Circle name="back" label={`Quay lại từ ${title.toLowerCase()}`} onPress={onClose ?? (() => router.canGoBack() ? router.back() : router.replace('/'))} />} /> : null}
     <PageScroll tabs={tabs} {...scrollProps}>
       {!close && <View style={styles.heading}><Label size={32} weight="700" style={{ flex: 1, minWidth: 0 }}>{title}</Label>
         <Circle name="settings" label="Mở cài đặt" onPress={() => router.push('/settings')} /></View>}
+      {tabs && accessRequired && <Pressable accessibilityRole="button" onPress={() => router.push('/settings')}
+        style={[styles.access, { backgroundColor: colors.blueSoft, borderColor: colors.line }]}>
+        <Label weight="600" style={{ color: colors.blue, flex: 1 }}>Nhập mã truy cập</Label>
+        <Icon name="next" size={16} color={colors.blue} />
+      </Pressable>}
       {children}
     </PageScroll>
     {!keyboard.visible && footer}
   </KeyboardArea></ScreenFrame>;
 }
 const styles = StyleSheet.create({
+  access: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderWidth: 1, borderRadius: 16 },
   content: { width: '100%', maxWidth: 1016, alignSelf: 'center', paddingTop: 12, gap: 20 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 10, width: '100%', maxWidth: 1016, alignSelf: 'center' },
   headerSide: { width: 46, flexShrink: 0, alignItems: 'center', justifyContent: 'center' },

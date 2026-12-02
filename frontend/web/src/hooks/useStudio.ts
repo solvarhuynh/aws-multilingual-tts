@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { api, DEMO, getDemoToken } from "../lib/api";
+import { api, ApiError, DEMO, getDemoToken } from "../lib/api";
 import { extractDocument } from "../lib/document";
 import { readStored, samples, storeValue, validateInput } from "../lib/data";
 import type { HistoryItem, HistoryResponse, Job, Language, SynthesizeInput, TextCorrection } from "../lib/types";
@@ -37,13 +37,14 @@ function useVoiceCatalog(catalog: Language[], key: string) {
 }
 
 /** Dữ liệu dùng chung mọi trang: danh sách giọng, lịch sử và bản thu đang mở. */
-export function useSession(notify: Notify) {
+export function useSession(notify: Notify, visible = true) {
   const [catalog, setLanguages] = useState<Language[]>([]);
   const speechVoices = useVoiceCatalog(catalog, 'voxa.voice-provider.v1');
   const translationCatalog = useMemo(() => catalog.filter(item => item.provider !== 'vieneu'), [catalog]);
   const translationVoices = useVoiceCatalog(translationCatalog, 'voxa.translation-provider.v1');
   const [loadingVoices, setLoadingVoices] = useState(true);
   const [voiceError, setVoiceError] = useState("");
+  const [accessRequired, setAccessRequired] = useState(false);
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loadingHistory, setLoadingHistory] = useState(true);
@@ -59,6 +60,7 @@ export function useSession(notify: Notify) {
   const historyLoading = useRef(false);
   const voicesLoading = useRef(false);
   const connected = useRef(false);
+  const wasHidden = useRef(false);
 
   useEffect(() => {
     mounted.current = true;
@@ -75,13 +77,16 @@ export function useSession(notify: Notify) {
       const result = await api.voices();
       if (!mounted.current || requestId !== voiceRequest.current || token !== getDemoToken()) return false;
       setLanguages(result);
+      setAccessRequired(false);
       connected.current = !!preferredLanguage(result);
       setVoiceError(connected.current ? "" : "Chưa có giọng đọc khả dụng.");
       return connected.current;
     } catch (error) {
-      if (mounted.current && requestId === voiceRequest.current) {
+      if (mounted.current && requestId === voiceRequest.current && token === getDemoToken()) {
         connected.current = false;
-        setVoiceError((error as Error).message);
+        const unauthorized = error instanceof ApiError && error.status === 401;
+        setAccessRequired(unauthorized);
+        setVoiceError(unauthorized ? "Hãy nhập mã truy cập trong Cài đặt." : (error as Error).message);
       }
       return false;
     } finally {
@@ -106,7 +111,8 @@ export function useSession(notify: Notify) {
       setNextCursor(historyPage.current.nextCursor);
       setHistoryError("");
     } catch (error) {
-      if (mounted.current && requestId === historyRequest.current) setHistoryError((error as Error).message);
+      if (mounted.current && requestId === historyRequest.current && token === getDemoToken())
+        setHistoryError(error instanceof ApiError && error.status === 401 ? "Hãy nhập mã truy cập trong Cài đặt." : (error as Error).message);
     } finally {
       if (mounted.current && requestId === historyRequest.current) {
         historyLoading.current = false;
@@ -122,6 +128,7 @@ export function useSession(notify: Notify) {
 
   useEffect(() => {
     if (DEMO) return;
+    if (!visible) { wasHidden.current = true; recordingRequest.current++; return; }
     const resume = async () => {
       if (!document.hidden && await loadVoices(true)) await loadHistory(undefined, true);
     };
@@ -130,19 +137,23 @@ export function useSession(notify: Notify) {
     }, HISTORY_SYNC_INTERVAL);
     window.addEventListener('focus', resume);
     document.addEventListener('visibilitychange', resume);
+    if (wasHidden.current) {
+      wasHidden.current = false;
+      void resume();
+    }
     return () => {
       window.clearInterval(timer);
       window.removeEventListener('focus', resume);
       document.removeEventListener('visibilitychange', resume);
     };
-  }, [loadHistory, loadVoices]);
+  }, [loadHistory, loadVoices, visible]);
 
   const showRecording = useCallback((recording: HistoryItem) => {
     setCurrentAudio(recording);
     void loadHistory();
   }, [loadHistory]);
 
-  async function openRecording(item: HistoryItem) {
+  async function openRecording(item: HistoryItem, reuseAudioUrl = false) {
     const token = getDemoToken();
     const requestId = ++recordingRequest.current;
     if (item.status === "FAILED") {
@@ -150,7 +161,7 @@ export function useSession(notify: Notify) {
       return;
     }
     try {
-      const fresh = DEMO ? item : item.chapterAudio
+      const fresh = DEMO || reuseAudioUrl && item.status === "DONE" && item.audioUrl ? item : item.chapterAudio
         ? await freshRecording(item, api.job, storyBatchApi.chapterAudio)
         : { ...item, ...(await api.job(item.jobId)) };
       if (!mounted.current || requestId !== recordingRequest.current || token !== getDemoToken()) return;
@@ -182,20 +193,23 @@ export function useSession(notify: Notify) {
     notify("Đã xóa bản thu.");
   }
 
-  async function reconnect() {
+  const reconnect = useCallback(async (fetchNow = true) => {
     voiceRequest.current++; historyRequest.current++; recordingRequest.current++;
     completed.current.clear(); historyPage.current = { items: [], nextCursor: null };
     connected.current = false;
     setLanguages([]); setHistory([]); setNextCursor(null); setCurrentAudio(null);
+    historyLoading.current = false; voicesLoading.current = false;
+    if (!fetchNow) return false;
     const [ready] = await Promise.all([loadVoices(), loadHistory()]);
     return ready;
-  }
+  }, [loadHistory, loadVoices]);
 
   return {
     reconnect,
     ...speechVoices, translationVoices, allLanguages: catalog,
     loadingVoices,
     voiceError,
+    accessRequired,
     loadVoices,
     history,
     nextCursor,
@@ -203,6 +217,7 @@ export function useSession(notify: Notify) {
     historyError,
     loadHistory,
     currentAudio,
+    cancelRecordingLoad: () => { recordingRequest.current++; },
     completed,
     showRecording,
     openRecording,

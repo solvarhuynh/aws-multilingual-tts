@@ -43,14 +43,15 @@ export function Label({ children, size = 16, weight = '400', muted, style, lines
 }
 let nativeGlass = false;
 try { nativeGlass = Platform.OS === 'ios' && isLiquidGlassAvailable() && isGlassEffectAPIAvailable(); } catch { /* Dùng kính mờ khi thiết bị không hỗ trợ. */ }
-export function Glass({ children, style, interactive = false }: PropsWithChildren<{ style?: StyleProp<ViewStyle>; interactive?: boolean }>) {
+export function Glass({ children, style, interactive = false, clear = false }: PropsWithChildren<{ style?: StyleProp<ViewStyle>; interactive?: boolean; clear?: boolean }>) {
   const { colors, isDark, reducedMotion } = useStudio();
   const { target } = useBlurScene();
   const shape: ViewStyle = { borderRadius: 30, overflow: 'hidden', borderWidth: 1, borderColor: colors.glassLine };
-  if (nativeGlass) return <GlassView colorScheme={isDark ? 'dark' : 'light'} glassEffectStyle={{ style: isDark ? 'clear' : 'regular', animate: !reducedMotion }} isInteractive={interactive}
+  if (nativeGlass) return <GlassView colorScheme={isDark ? 'dark' : 'light'} glassEffectStyle={{ style: clear ? 'clear' : 'regular', animate: !reducedMotion }} isInteractive={interactive}
     style={[shape, { overflow: 'visible', borderCurve: 'continuous' }, style]}>{children}</GlassView>;
-  return <View style={[shape, { backgroundColor: colors.glass }, style]}>
-    <BlurView pointerEvents="none" blurTarget={target} blurMethod={target ? 'dimezisBlurViewSdk31Plus' : 'none'} intensity={isDark ? 32 : 65} tint={isDark ? 'systemChromeMaterialDark' : 'systemChromeMaterialLight'} style={StyleSheet.absoluteFill} />
+  const radius = StyleSheet.flatten(style)?.borderRadius ?? shape.borderRadius;
+  return <View style={[shape, { backgroundColor: clear ? (isDark ? '#FFFFFF20' : '#FFFFFF80') : colors.glass }, style]}>
+    <BlurView pointerEvents="none" blurTarget={target} blurMethod={target ? 'dimezisBlurViewSdk31Plus' : 'none'} intensity={isDark ? 32 : 65} tint={isDark ? 'systemChromeMaterialDark' : 'systemChromeMaterialLight'} style={[StyleSheet.absoluteFill, { borderRadius: radius, overflow: 'hidden' }]} />
     {children}
   </View>;
 }
@@ -72,11 +73,14 @@ export function Circle({ name, onPress, label, size = 46, primary, disabled }: {
 }) {
   const { colors, haptic } = useStudio();
   const target = Math.max(44, size);
-  return <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={disabled} accessibilityState={{ disabled: !!disabled }}
-    hitSlop={3} onPress={() => { haptic(); onPress(); }} style={({ pressed }) => [{ width: target, height: target, borderRadius: target / 2, flexShrink: 0,
-      alignItems: 'center', justifyContent: 'center', backgroundColor: primary ? colors.blue : colors.raised, opacity: disabled ? 0.4 : pressed ? 0.7 : 1 }]}>
-    <Icon name={name} size={size > 50 ? 26 : 21} color={primary ? colors.invert : colors.text} />
-  </Pressable>;
+  return <Glass interactive style={{ width: target, height: target, borderRadius: target / 2, flexShrink: 0,
+    opacity: disabled ? 0.4 : 1 }}>
+    <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={disabled} accessibilityState={{ disabled: !!disabled }}
+      hitSlop={3} onPress={() => { haptic(); onPress(); }} style={({ pressed }) => [{ width: target, height: target, borderRadius: target / 2,
+        alignItems: 'center', justifyContent: 'center', backgroundColor: primary ? colors.blue : 'transparent', opacity: pressed ? 0.7 : 1 }]}>
+      <Icon name={name} size={size > 50 ? 26 : 21} color={primary ? colors.invert : colors.text} />
+    </Pressable>
+  </Glass>;
 }
 export function Section({ title, action, onPress }: { title: string; action?: string; onPress?: () => void }) {
   return <View style={styles.section}><Label size={21} weight="600">{title}</Label>{action && onPress &&

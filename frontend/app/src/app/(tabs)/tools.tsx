@@ -4,22 +4,22 @@ import { router } from 'expo-router';
 import { Icon, Label, type IconName } from '../../components/ui';
 import { useStudio } from '../../state/Studio';
 
-const tools: { title: string; icon: IconName; mode: string; color: string }[] = [
-  { title: 'Tạo giọng đọc', icon: 'wave', mode: 'speech', color: '#0072BC' },
-  { title: 'Dịch và đọc', icon: 'translate', mode: 'translation', color: '#0072BC' },
+const tools: { title: string; icon: IconName; mode: string }[] = [
+  { title: 'Tạo giọng đọc', icon: 'wave', mode: 'speech' },
+  { title: 'Dịch và đọc', icon: 'translate', mode: 'translation' },
 ];
 export default function Tools() {
   const { colors } = useStudio();
   return <Page tabs title="Công cụ">
     {tools.map(tool => <Pressable key={tool.mode} accessibilityRole="button" onPress={() => router.push({ pathname: '/compose', params: { mode: tool.mode } })}
       style={[styles.tool, { backgroundColor: colors.surface, borderColor: colors.line }]}>
-      <View style={[styles.art, { backgroundColor: `${tool.color}15` }]}><Icon name={tool.icon} color={tool.color} size={31} /></View>
+      <View style={[styles.art, { backgroundColor: colors.blueSoft }]}><Icon name={tool.icon} color={colors.blue} size={27} /></View>
       <View style={{ flex: 1 }}><Label size={19} weight="600">{tool.title}</Label></View>
       <Icon name="next" size={17} color={colors.secondary} />
     </Pressable>)}
     <Pressable accessibilityRole="button" onPress={() => router.push('/audiobooks')}
       style={[styles.tool, { backgroundColor: colors.surface, borderColor: colors.line }]}>
-      <View style={[styles.art, { backgroundColor: '#0072BC15' }]}><Icon name="book" color="#0072BC" size={31} /></View>
+      <View style={[styles.art, { backgroundColor: colors.orangeSoft }]}><Icon name="book" color={colors.orange} size={27} /></View>
       <View style={{ flex: 1 }}><Label size={19} weight="600">Audio Truyện</Label></View>
       <Icon name="next" size={17} color={colors.secondary} />
     </Pressable>
@@ -28,7 +28,7 @@ export default function Tools() {
   </Page>;
 }
 const styles = StyleSheet.create({
-  tool: { minHeight: 112, borderRadius: 30, borderWidth: 1, flexDirection: 'row', alignItems: 'center', gap: 16, padding: 18 },
-  art: { width: 62, height: 68, borderRadius: 23, justifyContent: 'center', alignItems: 'center' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: 80, borderBottomWidth: 1, paddingBottom: 14 },
+  tool: { minHeight: 72, borderRadius: 22, borderWidth: 1, flexDirection: 'row', alignItems: 'center', gap: 14, padding: 12 },
+  art: { width: 46, height: 46, borderRadius: 15, justifyContent: 'center', alignItems: 'center' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 54, paddingHorizontal: 12 },
 });

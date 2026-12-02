@@ -1,12 +1,11 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Keyboard, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
-import Slider from '@react-native-community/slider';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Clipboard from 'expo-clipboard';
-import { Action, Circle, Glass, Icon, Label } from '../components/ui';
+import { Action, Circle, Glass, Icon, Label, SearchField } from '../components/ui';
 import { Header, KeyboardArea, PageScroll, ScreenFrame } from '../components/layout';
 import { useLayout } from '../hooks/useLayout';
 import { useKeyboardState } from '../hooks/useKeyboard';
@@ -14,19 +13,17 @@ import Sheet from '../components/Sheet';
 import VoiceList from '../components/VoiceList';
 import PdfReader from '../components/PdfReader';
 import DocumentReview from '../components/DocumentReview';
-import ProviderPicker from '../components/ProviderPicker';
 import TextReview from '../components/TextReview';
-import VoiceCloneControls from '../components/VoiceCloneControls';
+import VoiceSettings from '../components/VoiceSettings';
 import { DOCUMENT_MODES, type DocumentMode } from '../../../shared/vision';
 import { useStudio } from '../state/Studio';
 import { usePlayback } from '../state/Playback';
 import { api, DEMO } from '../lib/api';
 import { shrinkImage } from '../lib/image';
 import { base64Bytes, checkedText, extractDocument, MAX_FILE_BYTES } from '../lib/document';
-import { DEFAULT_SPEED, languageNames, MAX_CHARS, MAX_SPEED, MIN_SPEED, number, samples, validate, type Correction, type EditorMode, type Input, type Recording } from '../lib/model';
+import { languageNames, MAX_CHARS, number, samples, validate, type Correction, type EditorMode, type Input, type Recording } from '../lib/model';
 import { checkedDocument, MAX_DOCUMENT_CHARS, OCR_LANGUAGES, splitDocument, wordCount } from '../../../shared/documents';
-import { expressionHint } from '../../../shared/expression';
-import { synthesisProvider } from '../../../shared/voices';
+import { providerName, synthesisProvider } from '../../../shared/voices';
 import { markTtsDone, ttsNow, ttsTiming } from '../../../shared/tts-performance';
 import { correctionNotice as correctionFailureNotice, skippableCorrection } from '../../../shared/correction-check';
 import { detectLanguage, type LanguageDetection } from '../lib/language-detection';
@@ -48,7 +45,7 @@ function ComposeBody({ keyboard }: { keyboard: { visible: boolean; height: numbe
   const [draft, setDraft] = mode === 'translation'
     ? [studio.translationDraft, studio.setTranslationDraft]
     : [studio.draft, studio.setDraft];
-  const { colors, isDark, lang: speechLang, voiceClone, setVoiceClone, selectVoice, loadingVoices, saveRecording, setNotice } = studio;
+  const { colors, isDark, lang: speechLang, voiceClone, selectVoice, loadingVoices, saveRecording, setNotice } = studio;
   const { translationLang, setTranslationLang } = studio;
   const provider = mode === 'translation' ? studio.translationProvider : studio.provider;
   const languages = mode === 'translation' ? studio.translationLanguages : studio.languages;
@@ -58,7 +55,10 @@ function ComposeBody({ keyboard }: { keyboard: { visible: boolean; height: numbe
     : languages, [languages, studio.allLanguages, mode]);
   const { play, stop } = usePlayback();
   const { gutter, usableHeight } = useLayout();
-  const [sheet, setSheet] = useState<'voices' | 'settings' | 'source' | 'target' | 'ocr' | null>(null);
+  const [sheet, setSheetState] = useState<'voices' | 'settings' | 'source' | 'target' | 'ocr' | null>(null);
+  const [showImport, setShowImport] = useState(false);
+  const [languageQuery, setLanguageQuery] = useState('');
+  const setSheet = (next: typeof sheet) => { setLanguageQuery(''); setSheetState(next); };
   const [documentLang, setDocumentLang] = useState('vi-VN');
   const [documentMode, setDocumentMode] = useState<DocumentMode>('gemini');
   const [documentReview, setDocumentReview] = useState<{ text: string; name: string; warning: string; original: string; preview?: string } | null>(null);
@@ -68,11 +68,8 @@ function ComposeBody({ keyboard }: { keyboard: { visible: boolean; height: numbe
   const [viewportHeight, setViewportHeight] = useState(usableHeight);
   const { lang: target, voice: selectedTargetVoice } = studio.translation;
   const settings = mode === 'translation' ? studio.translation : studio.speech;
-  const { speed, style, intensity: styleIntensity, styles: styleOptions, language: voiceLanguage } = settings;
+  const { speed, style, intensity: styleIntensity, language: voiceLanguage } = settings;
   const updateVoice = (patch: Parameters<typeof studio.updateVoice>[1]) => studio.updateVoice(mode, patch);
-  const setSpeed = (speed: number) => updateVoice({ speed });
-  const setStyle = (style: string) => updateVoice({ lang: settings.lang, voice: settings.voice, style, intensity: 1 });
-  const setStyleIntensity = (intensity: number) => updateVoice({ lang: settings.lang, voice: settings.voice, intensity });
   const [checkSpelling, setCheckSpelling] = useState(false);
   const [autoLanguage, setAutoLanguage] = mode === 'translation'
     ? [studio.autoTranslation, studio.setAutoTranslation] : [studio.autoSpeech, studio.setAutoSpeech];
@@ -427,16 +424,13 @@ function ComposeBody({ keyboard }: { keyboard: { visible: boolean; height: numbe
     <KeyboardArea>
       <Header title={title} left={<Circle name="close" label="Đóng trang soạn thảo" disabled={busy} onPress={close} />}
         right={keyboard.visible ? <Circle name="keyboard" label="Ẩn bàn phím" onPress={Keyboard.dismiss} /> : undefined} />
-      <PageScroll onLayout={event => setViewportHeight(event.nativeEvent.layout.height)} contentContainerStyle={{ flexGrow: 1, gap: 12 }}>
-        {!keyboard.visible && <>
-          {mode === 'translation' && <Label size={12} muted>Dịch · Azure Translator</Label>}
-          {studio.providers.length > 1 && <Label size={13} weight="600">{mode === 'translation' ? 'Giọng sau khi dịch' : 'Nguồn giọng đọc'}</Label>}
-          <ProviderPicker disabled={busy || importing} translation={mode === 'translation'} />
-        </>}
-        {mode === 'translation' && studio.provider === 'vieneu' && <Label size={12} style={{ color: colors.orange }}>VieNeu chưa hỗ trợ Dịch và đọc. Chọn Azure hoặc Gemini ở nguồn giọng.</Label>}
-        {mode === 'speech' && <Action disabled={busy || importing} onPress={() => setSheet('source')}>
-          {autoLanguage ? `Tự nhận diện · ${languageNames[lang] ?? lang}` : `Ngôn ngữ · ${languageNames[lang] ?? lang}`}
-        </Action>}
+      <PageScroll blurTarget onLayout={event => setViewportHeight(event.nativeEvent.layout.height)} contentContainerStyle={{ flexGrow: 1, gap: 12 }}>
+        {mode === 'speech' && <Pressable accessibilityRole="button" accessibilityLabel="Ngôn ngữ đọc" disabled={busy || importing}
+          onPress={() => setSheet('source')} style={styles.documentLanguage}>
+          <Icon name="globe" size={17} color={colors.secondary} />
+          <Label size={14} muted>{autoLanguage ? `Tự nhận diện · ${languageNames[lang] ?? lang}` : languageNames[lang] ?? lang}</Label>
+          <Icon name="next" size={12} color={colors.secondary} />
+        </Pressable>}
         {mode === 'speech' && autoLanguage && !!draft.trim() && detectedDraft === draft && <Label size={12} muted>{languageDetection?.status === 'detected'
           ? languages.some(item => item.lang === languageDetection.language && item.voices.length)
             ? `Đã nhận diện: ${languageNames[languageDetection.language || ''] ?? languageDetection.language}`
@@ -452,17 +446,22 @@ function ComposeBody({ keyboard }: { keyboard: { visible: boolean; height: numbe
           <Icon name="arrow" color={colors.secondary} />
           <Pressable accessibilityRole="button" onPress={() => setSheet('target')} disabled={busy} style={[styles.language, { backgroundColor: colors.raised }]}><Label size={12} muted>Sang</Label><Label weight="600">{languageNames[target]}</Label></Pressable>
         </View>}
+        <View style={styles.toolbar}>
         <Pressable accessibilityRole="button" accessibilityLabel="Chọn giọng đọc" disabled={busy} onPress={() => setSheet('voices')}
           style={[styles.voicePill, { backgroundColor: colors.raised }]}><View style={[styles.voiceDot, { backgroundColor: colors.blueSoft }]}><Icon name="mic" color={colors.blue} size={18} /></View>
-          <View style={{ flex: 1, minWidth: 0 }}><Label weight="500" size={16}>{loadingVoices ? 'Đang tải giọng đọc…' : (availableVoice?.name ?? availableVoice?.id) || 'Chọn giọng đọc'}</Label><Label size={12} muted>{languageNames[mode === 'translation' ? target : lang]}</Label></View>
+          <View style={{ flex: 1, minWidth: 0 }}><Label weight="500" size={16}>{loadingVoices ? 'Đang tải giọng đọc…' : (availableVoice?.name ?? availableVoice?.id) || 'Chọn giọng đọc'}</Label>
+            {!!provider && <Label size={12} muted>{providerName(provider)}</Label>}</View>
           <Icon name="next" size={16} color={colors.secondary} /></Pressable>
-        {!keyboard.visible && <><View style={styles.imports}>
+        <Circle name="upload" label="Nhập tài liệu" disabled={busy || importing} onPress={() => { Keyboard.dismiss(); setShowImport(!showImport); }} />
+        </View>
+        {!!documentName && !showImport && <Label size={12} muted lines={1}>{documentName}</Label>}
+        {showImport && !keyboard.visible && <View style={[styles.importPanel, { backgroundColor: colors.surface, borderColor: colors.line }]}><View style={styles.imports}>
           <Action icon="upload" style={styles.importAction} disabled={busy || importing} accessibilityLabel="Tải tài liệu PDF, Word, TXT hoặc ảnh" onPress={() => void importFile()}>{documentName || 'Tải tài liệu'}</Action>
           {Platform.OS !== 'web' && <Action icon="camera" style={styles.importAction} disabled={busy || importing} accessibilityLabel="Quét tài liệu bằng camera" onPress={() => void scanPage()}>Quét tài liệu</Action>}
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel="Cách đọc tài liệu" disabled={busy || importing} onPress={() => setSheet('ocr')}
           style={styles.documentLanguage}><Icon name="globe" size={15} color={colors.secondary} /><Label size={13} muted>Quét chữ · {documentMode === 'gemini' ? 'Gemini · Trực tuyến' : OCR_LANGUAGES.find(item => item.value === documentLang)?.label}</Label><Icon name="next" size={12} color={colors.secondary} /></Pressable>
-        {documentMode === 'gemini' && <Label size={12} muted>Ảnh và trang scan được gửi tới Gemini để đọc chữ.</Label>}</>}
+        {documentMode === 'gemini' && <Label size={12} muted>Ảnh và trang scan được gửi tới Gemini để đọc chữ.</Label>}</View>}
         {importing && <><Label size={13} muted>{importStage || 'Đang đọc tài liệu…'}</Label><Action onPress={cancelImport}>Hủy nhập</Action></>}
         {parts.length > 1 && !keyboard.visible && <View style={{ gap: 10 }}>
           <Label>Phần {selectedPart + 1}/{parts.length} · {number(parts[selectedPart].length)} ký tự</Label>
@@ -476,7 +475,7 @@ function ComposeBody({ keyboard }: { keyboard: { visible: boolean; height: numbe
           multiline scrollEnabled maxLength={MAX_DOCUMENT_CHARS + 1} placeholder="Nhập hoặc dán nội dung…" placeholderTextColor={colors.faint}
           keyboardAppearance={isDark ? 'dark' : 'light'} autoCapitalize="sentences" underlineColorAndroid="transparent"
           textAlignVertical="top" style={[styles.editor, { color: colors.text,
-            height: Math.max(120, Math.min(keyboard.visible ? 320 : 420, viewportHeight - (keyboard.visible ? 180 : 250))) }]} selectionColor={colors.blue} />
+            height: Math.max(120, Math.min(keyboard.visible ? 320 : 420, viewportHeight - (keyboard.visible ? 180 : 250))) }]} selectionColor={colors.blue} onFocus={() => setShowImport(false)} />
         <View style={styles.editorMeta}><Label size={12} muted>{number(draft.length)} ký tự · {number(wordCount(draft))} từ</Label>
           <Pressable accessibilityRole="button" accessibilityLabel="Xóa nội dung" disabled={busy || importing || !draft} onPress={() => { setDraft(''); setDocumentName(''); setPartIndex(0); setImportWarning(''); }} style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="trash" color={colors.faint} size={17} /></Pressable></View>
         </View>
@@ -496,7 +495,7 @@ function ComposeBody({ keyboard }: { keyboard: { visible: boolean; height: numbe
           </Pressable>}</View>}
         {!!batchProgress && <View style={styles.progress}><Label size={13} muted>{batchProgress}</Label>
           <Action onPress={() => { stopBatch.current = true; }}>Dừng sau phần này</Action></View>}
-        <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}><Glass interactive style={{ borderRadius: 30 }}><Pressable accessibilityRole="button" accessibilityLabel="Cài đặt giọng đọc" disabled={busy}
+        <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}><Glass interactive style={{ borderRadius: 30 }}><Pressable accessibilityRole="button" accessibilityLabel="Cài đặt giọng đọc" disabled={busy || importing}
           onPress={() => { Keyboard.dismiss(); setSheet('settings'); }} style={{ width: keyboard.visible ? 48 : 56, height: keyboard.visible ? 48 : 56, justifyContent: 'center', alignItems: 'center' }}><Icon name="settings" /></Pressable></Glass>
           <Action primary style={{ flex: 1 }} disabled={busy || importing || loadingVoices || !availableVoice || !draft.trim()} icon="wave" onPress={() => void generate()}>{busy ? 'Đang xử lý…' : mode === 'translation' ? 'Xem bản dịch' : parts.length > 1 ? `Tạo phần ${selectedPart + 1}` : 'Tạo giọng đọc'}</Action>
         </View>
@@ -518,49 +517,24 @@ function ComposeBody({ keyboard }: { keyboard: { visible: boolean; height: numbe
       <VoiceList showProvider={false} translation={mode === 'translation'} onlyLanguage={mode === 'translation' ? target : undefined} selected={mode === 'translation' ? { lang: target, voice: selectedTargetVoice } : undefined}
         onSelect={(_, id) => { if (mode === 'translation') updateVoice({ lang: target, voice: id }); else { languageChoiceRevision.current++; setAutoLanguage(false); } setSheet(null); }} />
     </Sheet>
-    <Sheet title="Cài đặt giọng đọc" visible={sheet === 'settings'} close={() => setSheet(null)}>
-      {mode === 'speech' && <Pressable accessibilityRole="switch" accessibilityLabel="Kiểm tra chính tả bằng AI"
-        accessibilityState={{ checked: checkSpelling }} onPress={() => setCheckSpelling(value => !value)}
-        style={{ paddingVertical: 12, minHeight: 44, flexDirection: 'row', gap: 12, justifyContent: 'space-between', alignItems: 'center' }}>
-        <Label size={14} style={{ flex: 1 }}>Kiểm tra chính tả bằng AI</Label><Label size={14} weight="600" style={{ color: colors.blue }}>{checkSpelling ? 'Bật' : 'Tắt'}</Label>
-      </Pressable>}
-      {mode === 'speech' && studio.provider === 'vieneu' ? <VoiceCloneControls value={voiceClone} onChange={setVoiceClone} /> : <>
-      <Label size={18} weight="600">Sắc thái</Label>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {styleOptions.map(item => <Pressable key={item.value} accessibilityRole="button" accessibilityLabel={`Sắc thái ${item.label.toLowerCase()}`}
-          accessibilityState={{ selected: item.value === style }} onPress={() => setStyle(item.value)}
-          style={{ minHeight: 44, paddingHorizontal: 16, paddingVertical: 12, borderRadius: 22, justifyContent: 'center',
-            backgroundColor: item.value === style ? colors.blueSoft : colors.raised }}>
-          <Label size={14} weight="500" style={{ color: item.value === style ? colors.blue : colors.secondary }}>{item.label}</Label>
-        </Pressable>)}
-      </View>
-      {styleOptions.length < 2 && availableVoice && <Label size={13} muted>{expressionHint(voiceLanguage?.provider, availableVoice.styles)}</Label>}
-      {style === 'auto' && <Label size={13} muted>{provider === 'gemini' ? 'Gemini tự điều chỉnh cảm xúc khi đọc theo nội dung.' : 'Gửi đoạn đọc cho Gemini để chọn sắc thái.'}</Label>}
-      {style !== 'neutral' && availableVoice?.styleIntensityRange && <>
-        <Label size={18} weight="600">Cường độ sắc thái · {styleIntensity.toFixed(1).replace('.', ',')}×</Label>
-        <Slider accessibilityLabel="Cường độ sắc thái" value={styleIntensity} onValueChange={value => setStyleIntensity(Math.round(value * 10) / 10)}
-          minimumValue={0.1} maximumValue={2} step={0.1} minimumTrackTintColor={colors.blue} maximumTrackTintColor={colors.line}
-          thumbTintColor={colors.blue} style={{ width: '100%', height: 44 }} />
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Label size={13} muted>Nhẹ · 0,1</Label><Label size={13} muted>Mạnh · 2,0</Label></View>
-        {provider === 'gemini' && <Label size={12} muted>Mức tương đối; âm thanh có thể khác Azure.</Label>}
-      </>}
-      </>}
-      <Label size={18} weight="600">Tốc độ đọc</Label><Label size={34} weight="600" style={{ color: colors.blue }}>{speed.toFixed(2).replace('.', ',')}×</Label>
-      <Slider accessibilityLabel="Tốc độ đọc" value={speed} onValueChange={value => setSpeed(Math.round(value * 100) / 100)} minimumValue={MIN_SPEED} maximumValue={MAX_SPEED} step={0.05}
-        minimumTrackTintColor={colors.blue} maximumTrackTintColor={colors.line} thumbTintColor={colors.blue} style={{ width: '100%', height: 44 }} />
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8 }}><Label size={13} muted>Chậm · 0,7×</Label><Label size={13} muted>Nhanh · 1,2×</Label></View>
-      <Action onPress={() => { setSpeed(DEFAULT_SPEED); setStyle('neutral'); setStyleIntensity(1); }}>Đặt lại</Action>
+    <Sheet compact title="Cài đặt giọng đọc" visible={sheet === 'settings'} close={() => setSheet(null)}>
+      <VoiceSettings mode={mode} checkSpelling={checkSpelling} setCheckSpelling={setCheckSpelling} />
     </Sheet>
     <Sheet title={sheet === 'source' ? 'Ngôn ngữ gốc' : 'Dịch sang'} visible={sheet === 'source' || sheet === 'target'} close={() => setSheet(null)}>
+      <SearchField label="Tìm ngôn ngữ" placeholder="Tìm ngôn ngữ…" value={languageQuery} onChange={setLanguageQuery} />
       {sheet === 'source' && <Action onPress={() => { languageChoiceRevision.current++; setAutoLanguage(true); setSheet(null); }}>Tự nhận diện</Action>}
-      {(sheet === 'source' ? sourceLanguages : languages).filter(l => l.voices.length).map(l => <Action key={l.lang} onPress={() => {
+      {(sheet === 'source' ? sourceLanguages : languages).filter(l => l.voices.length && (languageNames[l.lang] ?? l.lang).toLocaleLowerCase('vi').includes(languageQuery.toLocaleLowerCase('vi'))).map(l => <Pressable accessibilityRole="radio"
+        aria-checked={sheet === 'source' ? !autoLanguage && l.lang === lang : l.lang === target}
+        style={[styles.languageOption, { borderColor: colors.line }]} key={l.lang} onPress={() => {
         if (sheet === 'source') {
           languageChoiceRevision.current++; setAutoLanguage(false); setLanguageDetection(null);
           if (mode === 'translation') setTranslationLang(l.lang); else selectVoice(l.lang, l.voices[0].id);
         }
         else if (l.lang !== target) updateVoice({ lang: l.lang, voice: '' });
         setSheet(null);
-      }}>{languageNames[l.lang] ?? l.lang}</Action>)}
+      }}><Label style={{ flex: 1 }}>{languageNames[l.lang] ?? l.lang}</Label>
+        {(sheet === 'source' ? !autoLanguage && l.lang === lang : l.lang === target) && <Icon name="check" color={colors.blue} size={18} />}
+      </Pressable>)}
     </Sheet>
     {translationReview && <TextReview translation original={translationReview.source} suggested={translationReview.translated}
       limit={partLimit} error={error} onChoose={text => void confirmTranslation(text)}
@@ -582,9 +556,12 @@ function ComposeBody({ keyboard }: { keyboard: { visible: boolean; height: numbe
   </>;
 }
 const styles = StyleSheet.create({
+  toolbar: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  importPanel: { padding: 14, gap: 10, borderRadius: 18, borderWidth: StyleSheet.hairlineWidth },
+  languageOption: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 10, borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: 10 },
   imports: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   importAction: { flexGrow: 1, flexBasis: 136, minWidth: 0 },
-  voicePill: { borderRadius: 29, padding: 10, paddingRight: 18, flexDirection: 'row', alignItems: 'center', gap: 11, width: '100%', minWidth: 0 },
+  voicePill: { borderRadius: 29, padding: 10, paddingRight: 18, flexDirection: 'row', alignItems: 'center', gap: 11, flex: 1, minWidth: 0 },
   voiceDot: { width: 39, height: 39, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   documentLanguage: { flexDirection: 'row', alignItems: 'center', gap: 7, minHeight: 36, alignSelf: 'flex-start' },
   editorSurface: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 22, overflow: 'hidden', minWidth: 0 },

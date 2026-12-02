@@ -2,15 +2,23 @@ import { Stack, router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { useEffect } from 'react';
+import { ActivityIndicator, Platform, Pressable, Text, View } from 'react-native';
 import { StudioProvider, useStudio } from '../state/Studio';
 import { PlaybackProvider } from '../state/Playback';
 import { Label } from '../components/ui';
 import { useLayout } from '../hooks/useLayout';
+import { useBrowserLayout } from '../hooks/useBrowserLayout';
+import { LAYOUT_MESSAGE } from '../../../shared/browser-layout';
 
 function Navigator() {
-  const { colors, isDark, ready, reducedMotion, notice, setNotice } = useStudio();
+  const { colors, isDark, ready, active, reducedMotion, notice, setNotice } = useStudio();
   const { insets, gutter } = useLayout();
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !ready || !active) return;
+    document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
+    if (window.parent !== window) window.parent.postMessage({ type: LAYOUT_MESSAGE, dark: isDark }, location.origin);
+  }, [ready, active, isDark]);
   if (!ready) return <View style={{ flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' }}><ActivityIndicator color={colors.blue} /></View>;
   return <PlaybackProvider>
     <StatusBar style={isDark ? 'light' : 'dark'} />
@@ -28,7 +36,8 @@ function Navigator() {
   </PlaybackProvider>;
 }
 export default function Layout() {
-  return <GestureHandlerRootView style={{ flex: 1 }}><SafeAreaProvider initialMetrics={initialWindowMetrics}><StudioProvider><Navigator /></StudioProvider></SafeAreaProvider></GestureHandlerRootView>;
+  const visible = useBrowserLayout();
+  return <GestureHandlerRootView style={{ flex: 1 }}><SafeAreaProvider initialMetrics={initialWindowMetrics}><StudioProvider visible={visible}><Navigator /></StudioProvider></SafeAreaProvider></GestureHandlerRootView>;
 }
 export function ErrorBoundary({ retry }: { retry: () => void }) {
   return <View style={{ flex: 1, backgroundColor: '#F7F8FA', padding: 30, justifyContent: 'center', gap: 20 }}>

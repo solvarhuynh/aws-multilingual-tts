@@ -1,13 +1,14 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type PropsWithChildren } from 'react';
-import { AccessibilityInfo, Appearance, AppState, useColorScheme } from 'react-native';
+import { AccessibilityInfo, Appearance, AppState, Platform, useColorScheme } from 'react-native';
 import * as Haptics from 'expo-haptics';
-import { api, configureSubmissionStore, DEMO, setDemoToken } from '../lib/api';
+import { ApiError, api, configureSubmissionStore, DEMO, setDemoToken } from '../lib/api';
 import { demoLanguages, isRecording, type EditorMode, type Input, type Language, type Preferences, type Recording } from '../lib/model';
 import { HISTORY_SYNC_INTERVAL, mergeHistoryPage } from '../../../shared/history';
 import { providerOptions } from '../../../shared/voices';
 import { readVoiceSettings, resolveProvider, resolveVoiceSettings, updateVoiceSettings, type VoiceSettings } from '../../../shared/voice-settings';
 import { DEFAULT_VOICE_CLONE, type VoiceCloneSettings } from '../../../shared/voice-clone';
+import { DEMO_TOKEN_STORAGE, readDemoToken, writeDemoToken } from '../../../shared/demo-access';
 
 const KEYS = { voiceSettings: 'tts.app.voice-settings.v1', preferences: 'tts.app.preferences.v1', recordings: 'tts.app.recordings.v1', draft: 'tts.app.draft.v1', translationDraft: 'tts.app.draft.translation.v1', submissions: 'tts.app.submissions.v1' };
 const defaults: Preferences = { theme: 'system', reducedMotion: false, haptics: true, favorites: [], demoToken: '' };
@@ -15,24 +16,25 @@ const light = {
   bg: '#F2F6FA', surface: '#F9FBFF', raised: '#EAF2FA', text: '#232F3E', secondary: '#536171',
   screenTint: ['#DFECFA', '#F4F8FC', '#FBF1E5'] as readonly [string, string, string],
   faint: '#708095', line: '#D4E1EB', blue: '#0072BC', blueSoft: '#E4F2FC', glass: 'rgba(255,255,255,0.66)',
-  glassLine: 'rgba(255,255,255,0.88)', danger: '#B7283D', orange: '#905000', invert: '#FFFFFF',
+  glassLine: 'rgba(255,255,255,0.88)', danger: '#B7283D', orange: '#905000', orangeSoft: '#FFF1DF', invert: '#FFFFFF',
 };
 const dark: typeof light = {
-  bg: '#000000', surface: '#111922', raised: '#1A2938', text: '#F5F5F7', secondary: '#BAC1CB',
-  screenTint: ['#0B2233', '#000000', '#20160D'],
-  faint: '#9BA9B8', line: '#304050', blue: '#77C8FF', blueSoft: '#173346', glass: 'rgba(17,25,34,0.36)',
-  glassLine: 'rgba(255,255,255,0.15)', danger: '#FF8F9D', orange: '#FFC06F', invert: '#102330',
+  bg: '#000000', surface: '#141416', raised: '#202124', text: '#F5F5F7', secondary: '#BAC1CB',
+  screenTint: ['#0D151D', '#000000', '#100C08'],
+  faint: '#9BA3AE', line: '#303338', blue: '#77C8FF', blueSoft: '#17232D', glass: 'rgba(20,22,25,0.42)',
+  glassLine: 'rgba(255,255,255,0.15)', danger: '#FF8F9D', orange: '#FFC06F', orangeSoft: '#292016', invert: '#07131B',
 };
 async function read(key: string): Promise<unknown> {
   const raw = await AsyncStorage.getItem(key);
   try { return raw ? JSON.parse(raw) : null; } catch { return null; }
 }
 
-function useStudioState() {
+function useStudioState(visible: boolean) {
   const system = useColorScheme();
   const [preferences, setPreferences] = useState<Preferences>(defaults);
   const [systemReduce, setSystemReduce] = useState(false);
-  const [active, setActive] = useState(true);
+  const [foreground, setForeground] = useState(true);
+  const active = visible && foreground;
   const [ready, setReady] = useState(false);
   const [history, setHistory] = useState<Recording[]>([]);
   const [catalog, setLanguages] = useState<Language[]>(DEMO ? demoLanguages : []);
@@ -71,6 +73,7 @@ function useStudioState() {
   }, [updateVoice]);
   const [loadingVoices, setLoadingVoices] = useState(!DEMO);
   const [voiceError, setVoiceError] = useState('');
+  const [accessRequired, setAccessRequired] = useState(false);
   const voiceRequest = useRef(0);
   const [voiceClone, setVoiceClone] = useState<VoiceCloneSettings>(DEFAULT_VOICE_CLONE);
   const [cursor, setCursor] = useState<string | null>(null);
@@ -100,16 +103,18 @@ function useStudioState() {
     let alive = true;
     Promise.all([read(KEYS.preferences), read(KEYS.recordings), read(KEYS.draft), read(KEYS.translationDraft), read(KEYS.submissions), read(KEYS.voiceSettings)]).then(([p, items, text, translationText, pending, voice]) => {
       if (!alive) return;
-      if (p && typeof p === 'object') {
-        const value = p as Partial<Preferences>;
-        setPreferences({
-          theme: ['system', 'light', 'dark'].includes(value.theme ?? '') ? value.theme! : 'system',
-          reducedMotion: value.reducedMotion === true, haptics: value.haptics !== false,
-          favorites: Array.isArray(value.favorites) ? value.favorites.filter(v => typeof v === 'string') : [],
-          demoToken: typeof value.demoToken === 'string' ? value.demoToken : '',
-        });
-        setDemoToken(typeof value.demoToken === 'string' ? value.demoToken : '');
-      }
+      const value = p && typeof p === 'object' ? p as Partial<Preferences> : {};
+      const previous = typeof value.demoToken === 'string' ? value.demoToken : '';
+      const saved = Platform.OS === 'web' ? readDemoToken() : null;
+      const demoToken = saved ?? previous;
+      if (Platform.OS === 'web' && saved === null && previous) writeDemoToken(previous);
+      setPreferences({
+        theme: ['system', 'light', 'dark'].includes(value.theme ?? '') ? value.theme! : 'system',
+        reducedMotion: value.reducedMotion === true, haptics: value.haptics !== false,
+        favorites: Array.isArray(value.favorites) ? value.favorites.filter(v => typeof v === 'string') : [],
+        demoToken,
+      });
+      setDemoToken(demoToken);
       if (voice && typeof voice === 'object') {
         const saved = voice as { provider?: unknown; translationProvider?: unknown; settings?: unknown; autoSpeech?: unknown; autoTranslation?: unknown; translationLang?: unknown };
         if (typeof saved.provider === 'string') setProvider(saved.provider);
@@ -130,10 +135,12 @@ function useStudioState() {
       .finally(() => { if (alive) setReady(true); });
     AccessibilityInfo.isReduceMotionEnabled().then(v => { if (alive) setSystemReduce(v); }).catch(() => {});
     const motion = AccessibilityInfo.addEventListener('reduceMotionChanged', setSystemReduce);
-    const state = AppState.addEventListener('change', value => setActive(value === 'active'));
+    const state = AppState.addEventListener('change', value => setForeground(value === 'active'));
     return () => { alive = false; mounted.current = false; motion.remove(); state.remove(); };
   }, []);
-  useEffect(() => { if (ready) void persist(KEYS.preferences, preferences); }, [ready, preferences, persist]);
+  useEffect(() => {
+    if (ready) void persist(KEYS.preferences, Platform.OS === 'web' ? { ...preferences, demoToken: undefined } : preferences);
+  }, [ready, preferences, persist]);
   useEffect(() => {
     if (ready) void persist(KEYS.voiceSettings, { provider: selectedProvider, translationProvider: chosenTranslationProvider, settings: voiceSettings, autoSpeech, autoTranslation, translationLang });
   }, [ready, selectedProvider, chosenTranslationProvider, voiceSettings, autoSpeech, autoTranslation, translationLang, persist]);
@@ -184,12 +191,16 @@ function useStudioState() {
       const first = result.find(l => l.lang === 'vi-VN' && l.voices.length) ?? result.find(l => l.voices.length);
       if (!first) throw new Error('Máy chủ chưa có giọng đọc. Hãy tải lại sau.');
       connected.current = true;
+      setAccessRequired(false);
       setLanguages(result); setVoiceError('');
       return true;
     } catch (error) {
       if (mounted.current && request === voiceRequest.current) {
         connected.current = false;
-        setVoiceError(error instanceof Error ? error.message : 'Chưa tải được giọng đọc.');
+        const unauthorized = error instanceof ApiError && error.code === 'UNAUTHORIZED';
+        setAccessRequired(unauthorized);
+        setVoiceError(unauthorized ? 'Hãy nhập mã truy cập trong Cài đặt.' :
+          error instanceof Error ? error.message : 'Chưa tải được giọng đọc.');
       }
       return false;
     } finally {
@@ -205,19 +216,34 @@ function useStudioState() {
     const timer = setInterval(() => { if (connected.current) void refresh(false, true); }, HISTORY_SYNC_INTERVAL);
     return () => { clearTimeout(initialSync); clearInterval(timer); };
   }, [ready, active, preferences.demoToken, refresh, reloadVoices]);
-  const updatePreferences = (patch: Partial<Preferences>) => {
-    if (patch.demoToken !== undefined) {
-      patch = { ...patch, demoToken: patch.demoToken.trim() };
-      setDemoToken(patch.demoToken!);
-      if (!DEMO && patch.demoToken !== preferences.demoToken) {
-        translationPreviews.current.clear(); translationApproved.current.clear(); translationCompleted.current.clear();
-        voiceRequest.current++; historyRequest.current++;
-        voicesLoading.current = false; loading.current = false; connected.current = false;
-        historyRef.current = []; cursorRef.current = null;
-        setHistory([]); setHistoryState('loading'); setCursor(null); setLanguages([]); setVoiceError(''); setLoadingVoices(true); setRefreshing(false);
+  const changeToken = useCallback((demoToken: string) => {
+    setDemoToken(demoToken);
+    translationPreviews.current.clear(); translationApproved.current.clear(); translationCompleted.current.clear();
+    voiceRequest.current++; historyRequest.current++;
+    voicesLoading.current = false; loading.current = false; connected.current = false;
+    historyRef.current = []; cursorRef.current = null;
+    setHistory([]); setHistoryState('loading'); setCursor(null); setLanguages([]); setVoiceError(''); setLoadingVoices(true); setRefreshing(false);
+    setPreferences(p => ({ ...p, demoToken }));
+  }, []);
+  useEffect(() => {
+    if (Platform.OS !== 'web' || DEMO || !ready) return;
+    const syncToken = (event: StorageEvent) => {
+      if (event.key !== DEMO_TOKEN_STORAGE && event.key !== null) return;
+      const token = readDemoToken() ?? '';
+      if (token !== preferences.demoToken) changeToken(token);
+    };
+    window.addEventListener('storage', syncToken);
+    return () => window.removeEventListener('storage', syncToken);
+  }, [ready, preferences.demoToken, changeToken]);
+  const updatePreferences = ({ demoToken, ...patch }: Partial<Preferences>) => {
+    if (demoToken !== undefined && demoToken.trim() !== preferences.demoToken) {
+      if (Platform.OS === 'web' && !writeDemoToken(demoToken)) {
+        setNotice('Không lưu được mã truy cập trong trình duyệt.');
+        return;
       }
+      changeToken(demoToken.trim());
     }
-    setPreferences(p => ({ ...p, ...patch }));
+    if (Object.keys(patch).length) setPreferences(p => ({ ...p, ...patch }));
   };
   const saveRecording = async (recording: Recording) => {
     const next = [recording, ...historyRef.current.filter(r => r.jobId !== recording.jobId)].slice(0, 200);
@@ -238,12 +264,12 @@ function useStudioState() {
   return { colors, isDark, preferences, updatePreferences, reducedMotion, active, ready, history, languages, allLanguages: catalog, provider, providers, setProvider, translationProvider, translationProviders, translationLanguages, setTranslationProvider, draft, setDraft, translationDraft, setTranslationDraft,
     translationPreviews, translationApproved, translationCompleted,
     lang: speech.lang, voice: speech.voice, speech, translation, updateVoice,
-    autoSpeech, setAutoSpeech, autoTranslation, setAutoTranslation, translationLang, setTranslationLang, voiceClone, setVoiceClone, selectVoice, loadingVoices, voiceError, reloadVoices, saveRecording, removeRecording, refresh, refreshing, historyState, cursor,
+    autoSpeech, setAutoSpeech, autoTranslation, setAutoTranslation, translationLang, setTranslationLang, voiceClone, setVoiceClone, selectVoice, loadingVoices, voiceError, accessRequired, reloadVoices, saveRecording, removeRecording, refresh, refreshing, historyState, cursor,
     notice, setNotice, haptic };
 }
 const StudioContext = createContext<ReturnType<typeof useStudioState> | null>(null);
-export function StudioProvider({ children }: PropsWithChildren) {
-  const value = useStudioState();
+export function StudioProvider({ children, visible = true }: PropsWithChildren<{ visible?: boolean }>) {
+  const value = useStudioState(visible);
   return <StudioContext.Provider value={value}>{children}</StudioContext.Provider>;
 }
 export function useStudio() {

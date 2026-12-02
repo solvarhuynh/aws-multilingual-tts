@@ -29,7 +29,7 @@ export default function CreateCard() {
   };
   const card = useAnimatedStyle(() => ({ transform: [{ scale: 1 - press.get() * 0.018 }], opacity: 1 - opening.get() * 0.08 }));
   const art = useAnimatedStyle(() => ({ transform: [{ scale: 1 + press.get() * 0.04 + opening.get() * 0.12 }, { translateY: -opening.get() * 5 }] }));
-  return <Animated.View style={[styles.card, { backgroundColor: isDark ? colors.surface : '#E7F3FB', borderColor: isDark ? '#FFFFFF0F' : '#FFFFFF' }, card]}>
+  return <Animated.View style={[styles.card, { backgroundColor: isDark ? colors.surface : '#E7F3FB', borderColor: isDark ? colors.line : '#FFFFFF' }, card]}>
     <View style={[styles.content, compact && styles.compact, fontScale > 1.4 && styles.stacked]}>
       <Label size={compact ? 25 : 28} weight="600" style={styles.title}>Tạo{'\n'}giọng đọc</Label>
       <Pressable testID="create-recording-wave" accessibilityRole="button" accessibilityLabel="Tạo giọng đọc" accessibilityHint="Mở trình soạn thảo bản thu mới"

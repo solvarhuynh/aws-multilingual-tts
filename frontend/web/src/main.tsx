@@ -1,10 +1,13 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
-import App from "./App";
+import BrowserLayout from "./components/BrowserLayout";
+import { EMBEDDED_APP } from "../../shared/browser-layout";
 import "./styles.css";
 
-ReactDOM.createRoot(document.getElementById("root")!).render(
-  <React.StrictMode>
-    <App />
-  </React.StrictMode>,
-);
+if (window.parent === window || location.pathname !== EMBEDDED_APP) {
+  ReactDOM.createRoot(document.getElementById("root")!).render(
+    <React.StrictMode>
+      <BrowserLayout />
+    </React.StrictMode>,
+  );
+}

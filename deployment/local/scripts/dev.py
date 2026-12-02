@@ -243,9 +243,12 @@ def main():
         if args.api_url:
             print('Quét QR Expo Go. Web và app kết nối lại bằng mã đã lưu. Ctrl+C dừng cả nhóm.', flush=True)
         else:
+            print('Môi trường local, không dùng dữ liệu AWS. Muốn dùng chung web CloudFront: npm run dev -- --api-url https://DOMAIN.cloudfront.net', flush=True)
             print('Web local tự kết nối. Expo Go trên điện thoại dùng mã đã lưu. Ctrl+C dừng cả nhóm.', flush=True)
         if ip == '127.0.0.1':
             print('Chỉ dùng simulator trên máy này; cần IP LAN và cùng Wi-Fi để mở trên điện thoại.', flush=True)
+        print('Đang chuẩn bị giao diện app cho trình duyệt màn dọc…', flush=True)
+        subprocess.run(['node', 'scripts/prepare-mobile.mjs'], cwd=WEB, env=env, check=True)
         services.start('WEB', ['node', 'node_modules/vite/bin/vite.js', '--host', '127.0.0.1'], cwd=WEB, env=env)
         services.ready('http://127.0.0.1:5173')
         services.start('EXPO', ['node', 'node_modules/expo/bin/cli', 'start', '--go', '--clear', '--port', '8081'],

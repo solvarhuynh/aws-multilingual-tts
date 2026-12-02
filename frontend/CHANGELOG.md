@@ -1,5 +1,32 @@
 # CHANGELOG — M4
 
+## 2026-12-02 — Sửa kính trên iOS và kiểm kết nối Amazon Polly
+
+- Bảng cài đặt giọng dùng kính thường của hệ thống để chữ dễ đọc cả khi có nút sáng phía sau. App dùng thanh trượt và công tắc native, bỏ núm kính chồng lên điều khiển hệ thống. Bản trình duyệt giữ điều khiển kính kéo theo tay.
+- Màn Kết nối tải lại catalog được cả khi máy chủ cho phép truy cập không mã. Launcher phân biệt backend local với chế độ `--api-url` để web và app có thể lấy cùng catalog và lịch sử từ CloudFront.
+- Script cập nhật hosting tải asset trước, sau đó mới thay HTML của màn dọc và màn ngang. Các bundle cũ vẫn phục vụ phiên đang mở trong lúc CloudFront cập nhật.
+- Kiểm local đạt 154 ca web, 113 ca app, 10 ca launcher, app typecheck/lint và export iOS/Android. Bản web production có đủ Vite và Expo. Chromium kiểm kéo công tắc/thanh tốc độ, đổi nguồn giọng và chọn Joanna từ catalog Polly giả lập khi xoay màn hình, ở cả chế độ sáng và tối. Chưa kiểm hiệu ứng kính trên iPhone thật.
+
+## 2026-11-29 — Tinh gọn màn soạn và sửa núm kính trên app
+
+- Bỏ lớp phủ tạo vệt vuông trên núm gạt; núm dùng `expo-glass-effect` khi iOS hỗ trợ, kính mờ có bo góc trên nền tảng khác. Công tắc kéo ngang, thanh trượt theo tay và giữ bước giá trị hợp lệ, có điều khiển bàn phím và giảm chuyển động.
+- Cài đặt giọng mở trong bảng gọn ở đáy, cuộn được trên màn thấp. Gom tốc độ, sắc thái và chính tả vào nhóm Cách đọc; nguồn giọng mở danh sách chọn tại chỗ. Sửa vùng cuộn bị co khi mở bảng.
+- Màn soạn gom nhập tệp, quét ảnh và chế độ OCR trong nút Nhập tài liệu; giữ thông báo gửi ảnh khi mở chế độ trực tuyến. Chọn ngôn ngữ có tìm kiếm, danh sách giọng thu gọn khoảng cách. Nút tròn dùng cùng thành phần kính.
+- Kiểm local: web build và 154 ca đạt; app typecheck, lint, 112 ca và export iOS/Android đạt. Chromium với API giả lập kiểm các cỡ 320, 390, 430 và 768 px, sáng/tối, tìm ngôn ngữ, mở/đóng bảng, giữ bản nháp, chọn nguồn/sắc thái, kéo chuột/cảm ứng, phím Home/End và đặt lại. Không gọi provider hoặc triển khai AWS; chưa kiểm UIKit và bàn phím trên thiết bị iOS/Android thật.
+
+## 2026-11-29 — Cài đặt giọng trên điện thoại và điều khiển kính
+
+- Bảng cài đặt gom nguồn giọng, tốc độ và sắc thái. Cường độ chỉ hiện khi giọng hỗ trợ. Tạo giọng và Dịch và đọc giữ lựa chọn riêng. Danh sách giọng dùng hàng gọn với nút nghe thử và lưu cạnh tên giọng.
+- App dùng nền đen, khung than và điểm nhấn xanh nhạt trong chế độ tối. Giao diện Expo trong trình duyệt cập nhật màu thanh trình duyệt khi đổi sáng/tối.
+- Dùng chung núm kính cho công tắc và các thanh tốc độ, sắc thái, độ ổn định, giọng kể và tua bản thu. Núm theo tay khi kéo, giá trị cài đặt vẫn theo bước hợp lệ. Công tắc web dùng cùng sắc độ hai trạng thái.
+- Kiểm Chromium ở 320, 390 và 768 px với API giả lập, gồm chạm chọn, kéo, phím điều hướng, đặt lại và tua trên tệp mẫu có hỗ trợ byte range. Web qua 154 ca, app qua typecheck, lint, 112 ca và Expo export iOS/Android. Chưa nghiệm thu trên thiết bị thật hoặc AWS.
+
+## 2026-11-29 — Đồng bộ phần chào, phát nhanh lịch sử và giao diện màn dọc
+
+- Phần chào trên web dùng chung cỡ chữ, đường phân cách và khoảng cách ở tất cả các tab. Bản thu đã có link phát mở ngay từ danh sách lịch sử; link lỗi vẫn lấy lại được qua API.
+- Trình duyệt màn dọc dùng giao diện Expo từ `dist/mobile/`. Màn ngang dùng giao diện web. Khi xoay, giữ mục tương ứng, tạm dừng trình phát ẩn và dùng chung mã đã lưu. Trình duyệt mới có nút vào Cài đặt khi máy chủ yêu cầu mã.
+- Web/Expo build đạt, gồm iOS và Android. Web qua 154 ca, app qua typecheck, lint và 112 ca, launcher local qua 25 ca. Chromium với API và âm thanh mẫu kiểm ở 320 × 568, 390 × 844, 768 × 1024, 844 × 390, 1024 × 768 và 1440 × 900. Đã kiểm xoay khi đang ở trang dịch, xác thực ở cả hai bố cục và phát từ lịch sử. Chưa nghiệm thu trên thiết bị thật hoặc AWS.
+
 ## 2026-11-28 — Phối màu AWS và sửa viền Cài đặt giọng
 
 - Web dùng chung màu xanh HCMUTE và cam AWS trên nền, menu đang chọn, nhãn nguồn giọng, trạng thái bản thu và thanh phát. Expo dùng cùng bảng màu cho nền, bề mặt và trạng thái ở cả hai chế độ.

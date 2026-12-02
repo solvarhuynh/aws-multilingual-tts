@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Linking, Platform, View } from 'react-native';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
-import Slider from '@react-native-community/slider';
+import { GlassSlider } from './GlassControls';
 import { Action, Label } from './ui';
 import Sheet from './Sheet';
 import { StoryError, StoryChoices, storyStyles as styles, useStoryAction, useStoryPolling } from './StoryControls';
@@ -158,10 +158,10 @@ export default function StoryAudio({ chapter, storyTitle, targetLang }: { chapte
       <View style={styles.row}>{(['azure', 'gemini'] as const).map(value => <Action key={value} primary={provider === value} onPress={() => { setProvider(value); setVoice(''); setStyle('neutral'); setIntensity(1); }}>{value === 'azure' ? 'Azure Speech' : 'Gemini TTS'}</Action>)}</View>
       <Action onPress={() => setSheet('voices')}>{selectedVoice?.name ?? selectedVoice?.id ?? 'Chọn giọng kể'}</Action>
       {language?.available === false && <Label muted>Chưa bật nguồn giọng này ở máy chủ.</Label>}
-      <Label weight="600">Tốc độ · {speed.toFixed(2)}×</Label><Slider accessibilityLabel="Tốc độ giọng kể" value={speed} onValueChange={setSpeed} minimumValue={0.7} maximumValue={1.2} step={0.05} minimumTrackTintColor={colors.blue} maximumTrackTintColor={colors.line} thumbTintColor={colors.blue} />
+      <Label weight="600">Tốc độ · {speed.toFixed(2)}×</Label><GlassSlider label="Tốc độ giọng kể" value={speed} onChange={setSpeed} min={0.7} max={1.2} step={0.05} />
       <Action onPress={() => setSheet('styles')}>Sắc thái · {expressionOptions(selectedVoice?.styles, provider === 'gemini' || !!language?.autoEmotionEnabled).find(item => item.value === style)?.label ?? 'Tự nhiên'}</Action>
       {style !== 'neutral' && selectedVoice?.styleIntensityRange && <><Label>Cường độ · {intensity.toFixed(1)}</Label>
-        <Slider accessibilityLabel="Cường độ giọng kể" value={intensity} onValueChange={setIntensity} minimumValue={0.1} maximumValue={2} step={0.1} minimumTrackTintColor={colors.blue} maximumTrackTintColor={colors.line} thumbTintColor={colors.blue} /></>}
+        <GlassSlider label="Cường độ giọng kể" value={intensity} onChange={setIntensity} min={0.1} max={2} step={0.1} /></>}
       <Action primary onPress={() => setSheet(null)}>Xong</Action>
     </>}
       {sheet === 'styles' && <StoryChoices value={style} items={expressionOptions(selectedVoice?.styles, provider === 'gemini' || !!language?.autoEmotionEnabled)}
