@@ -39,7 +39,7 @@ export function Label({ children, size = 16, weight = '400', muted, style, lines
 }>) {
   const { colors } = useStudio();
   return <Text numberOfLines={lines} maxFontSizeMultiplier={maxScale} style={[{ color: muted ? colors.secondary : colors.text, fontSize: size,
-    fontWeight: weight, letterSpacing: -0.3, flexShrink: 1 }, style]}>{children}</Text>;
+    fontWeight: weight, lineHeight: Math.ceil(size * 1.4), letterSpacing: -0.3, minWidth: 0, flexShrink: 1 }, style]}>{children}</Text>;
 }
 let nativeGlass = false;
 try { nativeGlass = Platform.OS === 'ios' && isLiquidGlassAvailable() && isGlassEffectAPIAvailable(); } catch { /* Dùng kính mờ khi thiết bị không hỗ trợ. */ }
@@ -76,7 +76,7 @@ export function Circle({ name, onPress, label, size = 46, primary, disabled }: {
   return <Glass interactive style={{ width: target, height: target, borderRadius: target / 2, flexShrink: 0,
     opacity: disabled ? 0.4 : 1 }}>
     <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={disabled} accessibilityState={{ disabled: !!disabled }}
-      hitSlop={3} onPress={() => { haptic(); onPress(); }} style={({ pressed }) => [{ width: target, height: target, borderRadius: target / 2,
+      hitSlop={3} onPress={() => { haptic(); onPress(); }} style={({ pressed }) => [{ flex: 1, alignSelf: 'stretch', borderRadius: target / 2,
         alignItems: 'center', justifyContent: 'center', backgroundColor: primary ? colors.blue : 'transparent', opacity: pressed ? 0.7 : 1 }]}>
       <Icon name={name} size={size > 50 ? 26 : 21} color={primary ? colors.invert : colors.text} />
     </Pressable>

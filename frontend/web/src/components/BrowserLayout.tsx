@@ -16,10 +16,17 @@ export default function BrowserLayout() {
   useEffect(() => {
     const media = matchMedia(portraitQuery);
     let current = media.matches;
+    let width = document.documentElement.clientWidth;
     const send = () => frame.current?.contentWindow?.postMessage({
       type: LAYOUT_MESSAGE, active: current, route: current ? appScreen(location.hash) : undefined,
     }, location.origin);
     const onChange = () => {
+      const field = frame.current?.contentDocument?.activeElement;
+      const nextWidth = document.documentElement.clientWidth;
+      // A mobile keyboard can make a portrait layout viewport look landscape.
+      if (current && !media.matches && nextWidth === width && field?.matches('input, textarea, [contenteditable=true]')) return;
+      width = nextWidth;
+      if (current === media.matches) return;
       current = media.matches;
       if (current) setHasMobile(true);
       else {
@@ -39,12 +46,36 @@ export default function BrowserLayout() {
       }
     };
     media.addEventListener('change', onChange);
+    window.addEventListener('resize', onChange);
+    window.addEventListener('hashchange', send);
     window.addEventListener('message', onMessage);
     return () => {
       media.removeEventListener('change', onChange);
+      window.removeEventListener('resize', onChange);
+      window.removeEventListener('hashchange', send);
       window.removeEventListener('message', onMessage);
     };
   }, []);
+
+  useEffect(() => {
+    if (!showMobile) return;
+    const viewport = window.visualViewport;
+    const fit = () => {
+      if (!frame.current) return;
+      const zoomed = viewport && viewport.scale !== 1;
+      frame.current.style.height = `${zoomed ? window.innerHeight : viewport?.height ?? window.innerHeight}px`;
+      frame.current.style.top = `${zoomed ? 0 : viewport?.offsetTop ?? 0}px`;
+    };
+    fit();
+    viewport?.addEventListener('resize', fit);
+    viewport?.addEventListener('scroll', fit);
+    window.addEventListener('resize', fit);
+    return () => {
+      viewport?.removeEventListener('resize', fit);
+      viewport?.removeEventListener('scroll', fit);
+      window.removeEventListener('resize', fit);
+    };
+  }, [showMobile]);
 
   return <>
     {(hasDesktop || !mobileAvailable) && <div hidden={showMobile}><App visible={!showMobile} /></div>}

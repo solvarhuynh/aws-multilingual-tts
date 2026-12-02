@@ -138,7 +138,7 @@ function AudiobooksSession() {
   return <Page title="Audio Truyện" blurTarget close onClose={project ? leaveProject : undefined} footer={<View style={{ paddingHorizontal: 16, paddingBottom: 6 }}><PlaybackBar /></View>}>
     <StoryError text={error} />
     {!project ? <>
-      <View style={[styles.row, { justifyContent: 'space-between' }]}><View style={{ gap: 4 }}><Label size={27} weight="700">Thư viện truyện</Label><Label muted size={13}>{projects.length} truyện</Label></View>
+      <View style={[styles.row, { justifyContent: 'space-between' }]}><View style={{ flex: 1, minWidth: 0, gap: 4 }}><Label size={27} weight="700">Thư viện truyện</Label><Label muted size={13}>{projects.length} truyện</Label></View>
         <Circle name="plus" label="Thêm truyện" disabled={busy} onPress={() => { setTitle(''); setCoverAsset(null); setSheet('new'); }} /></View>
       <SearchField label="Tìm truyện" placeholder="Tìm truyện" value={query} onChange={setQuery} />
       {loading && <ActivityIndicator color={colors.blue} />}
@@ -156,7 +156,7 @@ function AudiobooksSession() {
       <Label muted size={12}>Lưu bản sao trước khi kết thúc Lab.</Label>
     </> : <>
       <View style={{ flexDirection: 'row', gap: 20, alignItems: 'center', paddingVertical: 12 }}>{cover(project, contentWidth < 360 ? 90 : 120)}
-        <View style={{ flex: 1, minWidth: 0, gap: 12 }}><Label size={28} weight="700">{project.title}</Label>
+        <View style={{ flex: 1, minWidth: 0, gap: 12 }}><Label size={contentWidth < 400 ? 21 : 28} weight="700" lines={3}>{project.title}</Label>
           <Label muted size={13}>{chapters.length} chương · {languageLabel(project.sourceLang)}</Label>
           <Action icon="settings" disabled={busy} onPress={() => { setTitle(project.title); setCoverAsset(null); setSheet('project'); }}>Tùy chọn</Action></View></View>
       <View style={[styles.row, { justifyContent: 'space-between' }]}><Label size={21} weight="600">Chương ({chapters.length})</Label>

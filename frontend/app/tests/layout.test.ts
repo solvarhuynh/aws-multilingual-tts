@@ -19,8 +19,10 @@ test('Thanh dưới và lưới nằm trong vùng an toàn khi đổi thiết b�
     const layout = layoutMetrics(width, height, insets, scale, platform);
     const left = insets.left + layout.dockSide;
     const right = left + layout.dockWidth;
-    assert.ok(left >= insets.left + 16, name);
-    assert.ok(right <= width - insets.right - 16, name);
+    assert.ok(left >= insets.left + 12, name);
+    assert.ok(right <= width - insets.right - 12, name);
+    assert.ok(layout.createSize >= 44, name);
+    assert.ok((layout.dockWidth - layout.createSize - 8 - 10) / 4 >= 56, name);
     assert.ok(layout.dockBottom >= (platform === 'android' ? insets.bottom : insets.bottom ? 16 : 8), name);
     assert.ok(layout.dockHeight >= 56, name);
     assert.ok(layout.dockClearance > layout.dockBottom + layout.dockHeight, name);

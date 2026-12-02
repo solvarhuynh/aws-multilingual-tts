@@ -437,19 +437,23 @@ function ComposeBody({ keyboard }: { keyboard: { visible: boolean; height: numbe
             : 'Ngôn ngữ dự đoán chưa có giọng ở nguồn hiện tại. Hãy chọn thủ công.'
           : languageDetection?.status === 'mixed' ? 'Nhiều ngôn ngữ; hãy chọn thủ công.'
           : languageDetection?.status === 'uncertain' && draft.trim().length >= 12 ? 'Chưa xác định rõ ngôn ngữ' : ''}</Label>}
-        {mode === 'translation' && <View style={styles.translation}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Ngôn ngữ gốc" onPress={() => setSheet('source')} disabled={busy} style={[styles.language, { backgroundColor: colors.raised }]}>
-            <Label size={12} muted>Từ</Label><Label weight="600">{autoLanguage
+        {mode === 'translation' && <View style={[styles.translation, { backgroundColor: colors.surface, borderColor: colors.line }]}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Ngôn ngữ gốc" onPress={() => setSheet('source')} disabled={busy} style={styles.language}>
+            <Label size={13} muted style={styles.languageCaption}>Từ</Label><Label size={15} weight="500" style={{ flex: 1 }}>{autoLanguage
               ? detectedDraft === draft && languageDetection?.status === 'detected' ? `Tự nhận diện · ${languageNames[lang] ?? lang}` : 'Tự nhận diện'
               : languageNames[lang] ?? lang}</Label>
+            <Icon name="next" size={14} color={colors.secondary} />
           </Pressable>
-          <Icon name="arrow" color={colors.secondary} />
-          <Pressable accessibilityRole="button" onPress={() => setSheet('target')} disabled={busy} style={[styles.language, { backgroundColor: colors.raised }]}><Label size={12} muted>Sang</Label><Label weight="600">{languageNames[target]}</Label></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="Ngôn ngữ bản dịch" onPress={() => setSheet('target')} disabled={busy}
+            style={[styles.language, { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line }]}>
+            <Label size={13} muted style={styles.languageCaption}>Sang</Label><Label size={15} weight="500" style={{ flex: 1 }}>{languageNames[target] ?? target}</Label>
+            <Icon name="next" size={14} color={colors.secondary} />
+          </Pressable>
         </View>}
         <View style={styles.toolbar}>
         <Pressable accessibilityRole="button" accessibilityLabel="Chọn giọng đọc" disabled={busy} onPress={() => setSheet('voices')}
           style={[styles.voicePill, { backgroundColor: colors.raised }]}><View style={[styles.voiceDot, { backgroundColor: colors.blueSoft }]}><Icon name="mic" color={colors.blue} size={18} /></View>
-          <View style={{ flex: 1, minWidth: 0 }}><Label weight="500" size={16}>{loadingVoices ? 'Đang tải giọng đọc…' : (availableVoice?.name ?? availableVoice?.id) || 'Chọn giọng đọc'}</Label>
+          <View style={{ flex: 1, minWidth: 0 }}><Label weight="500" size={16} lines={2}>{loadingVoices ? 'Đang tải giọng đọc…' : (availableVoice?.name ?? availableVoice?.id) || 'Chọn giọng đọc'}</Label>
             {!!provider && <Label size={12} muted>{providerName(provider)}</Label>}</View>
           <Icon name="next" size={16} color={colors.secondary} /></Pressable>
         <Circle name="upload" label="Nhập tài liệu" disabled={busy || importing} onPress={() => { Keyboard.dismiss(); setShowImport(!showImport); }} />
@@ -460,7 +464,7 @@ function ComposeBody({ keyboard }: { keyboard: { visible: boolean; height: numbe
           {Platform.OS !== 'web' && <Action icon="camera" style={styles.importAction} disabled={busy || importing} accessibilityLabel="Quét tài liệu bằng camera" onPress={() => void scanPage()}>Quét tài liệu</Action>}
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel="Cách đọc tài liệu" disabled={busy || importing} onPress={() => setSheet('ocr')}
-          style={styles.documentLanguage}><Icon name="globe" size={15} color={colors.secondary} /><Label size={13} muted>Quét chữ · {documentMode === 'gemini' ? 'Gemini · Trực tuyến' : OCR_LANGUAGES.find(item => item.value === documentLang)?.label}</Label><Icon name="next" size={12} color={colors.secondary} /></Pressable>
+          style={styles.documentLanguage}><Icon name="globe" size={15} color={colors.secondary} /><Label size={13} muted style={{ flex: 1 }}>Quét chữ · {documentMode === 'gemini' ? 'Gemini · Trực tuyến' : OCR_LANGUAGES.find(item => item.value === documentLang)?.label}</Label><Icon name="next" size={12} color={colors.secondary} /></Pressable>
         {documentMode === 'gemini' && <Label size={12} muted>Ảnh và trang scan được gửi tới Gemini để đọc chữ.</Label>}</View>}
         {importing && <><Label size={13} muted>{importStage || 'Đang đọc tài liệu…'}</Label><Action onPress={cancelImport}>Hủy nhập</Action></>}
         {parts.length > 1 && !keyboard.visible && <View style={{ gap: 10 }}>
@@ -563,13 +567,15 @@ const styles = StyleSheet.create({
   importAction: { flexGrow: 1, flexBasis: 136, minWidth: 0 },
   voicePill: { borderRadius: 29, padding: 10, paddingRight: 18, flexDirection: 'row', alignItems: 'center', gap: 11, flex: 1, minWidth: 0 },
   voiceDot: { width: 39, height: 39, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  documentLanguage: { flexDirection: 'row', alignItems: 'center', gap: 7, minHeight: 36, alignSelf: 'flex-start' },
+  documentLanguage: { flexDirection: 'row', alignItems: 'center', gap: 7, minHeight: 44, minWidth: 0 },
   editorSurface: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 22, overflow: 'hidden', minWidth: 0 },
   editor: { fontSize: 19, lineHeight: 28, paddingHorizontal: 16, paddingVertical: 14, minWidth: 0 },
   editorMeta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingLeft: 16, paddingRight: 6 },
-  paste: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  paste: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, alignSelf: 'flex-start' },
   samples: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }, sample: { flexDirection: 'row', gap: 6, borderWidth: 1, borderRadius: 20, paddingHorizontal: 12, paddingVertical: 10, alignItems: 'center' },
   footer: { width: '100%', maxWidth: 1016, alignSelf: 'center', borderTopWidth: StyleSheet.hairlineWidth, gap: 10, flexShrink: 0 },
   progress: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, alignItems: 'center', minWidth: 0 },
-  translation: { flexDirection: 'row', alignItems: 'center', gap: 12 }, language: { flex: 1, minWidth: 0, borderRadius: 24, padding: 15, gap: 5 },
+  translation: { borderRadius: 20, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
+  language: { minHeight: 50, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 12, gap: 10 },
+  languageCaption: { width: 36, flexShrink: 0 },
 });

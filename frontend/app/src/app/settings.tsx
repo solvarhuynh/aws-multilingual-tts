@@ -45,7 +45,7 @@ export default function Settings() {
             aria-checked={selected} onPress={() => updatePreferences({ theme: item.value })}
             style={[styles.theme, selected && { backgroundColor: colors.blueSoft }]}>
             <Icon name={item.icon} color={tint} size={16} />
-            <Label weight="600" size={13} style={{ color: tint, textAlign: 'center' }}>{item.title}</Label>
+            <Label weight="600" size={13} lines={1} maxScale={1.2} style={{ color: tint, textAlign: 'center' }}>{item.title}</Label>
           </Pressable>;
         })}
       </View>
@@ -81,7 +81,7 @@ export default function Settings() {
 }
 const styles = StyleSheet.create({
   themes: { flexDirection: 'row', padding: 4, gap: 4, borderWidth: 1, borderRadius: 18 },
-  theme: { flex: 1, minWidth: 0, minHeight: 44, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', padding: 5, gap: 4, borderRadius: 14 },
+  theme: { flex: 1, minWidth: 0, minHeight: 44, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', paddingHorizontal: 4, paddingVertical: 10, gap: 4, borderRadius: 14 },
   group: { borderWidth: 1, borderRadius: 18, paddingHorizontal: 14 },
   row: { minHeight: 56, flexDirection: 'row', alignItems: 'center', paddingVertical: 10, gap: 12, borderBottomWidth: StyleSheet.hairlineWidth },
   connection: { padding: 18, borderRadius: 22, borderWidth: 1, flexDirection: 'row', gap: 14, alignItems: 'center', minWidth: 0 },

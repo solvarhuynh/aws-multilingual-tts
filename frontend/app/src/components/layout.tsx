@@ -80,7 +80,7 @@ export function Page({ children, title, tabs = false, close = false, onClose, fo
 }
 const styles = StyleSheet.create({
   access: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderWidth: 1, borderRadius: 16 },
-  content: { width: '100%', maxWidth: 1016, alignSelf: 'center', paddingTop: 12, gap: 20 },
+  content: { width: '100%', maxWidth: 1016, alignSelf: 'center', paddingTop: 12, gap: 16 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 10, width: '100%', maxWidth: 1016, alignSelf: 'center' },
   headerSide: { width: 46, flexShrink: 0, alignItems: 'center', justifyContent: 'center' },
   headerTitle: { flex: 1, minWidth: 0, textAlign: 'center', lineHeight: 25 },

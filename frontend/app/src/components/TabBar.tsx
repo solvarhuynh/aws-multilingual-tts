@@ -37,7 +37,7 @@ function TabItem({ index, position, selected, onPress, onPressIn, onPressOut, he
 export default function TabBar({ state, emitter, navigateToTab }: TabBarProps) {
   const { isDark, haptic, reducedMotion } = useStudio();
   const { current } = usePlayback();
-  const { insets, dockSide, dockBottom, dockHeight, showTabLabels } = useLayout();
+  const { insets, dockSide, dockBottom, dockHeight, createSize, showTabLabels } = useLayout();
   const keyboard = useKeyboardState();
   const position = useSharedValue(state.index);
   const width = useSharedValue(0);
@@ -102,7 +102,7 @@ export default function TabBar({ state, emitter, navigateToTab }: TabBarProps) {
             height={dockHeight} labels={showTabLabels} />)}</View>
         </View>
       </GestureDetector>
-      <Glass interactive style={[styles.create, { width: dockHeight, height: dockHeight }]}><Pressable accessibilityRole="button" accessibilityLabel="Tạo bản thu mới"
+      <Glass interactive style={[styles.create, { width: createSize, height: createSize }]}><Pressable accessibilityRole="button" accessibilityLabel="Tạo bản thu mới"
         onPress={() => { haptic(); router.push('/compose'); }} style={({ pressed: down }) => [styles.createButton, { transform: [{ scale: down && !reducedMotion ? 0.91 : 1 }] }]}>
         <Icon name="plus" size={31} /></Pressable></Glass>
     </View>
@@ -114,7 +114,7 @@ const styles = StyleSheet.create({
   tabs: { flex: 1, minWidth: 0, borderRadius: 35, boxShadow: '0 5px 18px rgba(0,0,0,0.10)' },
   tabContent: { padding: 5, flexDirection: 'row', alignItems: 'center' },
   tab: { flex: 1, minWidth: 0, gap: 4, alignItems: 'center', justifyContent: 'center' },
-  tabLabel: { fontSize: 10.5, fontWeight: '600', letterSpacing: -0.25 },
+  tabLabel: { fontSize: 11, lineHeight: 15, fontWeight: '600', letterSpacing: -0.25, textAlign: 'center', alignSelf: 'stretch' },
   selection: { position: 'absolute', left: 5, top: 5, bottom: 5, borderRadius: 35 },
   create: { flexShrink: 0, borderRadius: 35, boxShadow: '0 5px 18px rgba(0,0,0,0.10)' },
   createButton: { flex: 1, alignItems: 'center', justifyContent: 'center' },

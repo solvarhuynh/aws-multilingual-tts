@@ -1,5 +1,15 @@
 # CHANGELOG — M4
 
+## 2026-12-02 — Chỉnh bố cục trình duyệt trên điện thoại
+
+- Sửa tiếp thanh Hệ thống/Sáng/Tối sau phản hồi ảnh: bỏ wrap gây dồn icon/chữ lên mép trên, căn giữa ba mục và giữ vùng bấm 44 px. Chromium kiểm vị trí tâm icon/chữ và chuyển cả ba chế độ ở 320/390/430 px, sáng/tối; typecheck/lint và Expo web export đạt.
+- Chữ dùng chiều cao dòng rõ ràng; tên giọng dài giới hạn hai dòng, nút tròn nằm đúng trong viền kính. Thanh điều hướng chừa thêm chỗ cho nhãn trên màn nhỏ; hình sóng âm trang chủ không ép tiêu đề. Danh sách giọng xếp nút nghe thử và lưu theo chiều dọc khi thiếu chiều ngang.
+- Màn Dịch và đọc gom ngôn ngữ gốc/đích thành hai hàng trong cùng nhóm. Nhãn quét tài liệu tự xuống dòng; vùng bấm dán văn bản và chọn cách đọc tài liệu có chiều cao tối thiểu 44 px.
+- Audio Truyện giữ nút thêm cạnh tiêu đề trên màn hẹp; tên truyện dài ở trang chi tiết dùng cỡ chữ nhỏ hơn và tối đa ba dòng. Ô chỉnh tên giữ nguyên nội dung đầy đủ. Kiểm thêm Cài đặt, danh sách/chi tiết truyện và nhập chương với tên dài ở 320 và 390 px, cả sáng/tối.
+- Trình duyệt màn dọc bám vùng nhìn thấy khi bàn phím mở, giữ thanh thao tác phía trên bàn phím. Không chuyển sang giao diện ngang chỉ vì bàn phím làm giảm chiều cao. Đồng bộ thay đổi hash vào giao diện Expo để chuyển mục không bị giữ màn cũ.
+- Kiểm local: 113 ca app và 154 ca web đạt; app typecheck/lint, build web gồm Expo web, export iOS/Android đạt. Chromium với API giả lập kiểm 320 × 568, 360 × 740, 390 × 844, 430 × 932 và 768 × 1024 ở sáng/tối; kiểm tên dài, chuyển mục, chọn giọng/ngôn ngữ, mở cài đặt, slider/switch, xoay màn hình giữ bản nháp và mô phỏng vùng bàn phím. Không thấy tràn ngang trang hoặc lỗi JavaScript trong các ca này.
+- Chưa kiểm bàn phím Safari hoặc giao diện trên thiết bị iOS/Android thật. Không gọi provider, thay env, push Git hoặc triển khai AWS trong lượt sửa này.
+
 ## 2026-12-02 — Sửa kính trên iOS và kiểm kết nối Amazon Polly
 
 - Bảng cài đặt giọng dùng kính thường của hệ thống để chữ dễ đọc cả khi có nút sáng phía sau. App dùng thanh trượt và công tắc native, bỏ núm kính chồng lên điều khiển hệ thống. Bản trình duyệt giữ điều khiển kính kéo theo tay.

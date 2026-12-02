@@ -8,9 +8,11 @@ import { DEMO } from '../lib/api';
 import ProviderPicker from './ProviderPicker';
 import VoiceCloneManager from './VoiceCloneManager';
 import { voiceGender } from '../../../shared/voices';
+import { useLayout } from '../hooks/useLayout';
 
 export default function VoiceList({ onSelect, selected, onlyLanguage, showProvider = true, translation = false }: { onSelect?: (lang: string, id: string) => void; selected?: { lang: string; voice: string }; onlyLanguage?: string; showProvider?: boolean; translation?: boolean }) {
   const studio = useStudio();
+  const { compact } = useLayout();
   const { colors, lang, voice, selectVoice, preferences, updatePreferences, haptic, loadingVoices, voiceError, reloadVoices } = studio;
   const [languages, provider] = translation
     ? [studio.translationLanguages, studio.translationProvider] : [studio.languages, studio.provider];
@@ -60,7 +62,7 @@ export default function VoiceList({ onSelect, selected, onlyLanguage, showProvid
           </View>
           {isSelected && <Icon name="check" color={colors.blue} size={15} />}
         </Pressable>
-        <View style={styles.voiceActions}>
+        <View style={[styles.voiceActions, compact && { flexDirection: 'column' }]}>
           {provider !== 'gemini' && provider !== 'vieneu' && <Pressable accessibilityRole="button"
             accessibilityLabel={previewing ? `Dừng nghe giọng ${name}` : `Nghe thử giọng ${name}`} onPress={() => {
             if (previewing) { stop(); return; }

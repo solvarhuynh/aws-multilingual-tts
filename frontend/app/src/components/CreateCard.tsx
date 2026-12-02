@@ -35,9 +35,9 @@ export default function CreateCard() {
       <Pressable testID="create-recording-wave" accessibilityRole="button" accessibilityLabel="Tạo giọng đọc" accessibilityHint="Mở trình soạn thảo bản thu mới"
         onPress={create} onPressIn={() => { if (!reducedMotion) press.set(withSpring(1, { damping: 22, stiffness: 360 })); }}
         onPressOut={() => press.set(reducedMotion ? 0 : withSpring(0, { damping: 22, stiffness: 360 }))}
-        style={[styles.art, compact && { width: 126 }]}>
+        style={[styles.art, compact && { width: 108 }]}>
         <Animated.View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={art}>
-          <Wave size={compact ? 126 : 144} moving={focused} />
+          <Wave size={compact ? 108 : 144} moving={focused} />
         </Animated.View>
       </Pressable>
     </View>
