@@ -8,7 +8,8 @@
 - Audio Truyện giữ nút thêm cạnh tiêu đề trên màn hẹp; tên truyện dài ở trang chi tiết dùng cỡ chữ nhỏ hơn và tối đa ba dòng. Ô chỉnh tên giữ nguyên nội dung đầy đủ. Kiểm thêm Cài đặt, danh sách/chi tiết truyện và nhập chương với tên dài ở 320 và 390 px, cả sáng/tối.
 - Trình duyệt màn dọc bám vùng nhìn thấy khi bàn phím mở, giữ thanh thao tác phía trên bàn phím. Không chuyển sang giao diện ngang chỉ vì bàn phím làm giảm chiều cao. Đồng bộ thay đổi hash vào giao diện Expo để chuyển mục không bị giữ màn cũ.
 - Kiểm local: 113 ca app và 154 ca web đạt; app typecheck/lint, build web gồm Expo web, export iOS/Android đạt. Chromium với API giả lập kiểm 320 × 568, 360 × 740, 390 × 844, 430 × 932 và 768 × 1024 ở sáng/tối; kiểm tên dài, chuyển mục, chọn giọng/ngôn ngữ, mở cài đặt, slider/switch, xoay màn hình giữ bản nháp và mô phỏng vùng bàn phím. Không thấy tràn ngang trang hoặc lỗi JavaScript trong các ca này.
-- Chưa kiểm bàn phím Safari hoặc giao diện trên thiết bị iOS/Android thật. Không gọi provider, thay env, push Git hoặc triển khai AWS trong lượt sửa này.
+- Đã đưa bản web từ `a692323` lên `tts-sydney` tại `ap-southeast-2` bằng AWS CLI. CloudFront hoàn tất làm mới cache, ba URL HTML và bảy tài nguyên đầu vào khớp SHA-256 của bản build. Chromium trên domain triển khai kiểm ba lựa chọn giao diện ở 320, 390 và 430 px trong sáng/tối, cùng luồng xoay màn hình và chọn Joanna với API giả lập. API thật trả HTTP 401 khi thiếu mã demo.
+- Chưa kiểm bàn phím Safari hoặc giao diện trên thiết bị iOS/Android thật. Lượt triển khai chỉ cập nhật web trên S3 và CloudFront, không tạo bản thu.
 
 ## 2026-12-02 — Sửa kính trên iOS và kiểm kết nối Amazon Polly
 
