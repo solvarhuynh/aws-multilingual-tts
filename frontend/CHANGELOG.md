@@ -6,6 +6,7 @@
 - Màn Kết nối tải lại catalog được cả khi máy chủ cho phép truy cập không mã. Launcher phân biệt backend local với chế độ `--api-url` để web và app có thể lấy cùng catalog và lịch sử từ CloudFront.
 - Script cập nhật hosting tải asset trước, sau đó mới thay HTML của màn dọc và màn ngang. Các bundle cũ vẫn phục vụ phiên đang mở trong lúc CloudFront cập nhật.
 - Kiểm local đạt 154 ca web, 113 ca app, 10 ca launcher, app typecheck/lint và export iOS/Android. Bản web production có đủ Vite và Expo. Chromium kiểm kéo công tắc/thanh tốc độ, đổi nguồn giọng và chọn Joanna từ catalog Polly giả lập khi xoay màn hình, ở cả chế độ sáng và tối. Chưa kiểm hiệu ứng kính trên iPhone thật.
+- Đã đưa bản web từ `1192762` lên `tts-sydney` tại `ap-southeast-2`. CloudFront hoàn tất làm mới cache. Ba URL HTML và bảy tài nguyên đầu vào khớp SHA-256 của bản build. Chromium kiểm màn dọc/ngang và chọn Polly với API giả lập ngay trên domain đã triển khai. API thật trả 401 khi thiếu mã demo. Lượt này chưa tạo bản thu Polly mới.
 
 ## 2026-11-29 — Tinh gọn màn soạn và sửa núm kính trên app
 
