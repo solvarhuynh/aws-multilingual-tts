@@ -52,7 +52,7 @@ test-results/
 .idea/
 .DS_Store
 Thumbs.db
-GUIDE.md
+local/
 /frontend/**/references/
 /frontend/**/*.mp4
 /frontend/**/*.MP4
