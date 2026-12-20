@@ -15,7 +15,7 @@ def parse_keys(value):
     return keys
 
 
-def open_request(opener, request, timeout):
+def open_request(opener, request, timeout, reserve_fallback=None):
     """Never send the list of keys over the wire. Only a 429 permits another attempt."""
     url = urlsplit(request.full_url)
     if url.scheme != "https" or url.hostname != GEMINI_HOST or url.port not in (443, None):
@@ -33,5 +33,7 @@ def open_request(opener, request, timeout):
             return opener.open(attempt, timeout=timeout if not index else remaining)
         except HTTPError as error:
             if error.code != 429 or index == len(keys) - 1:
+                raise
+            if deadline - time.monotonic() < 1 or (reserve_fallback and not reserve_fallback()):
                 raise
             error.close()

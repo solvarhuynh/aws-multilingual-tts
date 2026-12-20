@@ -77,7 +77,8 @@ class GeminiTTSProvider(TTSProvider):
                                          data=json.dumps(payload, ensure_ascii=False).encode(),
                                          headers={"Content-Type": "application/json", "x-goog-api-key": key}, method="POST")
         try:
-            with open_request(OPENER, request, timeout=self.timeout) as response:
+            with open_request(OPENER, request, timeout=self.timeout,
+                              reserve_fallback=lambda: reserve_analysis_call(self.daily_limit, "tts-gemini-usage")) as response:
                 raw = response.read(MAX_RESPONSE_BYTES + 1)
             if len(raw) > MAX_RESPONSE_BYTES:
                 raise ValueError("Audio response too large")

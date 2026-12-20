@@ -35,6 +35,15 @@ class GeminiRotationTest(unittest.TestCase):
         self.assertEqual(open_request(opener, request, 5).read(), b'ok')
         self.assertEqual([item.get_header('X-goog-api-key') for item in opener.requests], ['one', 'two'])
 
+    def test_fallback_stops_when_quota_is_exhausted(self):
+        opener = FakeOpener([HTTPError('https://fixture', 429, 'quota', {}, io.BytesIO()) for _ in range(2)])
+        request = Request('https://generativelanguage.googleapis.com/v1beta/interactions',
+                          data=b'{}', headers={'x-goog-api-key': 'one,two,three'})
+        available = iter([True, False])
+        with self.assertRaises(HTTPError):
+            open_request(opener, request, 5, reserve_fallback=lambda: next(available))
+        self.assertEqual([item.get_header('X-goog-api-key') for item in opener.requests], ['one', 'two'])
+
     def test_auth_failure_and_non_gemini_requests_do_not_rotate(self):
         denied = HTTPError('https://fixture', 403, 'auth', {}, io.BytesIO())
         opener = FakeOpener([denied])
