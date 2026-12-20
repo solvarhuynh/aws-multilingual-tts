@@ -167,7 +167,7 @@ class ApiKeyTest(unittest.TestCase):
         }
         environment = {"TTS_API_PARAMETER_NAME": name} if name else {}
         with mock.patch.dict(sys.modules, modules), mock.patch.dict(os.environ, environment, clear=True), \
-                mock.patch.object(common, "_cached_key", None):
+                mock.patch.object(common, "_cached_parameters", {}):
             first = common.read_api_key()
             self.assertEqual(common.read_api_key(), first)
         ssm.get_parameter.assert_called_once_with(Name=name, WithDecryption=True)

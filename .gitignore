@@ -50,6 +50,7 @@ test-results/
 
 # IDE và hệ điều hành
 .idea/
+.vscode/
 .DS_Store
 Thumbs.db
 /local/

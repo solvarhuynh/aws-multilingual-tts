@@ -44,7 +44,7 @@ step_web() {
 step_http() {
   python3 "$ROOT/deployment/scripts/azure.py" sync-token
   DOMAIN=$(stack_output WebDomain) TOKEN=$(cat "$TOKEN_FILE") TTS_SMOKE_SKIP_AI="${TTS_SMOKE_SKIP_AI:-0}" \
-    TTS_SMOKE_CHECK_AUDIO="${1:-0}" python3 - <<'PY'
+    TTS_SMOKE_JOB="${2:-}" TTS_SMOKE_CHECK_AUDIO="${1:-0}" python3 - <<'PY'
 import hashlib
 import json
 import os
@@ -99,10 +99,13 @@ for method, path, body, access, expected in checks:
 if not failed and os.environ["TTS_SMOKE_CHECK_AUDIO"] == "1":
     step = "/history"
     try:
-        request = urllib.request.Request(base + "/history?limit=20", headers={"X-Demo-Token": token})
-        with opener.open(request, timeout=30) as response:
-            items = json.load(response)["items"]
-        job = next((item for item in items if item.get("status") == "DONE"), None)
+        if os.environ["TTS_SMOKE_JOB"]:
+            job = {"jobId": os.environ["TTS_SMOKE_JOB"]}
+        else:
+            request = urllib.request.Request(base + "/history?limit=20", headers={"X-Demo-Token": token})
+            with opener.open(request, timeout=30) as response:
+                items = json.load(response)["items"]
+            job = next((item for item in items if item.get("status") == "DONE"), None)
         if job is None:
             print("SKIP chưa có bản thu hoàn tất để kiểm tra MP3.")
         else:
@@ -137,13 +140,14 @@ case "${1:-}" in
   nhap-key) python3 "$ROOT/deployment/scripts/azure.py" configure --region "${2:-eastasia}" ;;
   web) step_web ;;
   e2e-cf) step_http ;;
-  audio) TTS_SMOKE_SKIP_AI=1 step_http 1 ;;
+  e2e-typo) TTS_SMOKE_SKIP_AI=0 step_http ;;
+  audio) TTS_SMOKE_SKIP_AI=1 step_http 1 "${2:-}" ;;
   ma)
     python3 "$ROOT/deployment/scripts/azure.py" sync-token
     cat "$TOKEN_FILE"
     echo ;;
   *)
-    echo "Cách dùng: bash deployment/scripts/sandbox.sh <deploy|nhap-key [azure-region]|web|e2e-cf|audio|ma>"
+    echo "Cách dùng: bash deployment/scripts/sandbox.sh <deploy|nhap-key [azure-region]|web|e2e-cf|e2e-typo|audio [jobId]|ma>"
     echo "Azure: configure → plan → review → apply → web. deploy chỉ tạo plan, không tự áp dụng."
     exit 1 ;;
 esac

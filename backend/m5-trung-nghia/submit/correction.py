@@ -141,7 +141,7 @@ def _interaction(prompt, cfg, key, schema, max_output_tokens=2048, *, max_respon
         headers["Api-Revision"] = cfg["revision"]
     request = urllib.request.Request(API_URL, data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
                                      headers=headers, method="POST")
-    with open_request(_opener, request, timeout=cfg["timeout"]) as response:
+    with open_request(_opener, request, timeout=cfg["timeout"], reserve_fallback=cfg.get("reserveFallback")) as response:
         raw = response.read(max_response_bytes + 1)
     if len(raw) > max_response_bytes:
         raise UnsafeSuggestion("Response too large")
@@ -181,13 +181,13 @@ def reviewable_suggestion(text, result, max_changes):
 
 
 def suggest(text, lang, cfg):
-    """One bounded Gemini call per request; caller turns any failure into skipped."""
+    """Reserve quota for each Gemini attempt; caller turns any failure into skipped."""
     key = _read_key(cfg["name"])
     if not _reserve_call(cfg["dailyCalls"]):
         raise CallLimitReached("Daily correction limit reached")
     started = time.monotonic()
     try:
-        result = _provider(text, lang, cfg, key)
+        result = _provider(text, lang, {**cfg, "reserveFallback": lambda: _reserve_call(cfg["dailyCalls"])}, key)
     except Exception:
         log_json(module="M5", operation="gemini_correction_provider", status="FAILED",
                  durationMs=int((time.monotonic() - started) * 1000))

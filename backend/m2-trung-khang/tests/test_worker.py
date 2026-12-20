@@ -127,7 +127,7 @@ class WorkerTest(unittest.TestCase):
                    "botocore.exceptions": mock.Mock(ClientError=type("ClientError", (Exception,), {}), BotoCoreError=OSError)}
         with mock.patch.dict(sys.modules, modules), mock.patch.dict(os.environ, {
             "TTS_API_PARAMETER_NAME": "/tts/dev/azure-speech", "AZURE_SPEECH_REGION": "eastasia",
-        }), mock.patch("registry.load_registry", return_value=registry), mock.patch.object(common, "_cached_key", None), \
+        }), mock.patch("registry.load_registry", return_value=registry), mock.patch.object(common, "_cached_parameters", {}), \
                 mock.patch.object(OPENER, "open", return_value=response) as request:
             self.assertEqual(app.handler(EVENT, Context())["status"], "DONE")
             self.assertEqual(app.handler(EVENT, Context())["status"], "SKIPPED")

@@ -125,7 +125,7 @@ Giữ tám public paths ban đầu (gồm `/text/translate` từ M5 `3f87586`, m
 | GET | `/stats` | M5, MR |
 
 - Job mới: HTTP `202`, xử lý async; `PENDING → PROCESSING → DONE | FAILED`. Error JSON: `{"error":{"code":"...","message":"..."}}`. Đọc chi tiết replay, paging, lỗi và schema trong [CONVENTIONS.md](docs/CONVENTIONS.md).
-- Scope do router gán `demo` hoặc `member-m1` đến `member-m5` theo mã đã xác thực (xem docs/VAN-DAP.md); không nhận userId/scope, bucket hoặc ARN từ client. Auth `X-Demo-Token` là demo có giới hạn, không phân quyền nhiều tài khoản.
+- Scope do router gán `demo` hoặc `member-m1` đến `member-m5` theo mã đã xác thực (xem docs/REPORT.md); không nhận userId/scope, bucket hoặc ARN từ client. Auth `X-Demo-Token` là demo có giới hạn, không phân quyền nhiều tài khoản.
 - Jobs/audio/web là ba bucket riêng. Jobs là JSON từng job; S3 không có DB transaction, query index hoặc TTL chính xác theo giây. Không persist presigned URL trong metadata.
 - Giữ `JOBS_BUCKET`, `JOBS_PREFIX`, `AUDIO_BUCKET`, `SYNTH_FUNCTION_NAME`, `TTS_API_PARAMETER_NAME`; root SAM truyền từ Parameters/Outputs. Kiểm giá trị thực sau mỗi lab.
 - S3 conditional write bằng ETag/CAS, lease và retry có giới hạn. Không hứa exactly-once provider billing; crash giữa create/invoke hoặc provider/store cần reconciliation của owner.

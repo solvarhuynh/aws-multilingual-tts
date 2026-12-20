@@ -131,7 +131,7 @@ class AzureTest(unittest.TestCase):
         modules = {"boto3": mock.Mock(**{"client.return_value": ssm}),
                    "botocore.exceptions": mock.Mock(ClientError=type("ClientError", (Exception,), {}), BotoCoreError=OSError)}
         with mock.patch.dict(sys.modules, modules), mock.patch.dict(os.environ, {"TTS_API_PARAMETER_NAME": "/one"}), \
-                mock.patch.object(common, "_cached_key", None), mock.patch.object(common.time, "monotonic", return_value=100) as clock:
+                mock.patch.object(common, "_cached_parameters", {}), mock.patch.object(common.time, "monotonic", return_value=100) as clock:
             self.assertEqual(common.read_api_key(), "first")
             self.assertEqual(common.read_api_key(), "first")
             clock.return_value = 161
@@ -251,6 +251,8 @@ class AzureRegistryTest(unittest.TestCase):
                 if command == ("cloudformation", "describe-stacks"):
                     return {"Stacks": [{"StackId": "stack-id", "StackStatus": "CREATE_COMPLETE", "Parameters": [
                         {"ParameterKey": "DemoToken", "ParameterValue": "****"},
+                        {"ParameterKey": "MemberAccess", "ParameterValue": "****"},
+                        {"ParameterKey": "GeminiEmotionEnabled", "ParameterValue": "true"},
                         {"ParameterKey": "AllowedOrigin", "ParameterValue": "https://old.example"},
                         {"ParameterKey": "DailyCharLimit", "ParameterValue": "6000"},
                         {"ParameterKey": "TtsApiParameterName", "ParameterValue": "/old"},
@@ -274,6 +276,10 @@ class AzureRegistryTest(unittest.TestCase):
             creation = next(options["payload"] for args, options in calls if args[:2] == ("cloudformation", "create-change-set"))
             parameters = {p["ParameterKey"]: p for p in creation["Parameters"]}
             self.assertTrue(parameters["DemoToken"]["UsePreviousValue"])
+            self.assertTrue(parameters["MemberAccess"]["UsePreviousValue"])
+            self.assertTrue(parameters["GeminiEmotionEnabled"]["UsePreviousValue"])
+            package = next(args for args, _ in calls if args[:2] == ("cloudformation", "package"))
+            self.assertRegex(package[package.index("--s3-prefix") + 1], r"^releases/[0-9a-f]{64}$")
             self.assertTrue(parameters["AllowedOrigin"]["UsePreviousValue"])
             self.assertTrue(parameters["DailyCharLimit"]["UsePreviousValue"])
             plans = [options["payload"] for args, options in calls if args[:2] == ("cloudformation", "create-change-set")]

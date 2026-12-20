@@ -1,6 +1,7 @@
 import type { StoryPlan, StoryProgress } from '../../../shared/story';
 import { expressionName } from '../../../shared/expression';
 import { languageNames } from '../../../shared/languages';
+import { providerName } from '../../../shared/voices';
 import { Icon } from './ui';
 import { useEffect, useState } from 'react';
 
@@ -48,7 +49,7 @@ export default function StoryRunProgress({ plan, progress, plans, voiceLabel, bu
   const providerQuotaFailed = progress.items.some(item => item.errorCode === 'GEMINI_TTS_QUOTA');
   return <div className="story-run-panel">
     <div className="story-plan-brief"><strong>{plan.total} đoạn · {plan.totalChars.toLocaleString('vi-VN')} ký tự</strong>
-      <span>{plan.provider === 'gemini' ? 'Gemini TTS' : 'Azure Speech'} · {voiceLabel}</span>
+      <span>{providerName(plan.provider)} · {voiceLabel}</span>
       <details className="story-plan-details"><summary>Chi tiết giọng và bản dịch</summary>
         <p>{plan.translateTo ? `${languageNames[plan.language] || plan.language} → ${languageNames[plan.translateTo] || plan.translateTo}`
           : languageNames[plan.language] || plan.language} · tốc độ {plan.speed}× · {expressionName(plan.style)} · cường độ {plan.styleIntensity}×</p>
@@ -60,7 +61,7 @@ export default function StoryRunProgress({ plan, progress, plans, voiceLabel, bu
     </div>}
     {plans.length > 1 && <details className="story-saved-plans"><summary>Các lần tạo trước ({plans.length})</summary>
       <select aria-label="Chọn lần tạo audio" value={plan.planId} disabled={busy} onChange={event => onSelectPlan(event.target.value)}>
-        {plans.map(item => <option key={item.planId} value={item.planId}>{planDate(item.createdAt)} · {item.provider} · {item.total} đoạn</option>)}
+        {plans.map(item => <option key={item.planId} value={item.planId}>{planDate(item.createdAt)} · {providerName(item.provider)} · {item.total} đoạn</option>)}
       </select></details>}
     <div className="story-run-state">
       <div className="story-run-heading"><span className={`story-status story-status-${progress.status.toLowerCase()}`}>

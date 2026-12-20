@@ -1,6 +1,6 @@
 # Triển khai và nghiệm thu AWS Sydney
 
-Bản cập nhật ngày 28/11/2026 đưa ba dịch vụ bắt buộc của đề bài vào stack `tts-sydney`. Đợt cập nhật đã ghi nhận stack `UPDATE_COMPLETE`, API Gateway và CloudFront trả catalog Azure/Polly, bảng DynamoDB `ACTIVE`. Nhóm còn cần tạo và nghe một bản thu Polly mới, sau đó đối chiếu item DynamoDB và MP3 trong S3. [Bằng chứng triển khai](../frontend/CHANGELOG.md#2026-11-28--triển-khai-bản-liquid-glass-lên-sydney) · [Dự toán chi phí](AWS-COST-ESTIMATE.md) · [Các bước nghiệm thu](#4-nghiệm-thu-và-chia-việc)
+Bản cập nhật ngày 28/11/2026 đưa ba dịch vụ bắt buộc của đề bài vào stack `tts-sydney`. Đợt cập nhật đã ghi nhận stack `UPDATE_COMPLETE`, API Gateway và CloudFront trả catalog Azure/Polly, bảng DynamoDB `ACTIVE`. Nhóm còn cần tạo và nghe một bản thu Polly mới, sau đó đối chiếu item DynamoDB và MP3 trong S3. [Bằng chứng triển khai](../frontend/CHANGELOG.md#2026-11-28--triển-khai-bản-liquid-glass-lên-sydney) · [Dự toán chi phí](REPORT.md#chi-phi) · [Các bước nghiệm thu](#4-nghiệm-thu-và-chia-việc)
 
 ## 1. Luồng chạy và các phần đã đổi
 
@@ -18,7 +18,7 @@ Web hoặc app → CloudFront → API Gateway HTTP API → Lambda router
 | Điều phối | Submit giữ HTTP `202`, chạy worker bất đồng bộ và giữ giới hạn ký tự hiện có. Lịch sử và thống kê đọc chung hai nơi lưu. | M5 |
 | Phát và hosting | MP3 vẫn ở S3 private. API tạo URL có thời hạn khi đọc job. Web và app gửi `provider: "polly"` khi người dùng chọn Amazon Polly. | M4 |
 
-Polly có danh sách giọng theo engine và vùng. Bản này chọn Standard ở Sydney. Nguồn đọc Polly hỗ trợ tốc độ, dùng sắc thái tự nhiên. Audio Truyện cho chọn cả Polly khi catalog cung cấp giọng phù hợp. Xem [nghiệm thu và quyền từng thành viên](VAN-DAP.md). [Giọng Standard và vùng hỗ trợ](https://docs.aws.amazon.com/polly/latest/dg/standard-voices.html) · [Giới hạn SynthesizeSpeech](https://docs.aws.amazon.com/polly/latest/APIReference/API_SynthesizeSpeech.html)
+Polly có danh sách giọng theo engine và vùng. Bản này chọn Standard ở Sydney. Nguồn đọc Polly hỗ trợ tốc độ, dùng sắc thái tự nhiên. Audio Truyện cho chọn cả Polly khi catalog cung cấp giọng phù hợp. Xem [nghiệm thu và quyền từng thành viên](REPORT.md). [Giọng Standard và vùng hỗ trợ](https://docs.aws.amazon.com/polly/latest/dg/standard-voices.html) · [Giới hạn SynthesizeSpeech](https://docs.aws.amazon.com/polly/latest/APIReference/API_SynthesizeSpeech.html)
 
 CloudFront tiếp tục đưa dịch, OCR, thống kê, Audio Truyện và hồ sơ giọng qua Lambda Function URL có OAC. Azure Speech là nguồn mặc định. Các key Azure và Gemini vẫn đọc từ SSM phía backend. Bản cập nhật giữ mã demo và tham số nguồn giọng của stack hiện có. AWS Academy vẫn dùng cấu hình `us-east-1`, S3 JSON và role của Lab. `EnableAwsServices` mặc định `false`.
 
@@ -89,6 +89,21 @@ python3 deployment/scripts/azure.py configure --region eastasia
 
 ## 3. Áp dụng thay đổi
 
+### Cập nhật đầy đủ tính năng, trừ Voice Clone
+
+Trên stack Sydney hiện hữu, dùng cùng checkout sạch cho cả backend và web. Bỏ biến TTS_MEMBER_ACCESS nếu muốn giữ quyền hiện tại. Chạy `python3 deployment/scripts/azure.py sync-token` để khôi phục mã từ Lambda, sau đó `python3 deployment/scripts/azure.py restore-azure` để lấy catalog từ key Speech đang dùng. Không in mã vào log. Khi cập nhật, DemoToken dùng UsePreviousValue. Kiểm tra vùng và tên tham số trong ~/.tts-sydney-ACCOUNT_ID/.tts-translator.json vì tệp này có thể ghi đè cấu hình Translator hiện tại.
+
+Nếu thiếu cấu hình, dùng `configure --region eastasia` và `configure-translator --region eastasia` với vùng thật của từng resource. Lệnh `python3 deployment/scripts/azure.py configure-gemini` ghi đè SecureString ngay khi nhập 1–5 key cách nhau bằng dấu phẩy. Bản Lambda cũ chỉ hiểu một key cần được cập nhật trước khi lưu danh sách. Chuyển key chỉ xảy ra khi HTTP 429, còn thời gian và hạn mức. Mỗi lượt thử tiêu tốn một lượt hạn mức ứng dụng. Giữ model văn bản/OCR đã kiểm nếu khác ví dụ dưới đây. TTS cố định gemini-3.8-flash-tts. Quyền truy cập từng model cần kiểm trên dự án Gemini.
+
+```bash
+python3 deployment/scripts/azure.py plan --enable-aws-services --voice-clone false \
+  --gemini-parameter /tts/sydney/gemini --gemini-typo true --gemini-translation true \
+  --gemini-emotion true --gemini-ocr true --gemini-tts true \
+  --gemini-model gemini-3.6-flash --ocr-model gemini-3.5-flash-lite
+```
+
+Đây là phương án thay cho lệnh plan tối thiểu dưới đây. Khi tắt VieNeu, template tạm bỏ VoiceCloneLayer và bỏ qua model. Nếu stack đang bật VieNeu, cần xem tác động tắt trước khi áp dụng. Artifact có tiền tố releases/ theo mã băm nguồn. Tạo plan mới nếu thay đổi source. Sau khi duyệt, chạy apply và web như bên dưới. Không chạy lại plan tối thiểu trước apply.
+
 ### Cập nhật backend trước
 
 Chọn một lúc không có job đang xử lý. Lập changeset, xem dòng thay đổi ở từng nested stack, rồi thực thi sau khi xác nhận tài nguyên và tài khoản đúng. `plan` chuẩn bị gói triển khai và changeset. `apply` là bước bắt đầu thay đổi stack.
@@ -116,6 +131,8 @@ Khi bản web đã sẵn sàng, build và upload từ **cùng bản mã có ph�
 ```bash
 bash deployment/scripts/sandbox.sh web
 bash deployment/scripts/demo.sh --check
+# Khi có cấu hình Gemini, kiểm riêng hai câu Việt và Anh có thể phát sinh phí
+bash deployment/scripts/sandbox.sh e2e-typo
 ```
 
 ### Cập nhật backend và web cùng một lượt
@@ -164,10 +181,10 @@ TTS_AUDIO_KEY="audio/demo/$TTS_JOB_ID.mp3"
 aws s3api head-object --bucket "$TTS_AUDIO_BUCKET" --key "$TTS_AUDIO_KEY" \
   --query '{Type:ContentType,Bytes:ContentLength}' --output table
 
-bash deployment/scripts/sandbox.sh audio
+bash deployment/scripts/sandbox.sh audio "$TTS_JOB_ID"
 ```
 
-`PASS MP3 Range HTTP 206` xác nhận API cấp link phát có hỗ trợ tải từng phần cho một bản thu hoàn tất. Lượt này cần kết hợp với nghe trực tiếp bản Polly và đối chiếu đúng jobId ở DynamoDB. Nếu trả `SKIP`, tạo bản mẫu và đợi `DONE` rồi chạy lại. Sau khi ghi bằng chứng, có thể xóa **bản mẫu vừa tạo** qua lịch sử để kiểm dọn item DynamoDB và MP3.
+`PASS MP3 Range HTTP 206` xác nhận API cấp link phát có hỗ trợ tải từng phần cho đúng bản thu đã chỉ định. Nếu bỏ jobId, script chọn bản DONE trong 20 mục gần nhất. Lượt này cần kết hợp với nghe trực tiếp bản Polly và đối chiếu đúng jobId ở DynamoDB. Nếu trả `SKIP`, tạo bản mẫu và đợi `DONE` rồi chạy lại. Sau khi ghi bằng chứng, có thể xóa **bản mẫu vừa tạo** qua lịch sử để kiểm dọn item DynamoDB và MP3.
 
 ## 5. Khi có lỗi hoặc cập nhật lần sau
 

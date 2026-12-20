@@ -13,7 +13,7 @@
 - Giữ thanh điều hướng kính nổi và nút thêm trên app, dùng công tắc hệ thống trên iOS. Thanh bên web giữ hai trạng thái thu và mở. Thử bấm xen kẽ 8 lần cách nhau 75 ms trên Chromium ở 1280 × 720, cả chế độ thường và giảm chuyển động. Cả hai lần đều trở lại đúng trạng thái, không kẹt chuyển cảnh hay báo lỗi JavaScript.
 - Thêm nghe thử bằng giọng đã chọn, Polly cho Audio Truyện và duyệt chính tả trước khi dịch. Kiểm thử chia sẻ dữ liệu giữa web và app theo mã thành viên bằng API mô phỏng.
 - `locally tested` với unittest M1/M2/M3/M5 và deployment/local (440 ca), `npm --prefix frontend/web run test:ui` (155 ca), `npm --prefix frontend/app test` (117 ca). Build web, typecheck, lint app, export iOS/Android và cfn-lint đều đạt. Chưa kiểm trên thiết bị thật.
-- Đã đọc cấu hình Sydney qua AWS CLI. Các thay đổi ở trên chưa deploy. Xem [kết quả đối chiếu](../docs/VAN-DAP.md#7-đối-chiếu-sydney).
+- Đã đọc cấu hình Sydney qua AWS CLI. Các thay đổi ở trên chưa deploy. Xem [kết quả đối chiếu](../docs/REPORT.md#7-đối-chiếu-sydney).
 
 ## 2026-12-20 - Đồng bộ giao diện app và web theo mẫu SeamNest
 
@@ -868,3 +868,8 @@ Người dùng yêu cầu rà soát toàn bộ thay đổi, khôi phục hình A
 - Khi worker trả `GEMINI_TTS_QUOTA`, tiến độ giờ nhận diện run đã dừng dù trạng thái cũ còn `RUNNING`; giao diện không còn hiện nút Tạm dừng sai. Không tự retry job khi provider báo quota.
 - Web/app giải thích đây là giới hạn/quota Gemini, không phải nội dung truyện sai; cho phép thử lại đoạn đó theo thao tác người dùng khi quota được khôi phục, hoặc tạo kế hoạch mới bằng Azure Speech. Ước tính quota nội bộ không bảo đảm Google còn quota thực tế.
 - Kiểm tra local: M5 176/176, web UI 139/139, app 109/109 đạt; web production build và app typecheck đạt. Không gọi Gemini/AWS, không deploy/commit/push.
+
+
+## Chuẩn bị cập nhật Sydney đợt 1
+
+Hiển thị đúng tên Amazon Polly trên tiến trình và danh sách kế hoạch Audio Truyện. Kiểm cục bộ `npm --prefix frontend/web run test:ui` đạt 155 ca và `npm --prefix frontend/web run build` thành công. Chưa upload CloudFront hoặc nghe bản thu thật.

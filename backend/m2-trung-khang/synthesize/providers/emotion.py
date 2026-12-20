@@ -32,7 +32,8 @@ def detect_style(text, styles, timeout):
         request = urllib.request.Request("https://generativelanguage.googleapis.com/v1beta/interactions",
                                          data=json.dumps(payload, ensure_ascii=False).encode(),
                                          headers={"Content-Type": "application/json", "x-goog-api-key": key}, method="POST")
-        with open_request(OPENER, request, timeout=min(15, timeout)) as response:
+        with open_request(OPENER, request, timeout=min(15, timeout),
+                          reserve_fallback=lambda: reserve_analysis_call(limit)) as response:
             raw = response.read(8193)
         if len(raw) > 8192:
             raise ValueError("Response too large")

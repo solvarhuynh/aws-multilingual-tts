@@ -1,0 +1,1326 @@
+{
+    "GroupDefinitions": [
+        {
+            "Type": "DIMENSION",
+            "Key": "SERVICE",
+            "Region": "Sydney - ap-southeast-2",
+            "Estimated": false
+        }
+    ],
+    "ResultsByTime": [
+        {
+            "TimePeriod": {
+                "Start": "2026-12-01",
+                "End": "2026-12-02"
+            },
+            "Total": {},
+            "Groups": [
+                {
+                    "Keys": [
+                        "Amazon API Gateway"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0011565057",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon CloudFront"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0095126636",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Azure Speech"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.2178110102",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Azure Translator"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.2105383794",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Google Gemini API"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0998762665",
+                            "Unit": "USD"
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "TimePeriod": {
+                "Start": "2026-12-02",
+                "End": "2026-12-03"
+            },
+            "Total": {},
+            "Groups": [
+                {
+                    "Keys": [
+                        "Amazon API Gateway"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0010860316",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon CloudFront"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0062982984",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Azure Speech"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.1427089347",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Azure Translator"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.1733218286",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Google Gemini API"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0900534345",
+                            "Unit": "USD"
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "TimePeriod": {
+                "Start": "2026-12-03",
+                "End": "2026-12-04"
+            },
+            "Total": {},
+            "Groups": [
+                {
+                    "Keys": [
+                        "Amazon API Gateway"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0009545055",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon CloudFront"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0066211447",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Azure Speech"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.1494632464",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Azure Translator"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.1631918016",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Google Gemini API"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0789025449",
+                            "Unit": "USD"
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "TimePeriod": {
+                "Start": "2026-12-04",
+                "End": "2026-12-05"
+            },
+            "Total": {},
+            "Groups": [
+                {
+                    "Keys": [
+                        "Amazon API Gateway"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0012174981",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon CloudFront"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.010308135",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Azure Speech"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.2530799494",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Azure Translator"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.1838242731",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Google Gemini API"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.1080496993",
+                            "Unit": "USD"
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "TimePeriod": {
+                "Start": "2026-12-05",
+                "End": "2026-12-06"
+            },
+            "Total": {},
+            "Groups": [
+                {
+                    "Keys": [
+                        "Amazon API Gateway"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0003514715",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon CloudFront"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0028027581",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon Simple Notification Service"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.000002",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Azure Speech"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.056653099",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Azure Translator"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0529550069",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Google Gemini API"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0303112676",
+                            "Unit": "USD"
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "TimePeriod": {
+                "Start": "2026-12-06",
+                "End": "2026-12-07"
+            },
+            "Total": {},
+            "Groups": [
+                {
+                    "Keys": [
+                        "Amazon API Gateway"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0004340193",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon CloudFront"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0031356174",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Azure Speech"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0939683042",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Azure Translator"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0697870287",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Google Gemini API"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0362601713",
+                            "Unit": "USD"
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "TimePeriod": {
+                "Start": "2026-12-07",
+                "End": "2026-12-08"
+            },
+            "Total": {},
+            "Groups": [
+                {
+                    "Keys": [
+                        "Amazon API Gateway"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.00105383",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon CloudFront"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.009332756",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Azure Speech"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.2145764766",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Azure Translator"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.2093833024",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Google Gemini API"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.1001681394",
+                            "Unit": "USD"
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "TimePeriod": {
+                "Start": "2026-12-08",
+                "End": "2026-12-09"
+            },
+            "Total": {},
+            "Groups": [
+                {
+                    "Keys": [
+                        "Amazon API Gateway"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0012154145",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon CloudFront"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0073749142",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Azure Speech"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.208393532",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Azure Translator"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.1692875398",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Google Gemini API"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0825713468",
+                            "Unit": "USD"
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "TimePeriod": {
+                "Start": "2026-12-09",
+                "End": "2026-12-10"
+            },
+            "Total": {},
+            "Groups": [
+                {
+                    "Keys": [
+                        "Amazon API Gateway"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0008645887",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon CloudFront"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0069242919",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Azure Speech"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.126177604",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Azure Translator"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.136667071",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Google Gemini API"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0717012377",
+                            "Unit": "USD"
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "TimePeriod": {
+                "Start": "2026-12-10",
+                "End": "2026-12-11"
+            },
+            "Total": {},
+            "Groups": [
+                {
+                    "Keys": [
+                        "Amazon API Gateway"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0012808128",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon CloudFront"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0098223706",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Azure Speech"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.1976915936",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Azure Translator"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.1921748517",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Google Gemini API"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.088925801",
+                            "Unit": "USD"
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "TimePeriod": {
+                "Start": "2026-12-11",
+                "End": "2026-12-12"
+            },
+            "Total": {},
+            "Groups": [
+                {
+                    "Keys": [
+                        "Amazon API Gateway"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0009772399",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon CloudFront"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0085781595",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Azure Speech"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.1956214957",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Azure Translator"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.2002431777",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Google Gemini API"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0819969071",
+                            "Unit": "USD"
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "TimePeriod": {
+                "Start": "2026-12-12",
+                "End": "2026-12-13"
+            },
+            "Total": {},
+            "Groups": [
+                {
+                    "Keys": [
+                        "Amazon API Gateway"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0006718001",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon CloudFront"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0049255629",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon Simple Notification Service"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0000015",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Azure Speech"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0885009838",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Azure Translator"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0871035487",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Google Gemini API"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.047204204",
+                            "Unit": "USD"
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "TimePeriod": {
+                "Start": "2026-12-13",
+                "End": "2026-12-14"
+            },
+            "Total": {},
+            "Groups": [
+                {
+                    "Keys": [
+                        "Amazon API Gateway"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0004133157",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon CloudFront"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0025968707",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Azure Speech"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0560480491",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Azure Translator"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.053774002",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Google Gemini API"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0257057308",
+                            "Unit": "USD"
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "TimePeriod": {
+                "Start": "2026-12-14",
+                "End": "2026-12-15"
+            },
+            "Total": {},
+            "Groups": [
+                {
+                    "Keys": [
+                        "Amazon API Gateway"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0015286643",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon CloudFront"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0093056217",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Azure Speech"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.2067680207",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Azure Translator"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.247402105",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Google Gemini API"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.1150504913",
+                            "Unit": "USD"
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "TimePeriod": {
+                "Start": "2026-12-15",
+                "End": "2026-12-16"
+            },
+            "Total": {},
+            "Groups": [
+                {
+                    "Keys": [
+                        "Amazon API Gateway"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0009649394",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon CloudFront"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0063549864",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Azure Speech"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.1639001139",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Azure Translator"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.1263324209",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Google Gemini API"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0615157226",
+                            "Unit": "USD"
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "TimePeriod": {
+                "Start": "2026-12-16",
+                "End": "2026-12-17"
+            },
+            "Total": {},
+            "Groups": [
+                {
+                    "Keys": [
+                        "Amazon API Gateway"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0014690405",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon CloudFront"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0101504903",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Azure Speech"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.2470301535",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Azure Translator"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.1917720681",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Google Gemini API"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0893152656",
+                            "Unit": "USD"
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "TimePeriod": {
+                "Start": "2026-12-17",
+                "End": "2026-12-18"
+            },
+            "Total": {},
+            "Groups": [
+                {
+                    "Keys": [
+                        "Amazon API Gateway"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0009874448",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon CloudFront"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.008654541",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Azure Speech"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.2093163411",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Azure Translator"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.1546045135",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Google Gemini API"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0787539015",
+                            "Unit": "USD"
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "TimePeriod": {
+                "Start": "2026-12-18",
+                "End": "2026-12-19"
+            },
+            "Total": {},
+            "Groups": [
+                {
+                    "Keys": [
+                        "Amazon API Gateway"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0013289055",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon CloudFront"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0092480681",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon Simple Notification Service"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0000015",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Azure Speech"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.2388543958",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Azure Translator"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.2453056772",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Google Gemini API"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0925754566",
+                            "Unit": "USD"
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "TimePeriod": {
+                "Start": "2026-12-19",
+                "End": "2026-12-20"
+            },
+            "Total": {},
+            "Groups": [
+                {
+                    "Keys": [
+                        "Amazon API Gateway"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0003563213",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon CloudFront"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.003295527",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Azure Speech"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.068901164",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Azure Translator"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0601743423",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Google Gemini API"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.035648494",
+                            "Unit": "USD"
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "TimePeriod": {
+                "Start": "2026-12-20",
+                "End": "2026-12-21"
+            },
+            "Total": {},
+            "Groups": [
+                {
+                    "Keys": [
+                        "Amazon API Gateway"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0004876508",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon CloudFront"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0027572225",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Azure Speech"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0645355323",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Azure Translator"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0721570614",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Google Gemini API"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0354139175",
+                            "Unit": "USD"
+                        }
+                    }
+                }
+            ]
+        }
+    ],
+    "DimensionValueAttributes": []
+}

@@ -61,7 +61,8 @@ def recognize(encoded, mime, cfg):
     result = correction._interaction([
         {"type": "text", "text": PROMPT},
         {"type": "image", "data": encoded, "mime_type": mime, "resolution": "high"}],
-        cfg, key, SCHEMA, max_output_tokens=16384, max_response_bytes=128 * 1024)
+        {**cfg, "reserveFallback": lambda: correction._reserve_call(cfg["dailyCalls"], prefix="ocr-usage")},
+        key, SCHEMA, max_output_tokens=16384, max_response_bytes=128 * 1024)
     if not isinstance(result, dict) or set(result) != {"text", "warnings", "unclear"}:
         raise ValueError("Invalid document output")
     text, warnings, unclear = result["text"], result["warnings"], result["unclear"]
