@@ -61,7 +61,7 @@ Chi tiết thao tác và giới hạn tại [hướng dẫn frontend](frontend/R
 | Thành phần | AWS Academy | AWS cá nhân Sydney khi bật `EnableAwsServices` |
 |---|---|---|
 | Web | CloudFront và S3 private | CloudFront và S3 private |
-| API | CloudFront → Lambda Function URL | CloudFront → API Gateway HTTP API cho tạo giọng, catalog và lịch sử. Các route mở rộng tiếp tục dùng Function URL. |
+| API | CloudFront → Lambda Function URL | CloudFront → API Gateway HTTP API cho toàn bộ route, gồm tạo giọng, tài liệu, hồ sơ giọng và Audio Truyện. |
 | Tổng hợp MP3 | Lambda worker → Azure Speech | Lambda worker → Azure Speech hoặc Amazon Polly Standard. Gemini TTS bật riêng ở cả hai môi trường. |
 | Metadata | S3 JSON | DynamoDB cho job mới và S3 cho job cũ |
 | Tệp âm thanh | S3 private, phát qua URL có thời hạn | S3 private, phát qua URL có thời hạn |
@@ -70,7 +70,7 @@ Web/app gửi văn bản và giọng đã chọn tới API. API trả `202`, wor
 
 ## Triển khai
 
-[Vấn đáp và kiểm tra trước buổi demo](docs/REPORT.md)
+[Vấn đáp và kiểm tra trước buổi demo](docs/VAN-DAP.md)
 
 - **AWS cá nhân Sydney** (`ap-southeast-2`, stack `tts-sydney`). Xem cách chuẩn bị CloudShell, review changeset, nâng cấp stack hiện có và nghiệm thu Polly/DynamoDB. [Hướng dẫn Sydney](docs/AWS-SYDNEY.md) · [Dự toán chi phí](docs/REPORT.md#chi-phi)
 - **AWS Academy** (`us-east-1`, stack `tts-dev`). Xem cách tạo Speech/Translator resource, lưu key, áp dụng changeset và đưa web lên CloudFront. [Hướng dẫn Azure và AWS Academy](docs/AZURE-SPEECH.md)
@@ -129,5 +129,6 @@ Khi thay đổi route, asset hoặc cấu hình Expo, chạy `npx expo export --
 - Phụ thuộc, cấu hình định tuyến và mô hình triển khai. [Kiến trúc](docs/ARCHITECTURE.md)
 - Endpoint, dữ liệu, auth, giới hạn, lỗi và retry. [Hợp đồng API](docs/CONVENTIONS.md)
 - Dữ liệu chi phí, phương pháp dự toán và cách đối chiếu Billing. [Chi phí vận hành](docs/REPORT.md#chi-phi)
-- Khung báo cáo, vấn đáp và bằng chứng nghiệm thu. [Báo cáo và vấn đáp](docs/REPORT.md)
+- Khung báo cáo, tiêu chí nghiệm thu và chi phí vận hành. [Báo cáo](docs/REPORT.md)
+- Ý chính ôn tập, câu hỏi và câu trả lời, bảng kiểm demo. [Vấn đáp](docs/VAN-DAP.md)
 - Giấy phép của mã nguồn và tài nguyên. [App](frontend/app/LICENSE) · [Thư viện app](frontend/app/licenses/) · [Thư viện web](frontend/web/public/licenses/) · [Font](frontend/web/public/fonts/OFL.txt)

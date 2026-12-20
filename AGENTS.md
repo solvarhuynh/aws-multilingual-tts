@@ -32,6 +32,7 @@ Mỗi thư mục thành viên có `README.md`, `CHANGELOG.md`, code theo chức 
 - `deployment/scripts/azure.py`: quy trình configure/plan/apply/status dùng chung; M1 phối hợp M2 về provider và M4 về hosting.
 - `deployment/scripts/sandbox.sh`: upload/smoke HTTP/mã demo, M4 phối hợp M1.
 - `docs/`: giữ kiến trúc, hợp đồng API, hướng dẫn triển khai Azure/Sydney và khung báo cáo dùng chung.
+- `docs/VAN-DAP.md`: sổ tay ôn vấn đáp, giữ các câu hỏi và ý chính ngắn gọn của người dùng; bổ sung câu trả lời và nội dung liên quan, không xóa hoặc gộp mất file khi dọn tài liệu.
 - `backend/m1-minh-ly/reference/`: ma trận quyền, runbook kiểm quyền và quyết định EC2 cũ, do M1 quản lý.
 
 Không tạo lại `docs/tasks/`, `logs/`, `release/`, patch triển khai hay bản sao backend trong frontend. Nhiệm vụ cập nhật ngay trong README của owner; lịch sử cập nhật trong CHANGELOG của owner. Giữ các thông báo bản quyền trong `licenses/`, font và `LICENSE`.
@@ -125,7 +126,7 @@ Giữ tám public paths ban đầu (gồm `/text/translate` từ M5 `3f87586`, m
 | GET | `/stats` | M5, MR |
 
 - Job mới: HTTP `202`, xử lý async; `PENDING → PROCESSING → DONE | FAILED`. Error JSON: `{"error":{"code":"...","message":"..."}}`. Đọc chi tiết replay, paging, lỗi và schema trong [CONVENTIONS.md](docs/CONVENTIONS.md).
-- Scope do router gán `demo` hoặc `member-m1` đến `member-m5` theo mã đã xác thực (xem docs/REPORT.md); không nhận userId/scope, bucket hoặc ARN từ client. Auth `X-Demo-Token` là demo có giới hạn, không phân quyền nhiều tài khoản.
+- Scope do router gán `demo` hoặc `member-m1` đến `member-m5` theo mã đã xác thực (xem docs/VAN-DAP.md); không nhận userId/scope, bucket hoặc ARN từ client. Auth `X-Demo-Token` là demo có giới hạn, không phân quyền nhiều tài khoản.
 - Jobs/audio/web là ba bucket riêng. Jobs là JSON từng job; S3 không có DB transaction, query index hoặc TTL chính xác theo giây. Không persist presigned URL trong metadata.
 - Giữ `JOBS_BUCKET`, `JOBS_PREFIX`, `AUDIO_BUCKET`, `SYNTH_FUNCTION_NAME`, `TTS_API_PARAMETER_NAME`; root SAM truyền từ Parameters/Outputs. Kiểm giá trị thực sau mỗi lab.
 - S3 conditional write bằng ETag/CAS, lease và retry có giới hạn. Không hứa exactly-once provider billing; crash giữa create/invoke hoặc provider/store cần reconciliation của owner.
