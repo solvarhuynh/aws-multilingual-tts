@@ -78,7 +78,7 @@ Parameters:
     AllowedPattern: '(?!.*[.][.])[A-Za-z0-9/_.-]+'
   VoiceCloneMemoryMb:
     Type: Number
-    Default: 3072
+    Default: 3008
     MinValue: 2048
     MaxValue: 10240
   TranslatorApiParameterName:

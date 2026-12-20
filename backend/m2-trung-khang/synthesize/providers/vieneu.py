@@ -3,6 +3,7 @@
 from voice_runtime import install, sha256
 import os
 import tempfile
+import traceback
 from pathlib import Path
 
 from .base import PermanentProviderError
@@ -53,8 +54,21 @@ def _model():
     global _MODEL
     if _MODEL is None:
         model_dir = _fetch_model()
-        from vieneu import Vieneu
-        _MODEL = Vieneu(backend="onnx", precision="int8", threads=4,
+        from vieneu.v3turbo import V3TurboVieNeuTTS
+
+        class LambdaVieNeu(V3TurboVieNeuTTS):
+            @staticmethod
+            def _preclean_reference_audio(ref_audio, **kwargs):
+                # The SDK defaults to Path.home(), which is read-only in Lambda.
+                with tempfile.NamedTemporaryFile(prefix="vieneu-clean-", suffix=".wav", delete=False) as sample:
+                    output = sample.name
+                try:
+                    return V3TurboVieNeuTTS._preclean_reference_audio(ref_audio, out_path=output, **kwargs)
+                except Exception:
+                    Path(output).unlink(missing_ok=True)
+                    raise
+
+        _MODEL = LambdaVieNeu(backend="onnx", precision="int8", threads=4,
                         backbone_repo=str(model_dir), onnx_repo=str(model_dir),
                         onnx_dir=str(model_dir / "onnx_int8"))
     return _MODEL
@@ -93,6 +107,11 @@ class VieNeuProvider:
         except ImportError:
             raise PermanentProviderError("VOICE_CLONE_DEPENDENCY_MISSING", "VieNeu thiếu thư viện cần thiết trên máy chủ. Cài các gói VOICE-02 vào Python đang chạy backend.") from None
         except Exception as error:
+            from tts_common.errors import log_json
+            log_json(module="M2", operation="voice_clone", status="FAILED",
+                     errorType=type(error).__name__, errno=getattr(error, "errno", None),
+                     frames=[f"{Path(frame.filename).name}:{frame.name}:{frame.lineno}"
+                             for frame in traceback.extract_tb(error.__traceback__)[-5:]])
             raise PermanentProviderError("VOICE_CLONE_FAILED", "VieNeu chưa tạo được audio. Hãy kiểm tra mẫu giọng hoặc thử lại.") from error
         finally:
             if temp_path:

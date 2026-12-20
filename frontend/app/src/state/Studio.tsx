@@ -14,12 +14,12 @@ const KEYS = { voiceSettings: 'tts.app.voice-settings.v1', preferences: 'tts.app
 const defaults: Preferences = { theme: 'system', reducedMotion: false, haptics: true, favorites: [], demoToken: '' };
 const light = {
   bg: '#F2F2F7', surface: '#FFFFFF', raised: '#E8E9EF', text: '#16171B', secondary: '#5B5F69',
-  faint: '#707480', line: '#DCDDE4', blue: '#006EBB', blueSoft: '#E1F1FF', glass: '#ffffffce', indicator: '#c4e3ff88',
+  faint: '#707480', line: '#DCDDE4', blue: '#006EBB', blueSoft: '#E1F1FF', glass: '#ffffffce', dock: '#fffffff0', indicator: '#eaeaef',
   glassLine: '#17172219', danger: '#B7283D', orange: '#905000', orangeSoft: '#FFF1DF', invert: '#FFFFFF',
 };
 const dark: typeof light = {
   bg: '#000000', surface: '#1C1C1E', raised: '#2C2C2E', text: '#F8F8FA', secondary: '#B7B7C0',
-  faint: '#9B9BA5', line: '#38383A', blue: '#60BCFF', blueSoft: '#103451', glass: '#252528ce', indicator: '#ffffff20',
+  faint: '#9B9BA5', line: '#38383A', blue: '#60BCFF', blueSoft: '#103451', glass: '#252528ce', dock: '#1c1c1eeb', indicator: '#38383a',
   glassLine: '#ffffff19', danger: '#FF8F9D', orange: '#FFC06F', orangeSoft: '#392815', invert: '#061721',
 };
 async function read(key: string): Promise<unknown> {

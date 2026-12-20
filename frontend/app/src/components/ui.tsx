@@ -43,14 +43,14 @@ export function Label({ children, size = 16, weight = '400', muted, style, lines
 }
 let nativeGlass = false;
 try { nativeGlass = Platform.OS === 'ios' && isLiquidGlassAvailable() && isGlassEffectAPIAvailable(); } catch { /* Dùng kính mờ khi thiết bị không hỗ trợ. */ }
-export function Glass({ children, style, interactive = false, clear = false }: PropsWithChildren<{ style?: StyleProp<ViewStyle>; interactive?: boolean; clear?: boolean }>) {
+export function Glass({ children, style, interactive = false, clear = false, dock = false }: PropsWithChildren<{ style?: StyleProp<ViewStyle>; interactive?: boolean; clear?: boolean; dock?: boolean }>) {
   const { colors, isDark, reducedMotion } = useStudio();
   const { target } = useBlurScene();
-  const shape: ViewStyle = { borderRadius: 28, overflow: 'hidden' };
+  const shape: ViewStyle = { borderRadius: 28, borderCurve: 'continuous', overflow: 'hidden' };
   if (nativeGlass && !reducedMotion) return <GlassView colorScheme={isDark ? 'dark' : 'light'}
     glassEffectStyle={clear ? 'clear' : 'regular'} isInteractive={interactive} style={[shape, style]}>{children}</GlassView>;
-  return <View style={[shape, { backgroundColor: reducedMotion ? colors.surface : colors.glass, borderWidth: 1, borderColor: colors.glassLine },
-    Platform.OS === 'web' && !reducedMotion && ({ backdropFilter: 'blur(22px) saturate(160%)' } as ViewStyle), style]}>
+  return <View style={[shape, { backgroundColor: reducedMotion ? colors.surface : dock ? colors.dock : colors.glass, borderWidth: 1, borderColor: colors.glassLine },
+    Platform.OS === 'web' && !reducedMotion && ({ backdropFilter: 'blur(22px) saturate(160%)', WebkitBackdropFilter: 'blur(22px) saturate(160%)' } as ViewStyle), style]}>
     {Platform.OS === 'android' && target && !reducedMotion && <BlurView pointerEvents="none" blurTarget={target}
       blurMethod="dimezisBlurViewSdk31Plus" intensity={40} tint={isDark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />}
     {children}

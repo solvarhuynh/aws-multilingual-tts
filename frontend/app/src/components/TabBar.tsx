@@ -92,10 +92,8 @@ export default function TabBar({ state, emitter, navigateToTab }: TabBarProps) {
     <View style={styles.dock}>
       <GestureDetector gesture={gesture}>
         <View collapsable={false} onLayout={event => { width.set(event.nativeEvent.layout.width); }} style={[styles.tabs, shadow, { height: dockHeight }]}>
-          <Glass style={[StyleSheet.absoluteFill, { borderRadius: dockHeight / 2 }]} />
-          <Animated.View pointerEvents="none" style={[styles.selection, lens]}>
-            <Glass interactive style={[StyleSheet.absoluteFill, { backgroundColor: reducedMotion ? colors.raised : colors.indicator, borderRadius: 28 }]} />
-          </Animated.View>
+          <Glass dock style={[StyleSheet.absoluteFill, { borderRadius: dockHeight / 2 }]} />
+          <Animated.View pointerEvents="none" style={[styles.selection, { backgroundColor: colors.indicator }, lens]} />
           <View accessibilityRole="tablist" style={[styles.tabContent, { height: dockHeight }]}>{state.routes.map((route, index) => <TabItem key={route.key} index={index} position={position}
             selected={state.index === index} onPress={() => choose(index)}
             onPressIn={() => pressed.set(reducedMotion ? 0 : withSpring(0.7, spring))}
@@ -103,7 +101,7 @@ export default function TabBar({ state, emitter, navigateToTab }: TabBarProps) {
             height={dockHeight} labels={showTabLabels} />)}</View>
         </View>
       </GestureDetector>
-      <Glass interactive style={[styles.create, shadow, { width: createSize, height: createSize }]}><Pressable accessibilityRole="button" accessibilityLabel="Tạo bản thu mới"
+      <Glass dock interactive style={[styles.create, shadow, { width: createSize, height: createSize }]}><Pressable accessibilityRole="button" accessibilityLabel="Tạo bản thu mới"
         onPress={() => { haptic(); router.push('/compose'); }} style={({ pressed: down }) => [styles.createButton, { transform: [{ scale: down && !reducedMotion ? 0.91 : 1 }] }]}>
         <Icon name="plus" color={colors.blue} size={28} /></Pressable></Glass>
     </View>

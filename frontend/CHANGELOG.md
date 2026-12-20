@@ -1,5 +1,13 @@
 # CHANGELOG — M4
 
+## 2026-12-20 - Triển khai Sydney và kính mobile theo SeamNest
+
+- iOS dùng NativeTabs, màu kính, blurEffect và ô chọn theo repo SeamNest. Mobile web và Android giữ thanh nổi, dùng một lớp kính ngoài và indicator trung tính. Màu nhận diện xanh HCMUTE.
+- Sydney bật VieNeu với 15 tệp model kiểm manifest và runtime Linux riêng trên S3. Tài khoản giới hạn RAM Lambda ở 3008 MiB, đã áp dụng mức này với 900 giây và /tmp 6144 MiB.
+- Đã tạo MP3 thật bằng Polly, Azure Speech, Gemini TTS và VieNeu, kiểm định dạng, thời lượng và truy cập Range. Audio Truyện Polly tạo được MP3. Azure Translator và OCR Gemini trả kết quả thật.
+- Sửa SDK VieNeu ghi mẫu giọng đã làm sạch vào thư mục tạm có quyền ghi trên Lambda. Mẫu kiểm là giọng tổng hợp của hệ thống, không dùng giọng riêng của thành viên.
+- Đã xuất và phục vụ bản desktop cùng mobile qua CloudFront. Kiểm native trên iPhone/Android thật vẫn cần thiết.
+
 ## 2026-12-20 - Kiểm tra tích hợp Nhóm 4
 
 - Giữ thanh điều hướng kính nổi và nút thêm trên app, dùng công tắc hệ thống trên iOS. Thanh bên web giữ hai trạng thái thu và mở. Thử bấm xen kẽ 8 lần cách nhau 75 ms trên Chromium ở 1280 × 720, cả chế độ thường và giảm chuyển động. Cả hai lần đều trở lại đúng trạng thái, không kẹt chuyển cảnh hay báo lỗi JavaScript.

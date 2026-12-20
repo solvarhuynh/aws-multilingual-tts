@@ -625,7 +625,7 @@ def main():
     parser.add_argument("--tts-daily-calls", type=int, help="Hạn mức request Gemini TTS/ngày, gồm từng đoạn và retry")
     parser.add_argument("--voice-clone", choices=("true", "false"), help="Bật/tắt VieNeu nhại giọng trong changeset; model phải có sẵn trong JobsBucket")
     parser.add_argument("--voice-clone-model-prefix", help="Prefix model riêng trong JobsBucket, không phải nội dung WAV")
-    parser.add_argument("--voice-clone-memory-mb", type=int, help="Bộ nhớ worker VieNeu; mặc định 3072 MiB")
+    parser.add_argument("--voice-clone-memory-mb", type=int, help="Bộ nhớ worker VieNeu; mặc định 3008 MiB")
     args = parser.parse_args()
     if args.daily_char_limit is not None and args.action != "plan":
         parser.error("--daily-char-limit chỉ dùng với plan")
