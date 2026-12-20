@@ -80,7 +80,7 @@ Chế độ tự nhận diện phân tích văn bản. Khi phát hiện trộn n
 | P0 | Model | Tạo stack cơ sở trước. Dùng publish_voice_clone_model.py của M2. Kiểm prefix đúng, revision, manifest, đủ từng object, kích thước, checksum lúc tải. Nếu thiếu thì sửa upload trước khi bật. |
 | P0 | Sửa lỗi | Cập nhật Lambda trước khi nhập nhiều key. configure-gemini lưu 1–5 key vào SSM. Chỉ chuyển key khi 429 trong thời gian còn lại, không cộng quota cùng dự án. Bật --gemini-typo true với --gemini-parameter đúng, thử tiếng Việt và tiếng Anh. |
 | P0 | Bí mật | Kiểm diff và file được track, loại env thật, mã và bản ghi. Nếu từng lộ, thu hồi tại nguồn và đổi ngay. |
-| P1 | Worker VieNeu | Mặc định khi bật dùng 3072 MiB, 900 giây, /tmp 6144 MiB. Kiểm REPORT của lần chạy nguội và lần kế tiếp trước khi kết luận đủ. |
+| P1 | Worker VieNeu | Mặc định khi bật dùng 3008 MiB, 900 giây, /tmp 6144 MiB. Kiểm REPORT của lần chạy nguội và lần kế tiếp trước khi kết luận đủ. |
 | P1 | Native | Kiểm ELF, sau đó cần chạy thật và loại trừ ImportError, lỗi thư viện động hay lỗi ONNX trên Amazon Linux. |
 | P1 | Artifact | Tạo plan mới nếu source đổi, so LastModified, CodeSha256 và phiên bản layer trong Lambda sau apply. |
 | P1 | Cache | Chạy sandbox.sh web, đợi invalidation, so HTML desktop và mobile. API không được trả Hit từ CloudFront. |

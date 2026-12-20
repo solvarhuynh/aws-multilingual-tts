@@ -105,13 +105,13 @@ Resources:
           CachePolicyId: !FindInMap [CloudFrontPolicy, Ids, CachingOptimized]
         CacheBehaviors:
           - PathPattern: /audiobooks*
-            TargetOriginId: api
+            TargetOriginId: !If [UseHttpApi, gateway, api]
             ViewerProtocolPolicy: https-only
             AllowedMethods: [GET, HEAD, OPTIONS, PUT, PATCH, POST, DELETE]
             CachePolicyId: !FindInMap [CloudFrontPolicy, Ids, CachingDisabled]
             OriginRequestPolicyId: !FindInMap [CloudFrontPolicy, Ids, AllViewerExceptHostHeader]
           - PathPattern: /documents/*
-            TargetOriginId: api
+            TargetOriginId: !If [UseHttpApi, gateway, api]
             ViewerProtocolPolicy: https-only
             AllowedMethods: [GET, HEAD, OPTIONS, PUT, PATCH, POST, DELETE]
             CachePolicyId: !FindInMap [CloudFrontPolicy, Ids, CachingDisabled]
@@ -123,7 +123,7 @@ Resources:
             CachePolicyId: !FindInMap [CloudFrontPolicy, Ids, CachingDisabled]
             OriginRequestPolicyId: !FindInMap [CloudFrontPolicy, Ids, AllViewerExceptHostHeader]
           - PathPattern: /text/*
-            TargetOriginId: api
+            TargetOriginId: !If [UseHttpApi, gateway, api]
             ViewerProtocolPolicy: https-only
             AllowedMethods: [GET, HEAD, OPTIONS, PUT, PATCH, POST, DELETE]
             CachePolicyId: !FindInMap [CloudFrontPolicy, Ids, CachingDisabled]
@@ -135,7 +135,7 @@ Resources:
             CachePolicyId: !FindInMap [CloudFrontPolicy, Ids, CachingDisabled]
             OriginRequestPolicyId: !FindInMap [CloudFrontPolicy, Ids, AllViewerExceptHostHeader]
           - PathPattern: /voice-profiles*
-            TargetOriginId: api
+            TargetOriginId: !If [UseHttpApi, gateway, api]
             ViewerProtocolPolicy: https-only
             AllowedMethods: [GET, HEAD, OPTIONS, PUT, PATCH, POST, DELETE]
             CachePolicyId: !FindInMap [CloudFrontPolicy, Ids, CachingDisabled]
@@ -159,7 +159,7 @@ Resources:
             CachePolicyId: !FindInMap [CloudFrontPolicy, Ids, CachingDisabled]
             OriginRequestPolicyId: !FindInMap [CloudFrontPolicy, Ids, AllViewerExceptHostHeader]
           - PathPattern: /stats
-            TargetOriginId: api
+            TargetOriginId: !If [UseHttpApi, gateway, api]
             ViewerProtocolPolicy: https-only
             AllowedMethods: [GET, HEAD, OPTIONS, PUT, PATCH, POST, DELETE]
             CachePolicyId: !FindInMap [CloudFrontPolicy, Ids, CachingDisabled]

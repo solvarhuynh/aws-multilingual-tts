@@ -182,6 +182,14 @@ Resources:
       RouteKey: 'ANY /history/{id}'
       Target: !Sub integrations/${HttpApiRouter}
 
+  FeatureRoutes:
+    Type: AWS::ApiGatewayV2::Route
+    Condition: UseHttpApi
+    Properties:
+      ApiId: !Ref HttpApi
+      RouteKey: 'ANY /{proxy+}'
+      Target: !Sub integrations/${HttpApiRouter}
+
   HttpApiLogs:
     Type: AWS::Logs::LogGroup
     Condition: UseHttpApi
@@ -192,7 +200,7 @@ Resources:
   HttpApiStage:
     Type: AWS::ApiGatewayV2::Stage
     Condition: UseHttpApi
-    DependsOn: [HttpApiRouterPermission, SynthesizeRoute, VoicesRoute, JobRoute, HistoryRoute, DeleteHistoryRoute]
+    DependsOn: [HttpApiRouterPermission, SynthesizeRoute, VoicesRoute, JobRoute, HistoryRoute, DeleteHistoryRoute, FeatureRoutes]
     Properties:
       ApiId: !Ref HttpApi
       StageName: $default
