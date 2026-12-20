@@ -860,3 +860,8 @@ Người dùng yêu cầu rà soát toàn bộ thay đổi, khôi phục hình A
 - Khi worker trả `GEMINI_TTS_QUOTA`, tiến độ giờ nhận diện run đã dừng dù trạng thái cũ còn `RUNNING`; giao diện không còn hiện nút Tạm dừng sai. Không tự retry job khi provider báo quota.
 - Web/app giải thích đây là giới hạn/quota Gemini, không phải nội dung truyện sai; cho phép thử lại đoạn đó theo thao tác người dùng khi quota được khôi phục, hoặc tạo kế hoạch mới bằng Azure Speech. Ước tính quota nội bộ không bảo đảm Google còn quota thực tế.
 - Kiểm tra local: M5 176/176, web UI 139/139, app 109/109 đạt; web production build và app typecheck đạt. Không gọi Gemini/AWS, không deploy/commit/push.
+
+
+## Chuẩn bị cập nhật Sydney đợt 1
+
+Hiển thị đúng tên Amazon Polly trên tiến trình và danh sách kế hoạch Audio Truyện. Kiểm cục bộ `npm --prefix frontend/web run test:ui` đạt 155 ca và `npm --prefix frontend/web run build` thành công. Chưa upload CloudFront hoặc nghe bản thu thật.

@@ -4,7 +4,7 @@ import json
 import os
 from concurrent.futures import ThreadPoolExecutor
 from unittest import mock
-from story_batch_case import StoryBatchCase
+from story_batch_case import StoryBatchCase, find_entry
 from tts_common import config, db, story_chapters, story_content, story_batch_store
 import story_runner
 import story_run_recovery as recovery
@@ -13,6 +13,25 @@ import story_progress
 
 
 class StoryBatchMoreTest(StoryBatchCase):
+    def test_polly_uses_real_registry_and_dispatch_keeps_provider(self):
+        body = {'chapterRevision': self.chapter['revision'], 'provider': 'polly', 'voice': 'Joanna',
+                'translateTo': 'en-US'}
+        with mock.patch('app._find_entry', side_effect=find_entry), mock.patch.dict(os.environ, {
+            'POLLY_ENABLED': 'false', 'TRANSLATOR_API_PARAMETER_NAME': '/test/translator',
+        }):
+            self.assertEqual(self.call('POST', '/audio-plans', body)[1]['error']['code'], 'POLLY_NOT_CONFIGURED')
+            with mock.patch.dict(os.environ, {'POLLY_ENABLED': 'true'}):
+                missing = self.call('POST', '/audio-plans', {**body, 'translateTo': None})
+                self.assertEqual(missing[1]['error']['code'], 'LANG_NOT_SUPPORTED')
+                status, plan = self.call('POST', '/audio-plans', body)
+        self.assertEqual(status, 201)
+        self.assertEqual((plan['provider'], plan['engine']), ('polly', 'standard'))
+        stored = story_batch_store.get_plan('demo', self.pid, self.cid, plan['planId'])
+        with mock.patch('app._synthesize', return_value={'statusCode': 202, 'body': '{"jobId":"test"}'}) as synthesize:
+            story_dispatch.submit('demo', stored, stored['segments'][0], 'Xin chào')
+        self.assertEqual(json.loads(synthesize.call_args.args[0]['body'])['provider'], 'polly')
+        self.assertEqual(self.call('POST', '/audio-plans', {**body, 'provider': {}})[0], 400)
+
     def test_one_queue_segment_exposes_worker_chunk_progress(self):
         item = {'status': 'PROCESSING', 'jobId': 'job-progress'}
         job = {'status': 'PROCESSING', 'chunkCount': 5, 'chunksDone': 2}

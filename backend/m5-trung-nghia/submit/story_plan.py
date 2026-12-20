@@ -18,8 +18,8 @@ def _digest(value):
 def _settings(scope, project_id, chapter, body):
     import app
     provider = body.get("provider")
-    if provider not in {"azure", "gemini", "polly"}:
-        raise StoryError(400, "INVALID_PROVIDER", "Chọn nguồn Azure hoặc Gemini.")
+    if provider not in ("azure", "gemini", "polly"):
+        raise StoryError(400, "INVALID_PROVIDER", "Chọn nguồn Azure Speech, Gemini TTS hoặc Amazon Polly.")
     translated = body.get("textSource", "original") == "approved_translation"
     if body.get("textSource", "original") not in {"original", "approved_translation"}:
         raise StoryError(400, "INVALID_TEXT_SOURCE", "Nguồn văn bản không hợp lệ.")

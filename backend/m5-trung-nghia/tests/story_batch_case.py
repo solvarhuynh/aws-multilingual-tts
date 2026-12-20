@@ -17,6 +17,8 @@ from story_batch_fakes import SafeS3, LambdaQueue  # noqa: E402
 from tts_common import aws, config, storage, story_chapters, story_content, story_projects  # noqa: E402
 import app, audiobooks  # noqa: E402
 
+find_entry = app._find_entry
+
 spec = importlib.util.spec_from_file_location('story_worker', ROOT / 'backend/m2-trung-khang/synthesize/app.py')
 worker = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(worker)

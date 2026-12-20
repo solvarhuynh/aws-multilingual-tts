@@ -242,3 +242,8 @@ Các mục cũ giữ nguyên nội dung và lệnh theo cấu trúc tại thời
 
 - M5 tiến độ đối soát lỗi quota từ job M2, trả `BLOCKED_QUOTA` thay vì giữ `RUNNING` cũ khi không còn job active. `GEMINI_TTS_QUOTA` được cho phép thử lại thủ công qua giới hạn attempt hiện có; không có retry tự động. Người dùng có thể đổi sang Azure bằng kế hoạch mới.
 - Kiểm tra local: toàn bộ M5 176/176 đạt; web UI 139/139, production build đạt; app typecheck và tests 109/109 đạt. Chưa gọi provider/AWS, chưa deploy.
+
+
+## Chuẩn bị cập nhật Sydney đợt 1
+
+Tính hạn mức khi Gemini đổi key sau HTTP 429. Kiểm provider không hợp lệ và giữ lựa chọn Polly Standard khi chuyển đoạn Audio Truyện. Chạy `python -m unittest discover -s backend/m5-trung-nghia/tests` trong .venv, 184 ca đạt. Chưa gọi dịch vụ thật.
