@@ -73,8 +73,8 @@ test("Ứng dụng: điều hướng, sidebar, loading và modal", async (suite)
     await suite.test("thanh trên gọn, giữ tìm kiếm và không còn xuất báo cáo", async () => {
       await click(env.mount.querySelector('.sidebar a[href="#help"]'));
       const header = env.mount.querySelector('.page-header');
-      assert.match(header.querySelector('.header-greeting').textContent, /Chào buổi (sáng|chiều|tối), Nhóm 5/);
-      assert.equal(header.querySelector('.header-greeting strong').textContent, "Nhóm 5");
+      assert.match(header.querySelector('.header-greeting').textContent, /Chào buổi (sáng|chiều|tối), Nhóm 4/);
+      assert.equal(header.querySelector('.header-greeting strong').textContent, "Nhóm 4");
       assert.ok(header.querySelector('.header-avatar[role="img"] svg'));
       assert.equal(header.querySelector('h1'), null);
       assert.equal(header.nextElementSibling.tagName, "H1");
@@ -248,6 +248,15 @@ test("Ứng dụng: điều hướng, sidebar, loading và modal", async (suite)
         await click(editedButton);
         assert.equal(submitted[0].text, 'Xin chào thầy.');
       } finally { api.correct = originalCorrect; api.synthesize = originalSynthesize; }
+    });
+    await suite.test("đổi giao diện từ thanh bên cập nhật cả công tắc và nền trang", async () => {
+      const toggle = env.mount.querySelector('.sidebar-theme [role="switch"]');
+      const initial = toggle.getAttribute("aria-checked") === "true";
+      for (const value of [!initial, initial]) {
+        await click(toggle);
+        assert.equal(toggle.getAttribute("aria-checked"), String(value));
+        assert.equal(document.documentElement.dataset.theme, value ? "dark" : "light");
+      }
     });
     await suite.test("sidebar thu gọn được và lưu lựa chọn", async () => {
       await click(env.mount.querySelector('[aria-label="Thu gọn thanh bên"]'));

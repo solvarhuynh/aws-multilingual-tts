@@ -230,6 +230,21 @@ function ComposeBody({ keyboard }: { keyboard: { visible: boolean; height: numbe
       }
       if (correction?.status === 'checked') checkedTexts.current.add(correctionKey);
     }
+    if (input.translateTo) {
+      const sourceLang = input.lang;
+      setStage('Đang dịch bằng Azure…');
+      const key = previewKey(index, input.text, sourceLang);
+      try {
+        let translated = previews.current.get(key);
+        if (!translated) { translated = (await api.previewTranslation(input.text, sourceLang, target)).translatedText; previews.current.set(key, translated); }
+        if (id !== token.current || draftRef.current !== draft) { finish(); return; }
+        translationDecisionLock.current = false;
+        const approval = approvalKey(index, splitDocument(draft, partLimit)[index], sourceLang);
+        setTranslationReview({ source: input.text, translated: approved.current.get(approval)?.text ?? translated,
+          input: { ...input, text: translated, lang: target, translateTo: null }, document: draft, index, approvalKey: approval });
+        setStage(''); return;
+      } catch (reason) { if (id === token.current) { setError(reason instanceof Error ? reason.message : 'Chưa dịch được bằng Azure.'); finish(); } return; }
+    }
     await submit(input, id, false, index);
   };
   const generate = async (index = selectedPart) => {
@@ -262,20 +277,6 @@ function ComposeBody({ keyboard }: { keyboard: { visible: boolean; height: numbe
     ttsTiming('frontend_preprocessing', preprocessingStarted, voiceLanguage?.provider ?? '', 'READY');
     locked.current = true; setBusy(true); setError(''); Keyboard.dismiss(); stop();
     const id = ++token.current;
-    if (mode === 'translation') {
-      setStage('Đang dịch bằng Azure…');
-      const key = previewKey(index, input.text, sourceLang);
-      try {
-        let translated = previews.current.get(key);
-        if (!translated) { translated = (await api.previewTranslation(input.text, sourceLang, target)).translatedText; previews.current.set(key, translated); }
-        if (id !== token.current || draftRef.current !== draft) { finish(); return; }
-        translationDecisionLock.current = false;
-        const approval = approvalKey(index, input.text, sourceLang);
-        setTranslationReview({ source: input.text, translated: approved.current.get(approval)?.text ?? translated,
-          input: { ...input, text: translated, lang: target, translateTo: null }, document: draft, index, approvalKey: approval });
-        setStage(''); return;
-      } catch (reason) { if (id === token.current) { setError(reason instanceof Error ? reason.message : 'Chưa dịch được bằng Azure.'); finish(); } return; }
-    }
     await checkAndSubmit(input, id, index);
   };
   const generateAll = async () => {
@@ -335,7 +336,7 @@ function ComposeBody({ keyboard }: { keyboard: { visible: boolean; height: numbe
     translationDecisionLock.current = true;
     approved.current.set(pending.approvalKey, input);
     setTranslationReview(null);
-    await checkAndSubmit(input, token.current, pending.index, pending.approvalKey);
+    await submit(input, token.current, false, pending.index);
   };
   const confirmCorrection = async (text: string) => {
     const pending = pendingInput.current;
@@ -352,8 +353,8 @@ function ComposeBody({ keyboard }: { keyboard: { visible: boolean; height: numbe
       try { setDraft(checkedDocument(next.join(''))); }
       catch (reason) { setError((reason as Error).message); return; }
     }
-    pendingInput.current = null;
-    await submit(input, token.current, false, pending.index);
+    pendingInput.current = null; setReview(null);
+    await checkAndSubmit(input, token.current, pending.index);
   };
   const importFile = async () => {
     if (importLock.current || locked.current) return;
@@ -437,7 +438,7 @@ function ComposeBody({ keyboard }: { keyboard: { visible: boolean; height: numbe
             : 'Ngôn ngữ dự đoán chưa có giọng ở nguồn hiện tại. Hãy chọn thủ công.'
           : languageDetection?.status === 'mixed' ? 'Nhiều ngôn ngữ; hãy chọn thủ công.'
           : languageDetection?.status === 'uncertain' && draft.trim().length >= 12 ? 'Chưa xác định rõ ngôn ngữ' : ''}</Label>}
-        {mode === 'translation' && <View style={[styles.translation, { backgroundColor: colors.surface, borderColor: colors.line }]}>
+        {mode === 'translation' && <View style={[styles.translation, { backgroundColor: colors.surface }]}>
           <Pressable accessibilityRole="button" accessibilityLabel="Ngôn ngữ gốc" onPress={() => setSheet('source')} disabled={busy} style={styles.language}>
             <Label size={13} muted style={styles.languageCaption}>Từ</Label><Label size={15} weight="500" style={{ flex: 1 }}>{autoLanguage
               ? detectedDraft === draft && languageDetection?.status === 'detected' ? `Tự nhận diện · ${languageNames[lang] ?? lang}` : 'Tự nhận diện'
@@ -452,14 +453,14 @@ function ComposeBody({ keyboard }: { keyboard: { visible: boolean; height: numbe
         </View>}
         <View style={styles.toolbar}>
         <Pressable accessibilityRole="button" accessibilityLabel="Chọn giọng đọc" disabled={busy} onPress={() => setSheet('voices')}
-          style={[styles.voicePill, { backgroundColor: colors.raised }]}><View style={[styles.voiceDot, { backgroundColor: colors.blueSoft }]}><Icon name="mic" color={colors.blue} size={18} /></View>
+          style={[styles.voicePill, { backgroundColor: colors.surface }]}><View style={[styles.voiceDot, { backgroundColor: colors.blueSoft }]}><Icon name="mic" color={colors.blue} size={18} /></View>
           <View style={{ flex: 1, minWidth: 0 }}><Label weight="500" size={16} lines={2}>{loadingVoices ? 'Đang tải giọng đọc…' : (availableVoice?.name ?? availableVoice?.id) || 'Chọn giọng đọc'}</Label>
             {!!provider && <Label size={12} muted>{providerName(provider)}</Label>}</View>
           <Icon name="next" size={16} color={colors.secondary} /></Pressable>
         <Circle name="upload" label="Nhập tài liệu" disabled={busy || importing} onPress={() => { Keyboard.dismiss(); setShowImport(!showImport); }} />
         </View>
         {!!documentName && !showImport && <Label size={12} muted lines={1}>{documentName}</Label>}
-        {showImport && !keyboard.visible && <View style={[styles.importPanel, { backgroundColor: colors.surface, borderColor: colors.line }]}><View style={styles.imports}>
+        {showImport && !keyboard.visible && <View style={[styles.importPanel, { backgroundColor: colors.surface }]}><View style={styles.imports}>
           <Action icon="upload" style={styles.importAction} disabled={busy || importing} accessibilityLabel="Tải tài liệu PDF, Word, TXT hoặc ảnh" onPress={() => void importFile()}>{documentName || 'Tải tài liệu'}</Action>
           {Platform.OS !== 'web' && <Action icon="camera" style={styles.importAction} disabled={busy || importing} accessibilityLabel="Quét tài liệu bằng camera" onPress={() => void scanPage()}>Quét tài liệu</Action>}
         </View>
@@ -474,12 +475,12 @@ function ComposeBody({ keyboard }: { keyboard: { visible: boolean; height: numbe
           <Label muted size={12}>{parts[selectedPart].slice(0, 180)}…</Label>
           <Action disabled={busy || importing} onPress={() => void generateAll()}>{mode === 'translation' || checkSpelling ? 'Duyệt phần kế tiếp' : 'Tạo các phần còn lại'}</Action>
         </View>}
-        <View style={[styles.editorSurface, { borderColor: colors.line, backgroundColor: colors.surface }]}>
+        <View style={[styles.editorSurface, { backgroundColor: colors.surface }]}>
         <TextInput accessibilityLabel="Nội dung cần đọc" value={draft} onChangeText={text => { setDraft(text); setError(''); setImportWarning(''); }} editable={!busy && !importing}
           multiline scrollEnabled maxLength={MAX_DOCUMENT_CHARS + 1} placeholder="Nhập hoặc dán nội dung…" placeholderTextColor={colors.faint}
           keyboardAppearance={isDark ? 'dark' : 'light'} autoCapitalize="sentences" underlineColorAndroid="transparent"
           textAlignVertical="top" style={[styles.editor, { color: colors.text,
-            height: Math.max(120, Math.min(keyboard.visible ? 320 : 420, viewportHeight - (keyboard.visible ? 180 : 250))) }]} selectionColor={colors.blue} onFocus={() => setShowImport(false)} />
+            height: Math.max(120, Math.min(keyboard.visible ? 320 : 420, viewportHeight - (keyboard.visible ? 180 : 320))) }]} selectionColor={colors.blue} onFocus={() => setShowImport(false)} />
         <View style={styles.editorMeta}><Label size={12} muted>{number(draft.length)} ký tự · {number(wordCount(draft))} từ</Label>
           <Pressable accessibilityRole="button" accessibilityLabel="Xóa nội dung" disabled={busy || importing || !draft} onPress={() => { setDraft(''); setDocumentName(''); setPartIndex(0); setImportWarning(''); }} style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="trash" color={colors.faint} size={17} /></Pressable></View>
         </View>
@@ -561,21 +562,21 @@ function ComposeBody({ keyboard }: { keyboard: { visible: boolean; height: numbe
 }
 const styles = StyleSheet.create({
   toolbar: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  importPanel: { padding: 14, gap: 10, borderRadius: 18, borderWidth: StyleSheet.hairlineWidth },
+  importPanel: { padding: 14, gap: 10, borderRadius: 20, borderCurve: 'continuous' },
   languageOption: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 10, borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: 10 },
   imports: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   importAction: { flexGrow: 1, flexBasis: 136, minWidth: 0 },
   voicePill: { borderRadius: 29, padding: 10, paddingRight: 18, flexDirection: 'row', alignItems: 'center', gap: 11, flex: 1, minWidth: 0 },
   voiceDot: { width: 39, height: 39, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   documentLanguage: { flexDirection: 'row', alignItems: 'center', gap: 7, minHeight: 44, minWidth: 0 },
-  editorSurface: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 22, overflow: 'hidden', minWidth: 0 },
+  editorSurface: { borderCurve: 'continuous', borderRadius: 24, overflow: 'hidden', minWidth: 0 },
   editor: { fontSize: 19, lineHeight: 28, paddingHorizontal: 16, paddingVertical: 14, minWidth: 0 },
   editorMeta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingLeft: 16, paddingRight: 6 },
   paste: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, alignSelf: 'flex-start' },
-  samples: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }, sample: { flexDirection: 'row', gap: 6, borderWidth: 1, borderRadius: 20, paddingHorizontal: 12, paddingVertical: 10, alignItems: 'center' },
+  samples: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }, sample: { minHeight: 44, flexDirection: 'row', gap: 6, borderWidth: 1, borderRadius: 20, paddingHorizontal: 12, paddingVertical: 10, alignItems: 'center' },
   footer: { width: '100%', maxWidth: 1016, alignSelf: 'center', borderTopWidth: StyleSheet.hairlineWidth, gap: 10, flexShrink: 0 },
   progress: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, alignItems: 'center', minWidth: 0 },
-  translation: { borderRadius: 20, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
+  translation: { borderRadius: 20, borderCurve: 'continuous', overflow: 'hidden' },
   language: { minHeight: 50, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 12, gap: 10 },
   languageCaption: { width: 36, flexShrink: 0 },
 });

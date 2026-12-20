@@ -16,21 +16,21 @@ def _signature(secret, *parts):
     return hmac.new(secret, ":".join(map(str, parts)).encode(), hashlib.sha256).hexdigest()
 
 
-def upload_ticket(secret, public_url, project_id, ticket, content_type, size_bytes):
+def upload_ticket(secret, public_url, project_id, ticket, content_type, size_bytes, scope):
     expires = int(time.time()) + ticket["expiresIn"]
-    fields = {"projectId": project_id, "uploadId": ticket["uploadId"], "contentType": content_type,
+    fields = {"scope": scope, "projectId": project_id, "uploadId": ticket["uploadId"], "contentType": content_type,
               "sizeBytes": str(size_bytes), "version": str(ticket["version"]), "expires": str(expires)}
     fields["signature"] = _signature(secret, "upload", *(fields[key] for key in
-        ("projectId", "uploadId", "contentType", "sizeBytes", "version", "expires")))
+        ("scope", "projectId", "uploadId", "contentType", "sizeBytes", "version", "expires")))
     return {**ticket, "url": f"{public_url}/local/story-cover-upload", "fields": fields}
 
 
-def public_view(secret, public_url, project_id, project):
+def public_view(secret, public_url, project_id, project, scope):
     if not project.get("coverKey"):
         return None
     expires = int(time.time()) + 900
-    signature = _signature(secret, "view", project_id, project["coverUpdatedAt"], expires)
-    return {"url": f"{public_url}/local/story-cover/{project_id}?{urlencode({'expires': expires, 'signature': signature})}",
+    signature = _signature(secret, "view", scope, project_id, project["coverUpdatedAt"], expires)
+    return {"url": f"{public_url}/local/story-cover/{project_id}?{urlencode({'scope': scope, 'expires': expires, 'signature': signature})}",
             "expiresAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(expires)),
             "contentType": project["coverContentType"], "sizeBytes": project["coverSizeBytes"],
             "width": project["coverWidth"], "height": project["coverHeight"],
@@ -53,7 +53,7 @@ def accept_upload(body, content_type, secret, s3, bucket):
             fields[name] = part.get_content()
         else:
             raise ValueError("Invalid upload fields")
-    required = {"projectId", "uploadId", "contentType", "sizeBytes", "version", "expires", "signature"}
+    required = {"scope", "projectId", "uploadId", "contentType", "sizeBytes", "version", "expires", "signature"}
     if set(fields) != required or image is None:
         raise ValueError("Invalid upload fields")
     project_id, upload_id = fields["projectId"], fields["uploadId"]
@@ -63,18 +63,19 @@ def accept_upload(body, content_type, secret, s3, bucket):
         size, version, expires = int(fields["sizeBytes"]), int(fields["version"]), int(fields["expires"])
     except ValueError as error:
         raise ValueError("Invalid upload ticket") from error
-    expected = _signature(secret, "upload", project_id, upload_id, fields["contentType"], size, version, expires)
+    scope = fields["scope"]
+    expected = _signature(secret, "upload", scope, project_id, upload_id, fields["contentType"], size, version, expires)
     if (expires < time.time() or size != len(image) or not 1 <= size <= MAX_BYTES or
             not hmac.compare_digest(expected, fields["signature"])):
         raise ValueError("Invalid upload ticket")
-    s3.put_object(Bucket=bucket, Key=f"audiobook-cover-staging/demo/{project_id}/{upload_id}",
+    s3.put_object(Bucket=bucket, Key=f"audiobook-cover-staging/{scope}/{project_id}/{upload_id}",
                   Body=image, ContentType=fields["contentType"], ServerSideEncryption="AES256")
 
 
-def valid_view(secret, project_id, updated_at, expires, signature):
+def valid_view(secret, project_id, updated_at, expires, signature, scope):
     try:
         expires = int(expires)
     except (TypeError, ValueError):
         return False
-    expected = _signature(secret, "view", project_id, updated_at, expires)
+    expected = _signature(secret, "view", scope, project_id, updated_at, expires)
     return expires >= time.time() and hmac.compare_digest(expected, str(signature))

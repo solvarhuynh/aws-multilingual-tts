@@ -52,7 +52,7 @@ test-results/
 .idea/
 .DS_Store
 Thumbs.db
-local/
+/local/
 /frontend/**/references/
 /frontend/**/*.mp4
 /frontend/**/*.MP4
@@ -79,3 +79,7 @@ frontend/web/**/release/
 /voice02-local/
 /deployment/local/voice/*
 !/deployment/local/voice/README.md
+
+.tts-*.json
+.tts-sydney-*/
+.tts-demo-token.*

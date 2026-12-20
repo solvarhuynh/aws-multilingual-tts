@@ -419,12 +419,10 @@ export function useEditor(
     const cloneOptions = activeLanguage?.provider === 'vieneu' ? { voiceProfileId: activeVoice, voiceClone } : {};
     const input = { text: part, lang: sourceLang, voice: activeVoice, speed, translateTo, ...activeExpression, ...cloneOptions };
     ttsTiming('frontend_preprocessing', preprocessingStarted, language?.provider ?? '', 'READY');
-    return translateTo ? previewPart(input, selectedPart) : runSynthesis(input, checkSpelling);
+    return runSynthesis(input, !!translateTo || checkSpelling);
   }
 
   async function previewPart(source: SynthesizeInput, index: number) {
-    if (submitLock.current) return;
-    submitLock.current = true; setBusy(true); setError("");
     const currentRevision = revision.current;
     const key = previewKey(index, source.text, source.lang);
     try {
@@ -435,13 +433,12 @@ export function useEditor(
       }
       if (!mounted.current || currentRevision !== revision.current) return;
       const input = { ...source, text: translated, lang: translateTo!, translateTo: null };
-      const approval = approvalKey(index, source.text, source.lang);
+      const approval = approvalKey(index, splitDocument(text, partLimit)[index], source.lang);
       const correction: TextCorrection = { status: 'checked', language: translateTo!, hasTypos: false,
         originalText: source.text, correctedText: approved.current.get(approval)?.text ?? translated, changes: [] };
       const pending = { input, correction, documentText: text, partIndex: index, partLimit, translation: true, sourceLang: source.lang, approvalKey: approval };
       reviewRef.current = pending; setReview(pending);
     } catch (reason) { if (mounted.current && currentRevision === revision.current) setError((reason as Error).message); }
-    finally { submitLock.current = false; if (mounted.current) setBusy(false); }
   }
 
   async function resolveReview(selected: string) {
@@ -461,7 +458,7 @@ export function useEditor(
       try { updateText(checkedDocument(next.join(''))); }
       catch (reason) { reviewRef.current = pending; setReview(pending); setError((reason as Error).message); return; }
     }
-    return runSynthesis({ ...pending.input, text: selected }, !!pending.translation, pending.partIndex, pending.approvalKey);
+    return runSynthesis({ ...pending.input, text: selected }, false, pending.partIndex, pending.approvalKey);
   }
 
   async function runSynthesis(input: SynthesizeInput, check: boolean, index = selectedPart, approvalKey?: string) {
@@ -500,6 +497,11 @@ export function useEditor(
         if (correction?.status === 'checked') {
           checkedTexts.current.add(correctionKey);
         }
+      }
+      if (input.translateTo) {
+        if (correctionMessage) notify(correctionMessage);
+        await previewPart(input, index);
+        return;
       }
       const submitStarted = performance.now();
       let result = await api.synthesize(input, `part-${index}`);
@@ -586,7 +588,7 @@ export function useEditor(
       });
       if (next < 0) { notify('Đã tạo xong tất cả các phần.'); return; }
       setPartIndex(next);
-      await previewPart({ text: activeParts[next], lang: sourceLang, voice: activeVoice, speed, translateTo, ...activeExpression }, next);
+      await runSynthesis({ text: activeParts[next], lang: sourceLang, voice: activeVoice, speed, translateTo, ...activeExpression }, true, next);
       return;
     }
     const inputs = activeParts.map((part, index) => ({ index, input: { text: part, lang: sourceLang, voice: activeVoice, speed, translateTo, ...activeExpression, ...activeClone } })).filter(({ input }) => input.text.trim());

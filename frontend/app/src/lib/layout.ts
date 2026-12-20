@@ -2,7 +2,7 @@ export interface Insets { top: number; right: number; bottom: number; left: numb
 export function layoutMetrics(width: number, height: number, insets: Insets, fontScale = 1, platform: 'ios' | 'android' = 'ios') {
   const usableWidth = Math.max(0, width - insets.left - insets.right);
   const usableHeight = Math.max(0, height - insets.top - insets.bottom);
-  const gutter = usableWidth < 360 ? 16 : usableWidth >= 700 ? 28 : 22;
+  const gutter = usableWidth < 360 ? 16 : usableWidth >= 700 ? 28 : 20;
   const contentWidth = Math.max(0, Math.min(960, usableWidth - gutter * 2));
   const dockWidth = Math.max(0, Math.min(640, usableWidth - Math.min(gutter, 12) * 2));
   const dockHeight = usableHeight < 440 ? 56 : 64;

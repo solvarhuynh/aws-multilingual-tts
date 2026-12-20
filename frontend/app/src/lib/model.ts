@@ -38,7 +38,7 @@ export const demoLanguages: Language[] = [
 export const samples = [
   { title: 'Thông báo', icon: 'megaphone' as const, text: 'Mời các bạn kiểm tra lịch học trên cổng thông tin của trường trước khi đến lớp.' },
   { title: 'Bài học', icon: 'book' as const, text: 'Azure Speech chuyển văn bản thành giọng nói. Bản thu được lưu trên Amazon S3 để nghe lại, tải xuống và chia sẻ.' },
-  { title: 'Giới thiệu', icon: 'mic' as const, text: 'Xin chào, chúng tôi là Nhóm 5. Đây là ứng dụng chuyển văn bản thành giọng nói đa ngôn ngữ của nhóm.' },
+  { title: 'Giới thiệu', icon: 'mic' as const, text: 'Xin chào, chúng tôi là Nhóm 4. Đây là ứng dụng chuyển văn bản thành giọng nói đa ngôn ngữ của nhóm.' },
 ];
 export const number = (value: number) => new Intl.NumberFormat('vi-VN').format(value);
 export const voiceName = (languages: Language[], id: string) =>

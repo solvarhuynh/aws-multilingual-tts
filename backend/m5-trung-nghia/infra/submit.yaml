@@ -134,9 +134,9 @@ Parameters:
     MaxValue: 10000
   GeminiTimeoutSeconds:
     Type: Number
-    Default: 8
+    Default: 20
     MinValue: 1
-    MaxValue: 8
+    MaxValue: 22
   TypoCheckMaxChars:
     Type: Number
     Default: 1000

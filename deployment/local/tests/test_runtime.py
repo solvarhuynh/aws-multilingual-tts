@@ -82,6 +82,55 @@ class RuntimeTests(unittest.TestCase):
         response.headers = {'Content-Type': 'audio/mpeg'}
         return response
 
+    def test_typo_review_via_router_and_rotating_ssm_keys(self):
+        import boto3
+        import correction
+        boto3.client('ssm', region_name='us-east-1').put_parameter(
+            Name='/local/typo', Value='test-one,test-two', Type='SecureString')
+        with patch.dict(os.environ, GEMINI_TYPO_ENABLED='true', GEMINI_MODEL='gemini-test',
+                        GEMINI_API_PARAMETER_NAME='/local/typo'), patch.object(correction, '_cached_name', None), \
+                patch.object(correction._opener, 'open') as provider:
+            for lang, original, corrected in [('vi', 'Xin chàoo mọi người.', 'Xin chào mọi người.'),
+                                               ('en-GB', 'Helllo everyone.', 'Hello everyone.')]:
+                blocks = [{'type': 'text', 'text': json.dumps({'correctedText': corrected})}]
+                result = {'outputs': blocks} if lang == 'vi' else {'steps': [{'type': 'model_output', 'content': blocks}]}
+                provider.reset_mock()
+                provider.side_effect = [HTTPError('', 429, 'limited', {}, None),
+                                        io.BytesIO(json.dumps(dict(result, status='completed')).encode())]
+                status, body = self.call('POST', '/text/correct', {'text': original, 'lang': lang})
+                self.assertEqual((status, body['status'], body['correctedText']), (200, 'checked', corrected))
+                self.assertTrue(body['changes'])
+                self.assertEqual([c.args[0].get_header('X-goog-api-key') for c in provider.call_args_list],
+                                 ['test-one', 'test-two'])
+            provider.side_effect = TimeoutError()
+            status, body = self.call('POST', '/text/correct', {'text': original, 'lang': lang})
+            self.assertEqual((status, body['status'], body['correctedText']), (200, 'skipped', original))
+            self.assertEqual(self.call('GET', '/history')[1]['items'], [])
+
+    def test_member_cannot_read_or_delete_another_recording(self):
+        import hashlib
+        access = ";".join(f"m{i}:full:" + hashlib.sha256(str(i).encode()).hexdigest() for i in (1, 2))
+        with patch.dict(os.environ, {"MEMBER_ACCESS": access}):
+            self.request.side_effect = None
+            self.request.return_value = self.response()
+            status, job = self.call("POST", "/synthesize", {
+                "text": "Một bản thu.", "lang": "vi-VN", "voice": "vi-VN-HoaiMyNeural", "speed": 1,
+            }, token="1")
+            self.assertEqual(status, 202)
+            job_id = job["jobId"]
+            for _ in range(100):
+                status, result = self.call("GET", "/jobs/" + job_id, token="1")
+                self.assertEqual(status, 200, result.get("error"))
+                if result.get("status") == "DONE":
+                    break
+                time.sleep(0.02)
+            self.assertEqual(result["status"], "DONE")
+            for other in ("2", "fixture-demo"):
+                self.assertEqual(self.call("GET", "/jobs/" + job_id, token=other)[0], 404)
+                self.assertEqual(self.call("DELETE", "/history/" + job_id, token=other)[0], 200)
+                self.assertNotIn(job_id, str(self.call("GET", "/history", token=other)))
+            self.assertEqual(self.call("GET", "/jobs/" + job_id, token="1")[0], 200)
+
     def test_launcher_only_connects_automatically_on_loopback(self):
         self.runtime.values['LOCAL_PUBLIC_URL'] = 'http://192.168.5.2:8000'
         handler = server.handler_class(self.runtime, trusted_loopback=True)

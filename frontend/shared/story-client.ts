@@ -1,7 +1,7 @@
 import { checkedBackup, safeStoryCast, storyChunks, type StoryBackup, type StoryChapter, type StoryChapterAudio, type StoryPage, type StoryProject, type StorySegment, type StoryPlan, type StoryProgress } from './story';
 import type { ApprovedTranslation, StoryGlossary, TranslationChunk, TranslationPlan, TranslationProgress } from './story-translation';
 export type StoryRequest = <T>(path: string, options?: { method?: string; body?: string; headers?: Record<string, string>; signal?: AbortSignal }) => Promise<T>;
-export type PlanInput = { provider: 'azure' | 'gemini'; voice: string; speed: number;
+export type PlanInput = { provider: 'azure' | 'gemini' | 'polly'; voice: string; speed: number;
   style: string; styleIntensity: number; translateTo?: string | null;
   textSource?: 'original' | 'approved_translation' };
 

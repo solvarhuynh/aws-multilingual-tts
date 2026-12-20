@@ -60,7 +60,7 @@ export function storyCoverStorageError(status: number, response: string): string
   return `S3 từ chối ảnh (HTTP ${status}). Hãy thử lại hoặc kiểm tra cấu hình bucket.`;
 }
 export type StoryPlan = { planId: string; projectId: string; chapterId: string; sourceChapterRevision: number;
-  planRevision: number; contentRevision: string; provider: 'azure' | 'gemini'; voice: string;
+  planRevision: number; contentRevision: string; provider: 'azure' | 'gemini' | 'polly'; voice: string;
   language: string; translateTo?: string | null; speed: number; style: string; resolvedStyle: string;
   styleIntensity: number; total: number;
   totalChars: number; providerCallsEstimate: number | null;

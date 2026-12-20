@@ -63,7 +63,7 @@ def load_module(name, path):
     return module
 
 
-gemini_rotation = load_module('tts_local_gemini_rotation', 'deployment/local/runtime/gemini_rotation.py')
+gemini_rotation = load_module('tts_local_gemini_rotation', 'backend/m3-trung-duc/common/python/tts_common/gemini_rotation.py')
 
 
 def settings(path=ENV_FILE, *, host=None, public_url=None):
@@ -78,7 +78,7 @@ def settings(path=ENV_FILE, *, host=None, public_url=None):
         'LOCAL_HOST': '127.0.0.1', 'LOCAL_PORT': '8000', 'LOCAL_PUBLIC_URL': '',
         'AZURE_SPEECH_KEY': '', 'AZURE_SPEECH_REGION': 'eastasia',
         'AZURE_TRANSLATOR_KEY': '', 'AZURE_TRANSLATOR_REGION': 'global',
-        'GEMINI_API_KEY': '', 'GEMINI_MODEL': '', 'GEMINI_TYPO_ENABLED': 'false', 'GEMINI_TIMEOUT_SECONDS': '8', 'GEMINI_TRANSLATION_ENABLED': 'false', 'GEMINI_EMOTION_ENABLED': 'false',
+        'GEMINI_API_KEY': '', 'GEMINI_MODEL': '', 'GEMINI_TYPO_ENABLED': 'false', 'GEMINI_TIMEOUT_SECONDS': '20', 'GEMINI_TRANSLATION_ENABLED': 'false', 'GEMINI_EMOTION_ENABLED': 'false',
         'GEMINI_OCR_ENABLED': 'false', 'GEMINI_OCR_MODEL': 'gemini-3.5-flash-lite', 'OCR_DAILY_CALL_LIMIT': '100',
         'GEMINI_TTS_ENABLED': 'false', 'GEMINI_TTS_MODEL': 'gemini-3.8-flash-tts', 'GEMINI_TTS_DAILY_CALL_LIMIT': '100',
         'VOICE_CLONE_ENABLED': 'false', 'VOICE_CLONE_MODEL_DIR': '', 'VOICE_CLONE_CACHE_DIR': '',
@@ -109,8 +109,8 @@ def settings(path=ENV_FILE, *, host=None, public_url=None):
             if not path.is_dir():
                 raise ValueError(f'{name} cần trỏ tới thư mục VieNeu đã tải trong repo.')
             result[name] = str(path.resolve())
-    if not result['GEMINI_TIMEOUT_SECONDS'].isdigit() or not 1 <= int(result['GEMINI_TIMEOUT_SECONDS']) <= 8:
-        raise ValueError('GEMINI_TIMEOUT_SECONDS từ 1 đến 8 giây.')
+    if not result['GEMINI_TIMEOUT_SECONDS'].isdigit() or not 1 <= int(result['GEMINI_TIMEOUT_SECONDS']) <= 22:
+        raise ValueError('GEMINI_TIMEOUT_SECONDS từ 1 đến 22 giây.')
     if result['GEMINI_TTS_ENABLED'] == 'true' and (not result['GEMINI_API_KEY'] or result['GEMINI_TTS_MODEL'] != 'gemini-3.8-flash-tts'):
         raise ValueError('Gemini TTS cần GEMINI_API_KEY và GEMINI_TTS_MODEL=gemini-3.8-flash-tts.')
     if not result['GEMINI_TTS_DAILY_CALL_LIMIT'].isdigit() or not 1 <= int(result['GEMINI_TTS_DAILY_CALL_LIMIT']) <= 10000:
@@ -291,12 +291,6 @@ class Runtime:
             self.router.HISTORY_FUNCTION_NAME: load_module('local_history', 'backend/m3-trung-duc/history/app.py').handler,
             self.router.STATS_FUNCTION_NAME: load_module('local_stats', 'backend/m5-trung-nghia/stats/app.py').handler,
         }
-        if self.values['GEMINI_API_KEY']:
-            from providers.common import OPENER
-            import correction
-            keys = gemini_rotation.parse_keys(self.values['GEMINI_API_KEY'])
-            for opener in {id(OPENER): OPENER, id(correction._opener): correction._opener}.values():
-                self.stack.callback(gemini_rotation.install(opener, keys))
         self.router.set_lambda_invoker(lambda name, event: self.handlers[name](event, LocalContext()))
         self.executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix='tts-local')
         self.stack.callback(self.executor.shutdown, wait=True)
@@ -345,16 +339,25 @@ class Runtime:
             self.pending.release()
 
     def _audio_key(self, media_id):
-        from tts_common.utils import are_valid_ids
+        from tts_common.utils import are_valid_ids, valid_scope
+        scope, separator, item = media_id.partition(".")
+        if not separator:
+            scope = 'demo'
+        elif not valid_scope(scope):
+            return None
+        else:
+            media_id = item
         chapter = re.fullmatch(r'chapter-([a-f0-9]{32})-([a-f0-9]{32})-([a-f0-9]{32})-([a-f0-9]{64})', media_id)
         if chapter:
-            return 'audio/demo/audiobooks/' + '/'.join(chapter.groups()) + '.mp3'
-        return self.storage.audio_key('demo', media_id) if are_valid_ids('demo', media_id) else None
+            return f'audio/{scope}/audiobooks/' + '/'.join(chapter.groups()) + '.mp3'
+        return self.storage.audio_key(scope, media_id) if are_valid_ids(scope, media_id) else None
 
     def audio_url(self, key, ttl=None, *, disposition=''):
-        job = key.removeprefix('audio/demo/').removesuffix('.mp3')
+        scope, _, job = key.removeprefix('audio/').removesuffix('.mp3').partition('/')
         if job.startswith('audiobooks/'):
             job = 'chapter-' + job.removeprefix('audiobooks/').replace('/', '-')
+        if scope != 'demo':
+            job = f'{scope}.{job}'
         if self._audio_key(job) != key:
             raise ValueError('Khóa audio local không hợp lệ')
         expires = int(time.time()) + min(ttl or 900, 3600)
@@ -365,14 +368,14 @@ class Runtime:
     def begin_cover(self, scope, project_id, content_type, size_bytes, version):
         ticket = self.s3_cover_begin(scope, project_id, content_type, size_bytes, version)
         return self.local_covers.upload_ticket(self.secret, self.values['LOCAL_PUBLIC_URL'], project_id,
-                                               ticket, content_type, size_bytes)
+                                               ticket, content_type, size_bytes, scope)
 
     def public_cover_view(self, scope, project_id, project):
         if not self.story_covers._owned_key(scope, project_id, project.get('coverKey')):
             if project.get('coverKey'):
                 raise ValueError('Local cover key is outside its project')
             return None
-        return self.local_covers.public_view(self.secret, self.values['LOCAL_PUBLIC_URL'], project_id, project)
+        return self.local_covers.public_view(self.secret, self.values['LOCAL_PUBLIC_URL'], project_id, project, scope)
 
     def accept_cover_upload(self, body, content_type):
         self.local_covers.accept_upload(body, content_type, self.secret, self.s3, self.config.JOBS_BUCKET)
@@ -380,10 +383,11 @@ class Runtime:
     def cover(self, project_id, query):
         from tts_common.story_store import StoryError
         try:
-            project, _ = self.story_projects.get('demo', project_id)
+            scope = query.get('scope', ['demo'])[0]
+            project, _ = self.story_projects.get(scope, project_id)
             expires, signature = query['expires'][0], query['signature'][0]
-            if not self.story_covers._owned_key('demo', project_id, project.get('coverKey')) or not self.local_covers.valid_view(
-                    self.secret, project_id, project['coverUpdatedAt'], expires, signature):
+            if not self.story_covers._owned_key(scope, project_id, project.get('coverKey')) or not self.local_covers.valid_view(
+                    self.secret, project_id, project['coverUpdatedAt'], expires, signature, scope):
                 return None
             response = self.s3.get_object(Bucket=self.config.JOBS_BUCKET, Key=project['coverKey'])
             try:
@@ -521,7 +525,7 @@ def handler_class(runtime, *, trusted_loopback=False):
             except (ValueError, UnicodeError):
                 return self.error(400, 'INVALID_INPUT', 'Body hoặc Content-Length không hợp lệ.')
             headers = dict(self.headers)
-            if (trusted_loopback and self.client_address[0] == '127.0.0.1'
+            if (trusted_loopback and not os.environ.get('MEMBER_ACCESS') and self.client_address[0] == '127.0.0.1'
                     and host in {'localhost', '127.0.0.1'}
                     and self.headers.get('Sec-Fetch-Site') != 'cross-site'):
                 headers = {key: value for key, value in headers.items() if key.lower() != 'x-demo-token'}

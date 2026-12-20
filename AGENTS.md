@@ -125,13 +125,13 @@ Giữ tám public paths ban đầu (gồm `/text/translate` từ M5 `3f87586`, m
 | GET | `/stats` | M5, MR |
 
 - Job mới: HTTP `202`, xử lý async; `PENDING → PROCESSING → DONE | FAILED`. Error JSON: `{"error":{"code":"...","message":"..."}}`. Đọc chi tiết replay, paging, lỗi và schema trong [CONVENTIONS.md](docs/CONVENTIONS.md).
-- Scope do backend gán `demo`; không nhận userId/scope, bucket hoặc ARN từ client. Auth `X-Demo-Token` là demo có giới hạn, không phân quyền nhiều tài khoản.
+- Scope do router gán `demo` hoặc `member-m1` đến `member-m5` theo mã đã xác thực (xem docs/VAN-DAP.md); không nhận userId/scope, bucket hoặc ARN từ client. Auth `X-Demo-Token` là demo có giới hạn, không phân quyền nhiều tài khoản.
 - Jobs/audio/web là ba bucket riêng. Jobs là JSON từng job; S3 không có DB transaction, query index hoặc TTL chính xác theo giây. Không persist presigned URL trong metadata.
 - Giữ `JOBS_BUCKET`, `JOBS_PREFIX`, `AUDIO_BUCKET`, `SYNTH_FUNCTION_NAME`, `TTS_API_PARAMETER_NAME`; root SAM truyền từ Parameters/Outputs. Kiểm giá trị thực sau mỗi lab.
 - S3 conditional write bằng ETag/CAS, lease và retry có giới hạn. Không hứa exactly-once provider billing; crash giữa create/invoke hoặc provider/store cần reconciliation của owner.
 - Chọn ngôn ngữ rõ từ registry đã xác minh; không dịch ngầm hoặc bỏ qua speed không hỗ trợ. Giới hạn trong catalog/runtime là nguồn chuẩn cho frontend.
 - Gemini typo có code/test local nhưng mặc định tắt, chỉ sửa lỗi đánh máy, người dùng duyệt, provider lỗi dùng nguyên bản, offsets UTF-16; `/text/correct` không tạo job/MP3. Stats có code quét S3 có giới hạn: bucket rỗng trả 0, quét không đủ trả 503 thay vì số thiếu. Chưa gọi Gemini hoặc xác minh Stats trên Sandbox thật.
-- Màn Tạo giọng đọc trên web/app mặc định tắt Kiểm tra chính tả bằng AI và gửi `/synthesize` trực tiếp. Khi bật, cho duyệt đề xuất hoặc bỏ qua lúc chờ; phản hồi AI muộn không được tạo job. Màn Dịch và đọc giữ bước kiểm typo sau khi duyệt Azure preview. Auto Emotion chỉ chạy khi chọn `style=auto`.
+- Màn Tạo giọng đọc trên web/app mặc định tắt Kiểm tra chính tả bằng AI và gửi `/synthesize` trực tiếp. Khi bật, cho duyệt đề xuất hoặc bỏ qua lúc chờ; phản hồi AI muộn không được tạo job. Màn Dịch và đọc cho duyệt sửa lỗi bản gốc trước khi dịch và duyệt Azure preview. Auto Emotion chỉ chạy khi chọn `style=auto`.
 - API CloudFront không cache; giữ method/path/query/body và header cần thiết, không forward viewer Host. Không áp SPA fallback lên JSON lỗi API.
 
 ## 7. Quy tắc code và tổ chức file

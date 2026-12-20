@@ -17,7 +17,7 @@
 
 # AWS Multilingual TTS
 
-Đồ án Điện toán đám mây của Nhóm 5. TTS Studio chuyển văn bản và tài liệu thành bản thu MP3 trên web và ứng dụng iOS/Android. Người dùng chọn ngôn ngữ, giọng đọc, tốc độ và sắc thái theo khả năng của từng nguồn giọng, sau đó nghe, tải hoặc quản lý bản thu trong lịch sử.
+Đồ án Điện toán đám mây của Nhóm 4. TTS Studio chuyển văn bản và tài liệu thành bản thu MP3 trên web và ứng dụng iOS/Android. Người dùng chọn ngôn ngữ, giọng đọc, tốc độ và sắc thái theo khả năng của từng nguồn giọng, sau đó nghe, tải hoặc quản lý bản thu trong lịch sử.
 
 ## Chạy local
 
@@ -69,6 +69,8 @@ Chi tiết thao tác và giới hạn tại [hướng dẫn frontend](frontend/R
 Web/app gửi văn bản và giọng đã chọn tới API. API trả `202`, worker Lambda tạo MP3 và cập nhật job. Web/app đọc trạng thái job và lấy URL để phát hoặc tải. Bản Sydney đã tích hợp các dịch vụ bắt buộc của đề. Cần tạo một bản thu Polly mới trên stack thật, đối chiếu metadata DynamoDB và phát MP3 để nghiệm thu. [Kiến trúc AWS Academy](docs/ARCHITECTURE.md) · [Nghiệm thu Sydney](docs/AWS-SYDNEY.md#4-nghiệm-thu-và-chia-việc)
 
 ## Triển khai
+
+[Vấn đáp và kiểm tra trước buổi demo](docs/VAN-DAP.md)
 
 - **AWS cá nhân Sydney** (`ap-southeast-2`, stack `tts-sydney`). Xem cách chuẩn bị CloudShell, review changeset, nâng cấp stack hiện có và nghiệm thu Polly/DynamoDB. [Hướng dẫn Sydney](docs/AWS-SYDNEY.md) · [Dự toán chi phí](docs/AWS-COST-ESTIMATE.md)
 - **AWS Academy** (`us-east-1`, stack `tts-dev`). Xem cách tạo Speech/Translator resource, lưu key, áp dụng changeset và đưa web lên CloudFront. [Hướng dẫn Azure và AWS Academy](docs/AZURE-SPEECH.md)

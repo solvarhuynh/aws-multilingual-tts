@@ -6,6 +6,7 @@ import re
 import uuid
 
 from . import aws, config
+from .utils import valid_scope
 
 ID = re.compile(r"^[a-f0-9]{32}$")
 MAX_SCAN = 2000
@@ -41,7 +42,7 @@ def new_id(scope, kind, key=None):
 
 
 def root(scope):
-    if scope != "demo":
+    if not valid_scope(scope):
         raise StoryError(403, "FORBIDDEN", "Không có quyền xem dữ liệu này.")
     return f"audiobooks/{scope}/"
 

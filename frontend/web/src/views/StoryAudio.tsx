@@ -1,3 +1,4 @@
+import { providerName, storyProviders } from '../../../shared/voices';
 import { useEffect, useRef, useState } from 'react';
 import { api, DEMO } from '../lib/api';
 import type { Language } from '../lib/types';
@@ -24,7 +25,7 @@ export default function StoryAudio({ chapter, dirty, targetLang, approvedRevisio
   const [progress, setProgress] = useState<StoryProgress | null>(null);
   const [chapterAudio, setChapterAudio] = useState<StoryChapterAudio | null>(null);
   const [quota, setQuota] = useState<number | null>(null);
-  const [provider, setProvider] = useState<'azure' | 'gemini'>('azure');
+  const [preferredProvider, setProvider] = useState<'azure' | 'gemini' | 'polly'>('azure');
   const [voice, setVoice] = useState('');
   const [speed, setSpeed] = useState(0.9);
   const [style, setStyle] = useState('neutral');
@@ -32,6 +33,8 @@ export default function StoryAudio({ chapter, dirty, targetLang, approvedRevisio
   const [readLang, setReadLang] = useState(chapter.sourceLang);
   const [useApproved, setUseApproved] = useState(false);
   const outputLang = useApproved && approvedRevision ? targetLang || chapter.sourceLang : readLang;
+  const options = storyProviders(catalog, outputLang);
+  const provider = options.includes(preferredProvider) ? preferredProvider : options[0] ?? 'azure';
   const [cursor, setCursor] = useState<string>();
   const [busy, setBusy] = useState(false);
   const locked = useRef(false);
@@ -43,7 +46,7 @@ export default function StoryAudio({ chapter, dirty, targetLang, approvedRevisio
     setError(''); setReady(false); setPlans([]); setPlan(null); setProgress(null); setCursor(undefined);
     Promise.all([api.voices(), storyBatchApi.plans(chapter)]).then(async ([voices, list]) => {
       if (!live) return;
-      setCatalog(voices.filter(item => ['azure', 'gemini'].includes(item.provider) && item.available !== false));
+      setCatalog(voices.filter(item => ['azure', 'gemini', 'polly'].includes(item.provider) && item.available !== false));
       setPlans(list.items); setQuota(list.quotaRemainingEstimate);
       const latest = list.items[0] ?? null;
       setPlan(latest);
@@ -174,12 +177,12 @@ export default function StoryAudio({ chapter, dirty, targetLang, approvedRevisio
         <p className="story-hint">Bản dịch đã duyệt mới hơn kế hoạch audio này. Tạo kế hoạch mới để đọc bản mới.</p>}
       <details className="story-voice-options"><summary><Icon name="mic" size={18} />
         <span>{language?.voices.find(item => item.id === voice)?.name || voice || 'Chọn giọng kể'}</span>
-        <small>{provider === 'gemini' ? 'Gemini' : 'Azure'} · {speed}×</small><Icon name="chevron" size={16} /></summary>
+        <small>{providerName(provider)} · {speed}×</small><Icon name="chevron" size={16} /></summary>
       {targetLang && targetLang !== chapter.sourceLang && !useApproved && <label className="story-read-language">Ngôn ngữ đọc
         <select aria-label="Ngôn ngữ đọc" value={readLang} disabled={busy} onChange={event => setReadLang(event.target.value)}>
           {[chapter.sourceLang, targetLang].map(code => <option key={code} value={code}>{languageNames[code] || code}</option>)}
         </select></label>}
-      <StoryAudioSettings language={language} outputLang={outputLang} provider={provider} voice={voice}
+      <StoryAudioSettings options={options} language={language} outputLang={outputLang} provider={provider} voice={voice}
         speed={speed} style={style} intensity={intensity} onProvider={setProvider}
         onVoice={value => { setVoice(value); setStyle('neutral'); setIntensity(1); }} onSpeed={setSpeed}
         onStyle={value => { setStyle(value); setIntensity(1); }} onIntensity={setIntensity} /></details>

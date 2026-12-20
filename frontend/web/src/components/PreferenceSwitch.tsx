@@ -26,7 +26,7 @@ export default function PreferenceSwitch({ checked, onChange, label, description
       if (gesture.current || !event.isPrimary || event.button !== 0) return;
       ignoreClick.current = false;
       gesture.current = { id: event.pointerId, x: event.clientX, from: Number(checked),
-        travel: Math.max(1, event.currentTarget.offsetWidth - event.currentTarget.offsetHeight), moved: false };
+        travel: Math.max(1, event.currentTarget.clientWidth - (event.currentTarget.querySelector<HTMLElement>(".preference-switch-thumb")?.offsetWidth ?? 29) - 6), moved: false };
       event.currentTarget.setPointerCapture?.(event.pointerId);
     }}
     onPointerMove={(event) => {

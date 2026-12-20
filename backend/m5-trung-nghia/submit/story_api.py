@@ -3,6 +3,7 @@
 import re
 
 from tts_common import db, story_batch_store as batches
+from tts_common.utils import valid_scope
 from tts_common.story_store import StoryError, page, require_id
 
 import story_plan
@@ -28,7 +29,7 @@ def run(event):
         raise StoryError(404, "NOT_FOUND", "Không tìm thấy kế hoạch audio.")
     project_id, chapter_id, action, plan_id, operation, segment_id = match.groups()
     scope = (event.get("requestContext") or {}).get("scope")
-    if scope != "demo":
+    if not valid_scope(scope):
         raise StoryError(403, "FORBIDDEN", "Không có quyền xem dữ liệu này.")
     method = event.get("httpMethod")
     if action == "audio-plans" and method == "POST":

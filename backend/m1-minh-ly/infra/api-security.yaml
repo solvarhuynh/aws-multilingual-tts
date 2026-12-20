@@ -11,6 +11,11 @@ Parameters:
     Type: String
     Default: "*"
     Description: Frontend origin được phép gọi CORS
+  MemberAccess:
+    Type: String
+    Default: ''
+    NoEcho: true
+    AllowedPattern: '^$|^m[1-5]:(read|full):[a-f0-9]{64}(;m[1-5]:(read|full):[a-f0-9]{64}){0,4}$'
   DemoToken:
     Type: String
     Default: ""
@@ -44,6 +49,7 @@ Resources:
         Variables:
           ENV: !Ref Env
           ALLOWED_ORIGIN: !Ref AllowedOrigin
+          MEMBER_ACCESS: !Ref MemberAccess
           DEMO_TOKEN: !Ref DemoToken
           SUBMIT_FUNCTION_NAME: !Sub "tts-submit-${Env}"
           VOICES_FUNCTION_NAME: !Sub "tts-voices-${Env}"

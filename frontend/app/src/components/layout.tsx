@@ -1,7 +1,6 @@
 import { useEffect, useRef, type ComponentRef, type PropsWithChildren, type ReactNode, type Ref } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View, type ScrollViewProps } from 'react-native';
 import { BlurTargetView } from 'expo-blur';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useBlurScene } from './BlurScene';
 import { SafeAreaProvider, useSafeAreaFrame } from 'react-native-safe-area-context';
 import { router, useIsFocused } from 'expo-router';
@@ -17,8 +16,6 @@ function FrameBody({ children, bottom = true }: PropsWithChildren<{ bottom?: boo
   const focused = useIsFocused();
   return <View testID="screen-frame" pointerEvents={focused ? 'auto' : 'none'} style={[{ flex: 1, minHeight: 0, backgroundColor: colors.bg,
     paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right, paddingBottom: bottom ? insets.bottom : 0 }]}>
-    <LinearGradient pointerEvents="none" colors={colors.screenTint} locations={[0, 0.6, 1]}
-      start={{ x: 0.12, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
     {children}
   </View>;
 }
@@ -58,16 +55,16 @@ export function PageScroll({ children, tabs = false, blurTarget = false, style, 
   </ScrollView>;
   return Platform.OS === 'android' && (tabs || blurTarget) ? <BlurTargetView ref={target} style={{ flex: 1, minHeight: 0 }}>{content}</BlurTargetView> : content;
 }
-export function Page({ children, title, tabs = false, close = false, onClose, footer, ...scrollProps }: PropsWithChildren<ScrollViewProps & {
-  title: string; tabs?: boolean; blurTarget?: boolean; close?: boolean; onClose?: () => void; footer?: ReactNode; ref?: Ref<ComponentRef<typeof ScrollView>>;
+export function Page({ children, title, heading, tabs = false, close = false, onClose, footer, ...scrollProps }: PropsWithChildren<ScrollViewProps & {
+  title: string; heading?: ReactNode; tabs?: boolean; blurTarget?: boolean; close?: boolean; onClose?: () => void; footer?: ReactNode; ref?: Ref<ComponentRef<typeof ScrollView>>;
 }>) {
   const keyboard = useKeyboardState();
   const { colors, accessRequired } = useStudio();
   return <ScreenFrame bottom={!tabs && !keyboard.visible}><KeyboardArea>
     {close ? <Header title={title} left={<Circle name="back" label={`Quay lại từ ${title.toLowerCase()}`} onPress={onClose ?? (() => router.canGoBack() ? router.back() : router.replace('/'))} />} /> : null}
     <PageScroll tabs={tabs} {...scrollProps}>
-      {!close && <View style={styles.heading}><Label size={32} weight="700" style={{ flex: 1, minWidth: 0 }}>{title}</Label>
-        <Circle name="settings" label="Mở cài đặt" onPress={() => router.push('/settings')} /></View>}
+      {!close && (heading ?? <View style={styles.heading}><Label size={30} weight="700" style={{ flex: 1, minWidth: 0, letterSpacing: -1 }}>{title}</Label>
+        <Circle name="settings" label="Mở cài đặt" onPress={() => router.push('/settings')} /></View>)}
       {tabs && accessRequired && <Pressable accessibilityRole="button" onPress={() => router.push('/settings')}
         style={[styles.access, { backgroundColor: colors.blueSoft, borderColor: colors.line }]}>
         <Label weight="600" style={{ color: colors.blue, flex: 1 }}>Nhập mã truy cập</Label>
@@ -84,5 +81,5 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: 10, width: '100%', maxWidth: 1016, alignSelf: 'center' },
   headerSide: { width: 46, flexShrink: 0, alignItems: 'center', justifyContent: 'center' },
   headerTitle: { flex: 1, minWidth: 0, textAlign: 'center', lineHeight: 25 },
-  heading: { flexDirection: 'row', alignItems: 'center', gap: 12, minWidth: 0, paddingVertical: 8 },
+  heading: { flexDirection: 'row', alignItems: 'center', gap: 12, minWidth: 0, paddingVertical: 2 },
 });

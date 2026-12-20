@@ -5,7 +5,7 @@ import { useStudio } from '../state/Studio';
 import { Glass } from './ui';
 
 const transparent = 'transparent';
-const travel = 22;
+const travel = 17;
 const railInset = 16;
 const absoluteFill = { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0 } as const;
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
@@ -24,7 +24,7 @@ export function GlassSwitch(props: SwitchProps) {
   if (Platform.OS === 'web') return <BrowserSwitch {...props} />;
   return <View style={styles.switchHit}>
     <Switch accessibilityLabel={props.label} value={props.value}
-      trackColor={{ false: colors.line, true: colors.blue }}
+      trackColor={Platform.OS === 'ios' ? undefined : { false: colors.line, true: '#34C759' }}
       onValueChange={next => { haptic(); props.onChange(next); }} />
   </View>;
 }
@@ -51,8 +51,7 @@ function BrowserSwitch({ label, value, onChange }: SwitchProps) {
   const initial = value ? travel : 0;
   const release = (delta: number) => change(initial + delta >= travel / 2);
   const track = <View pointerEvents="none" style={[styles.track, {
-    borderColor: value ? colors.blue + '70' : colors.line,
-    backgroundColor: value ? isDark ? '#255370' : '#8BBFE0' : colors.raised,
+    backgroundColor: value ? isDark ? '#30D158' : '#34C759' : isDark ? '#46464B' : '#78788040',
   }]}>
     <Animated.View testID="glass-switch-thumb" style={[styles.switchThumb, { transform: [{ translateX: position }] }]}><GlassThumb wide /></Animated.View>
   </View>;
@@ -61,7 +60,7 @@ function BrowserSwitch({ label, value, onChange }: SwitchProps) {
       border: `1px solid ${focused ? colors.blue : transparent}`, background: transparent, touchAction: 'pan-y', cursor: 'pointer' }}
     onFocus={event => setFocused(event.currentTarget.matches(':focus-visible'))} onBlur={() => setFocused(false)}
     onPointerDown={event => {
-      if (event.button !== 0) return;
+      if (!event.isPrimary || event.button !== 0) return;
       event.currentTarget.setPointerCapture(event.pointerId);
       pointerStart.current = event.clientX;
       position.stopAnimation();
@@ -141,7 +140,7 @@ export function GlassSlider({ label, value, min, max, step = 0, disabled = false
       style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', margin: 0, opacity: 0, touchAction: 'pan-y' }}
       onFocus={event => setFocused(event.currentTarget.matches(':focus-visible'))} onBlur={() => setFocused(false)}
       onPointerDown={event => {
-        if (event.button !== 0) return;
+        if (!event.isPrimary || event.button !== 0) return;
         event.preventDefault();
         event.currentTarget.focus();
         event.currentTarget.setPointerCapture(event.pointerId);
@@ -174,10 +173,10 @@ export function GlassSlider({ label, value, min, max, step = 0, disabled = false
 
 const styles = StyleSheet.create({
   switchHit: { width: 59, height: 44, flexShrink: 0, justifyContent: 'center', alignItems: 'center', borderRadius: 22 },
-  track: { width: 54, height: 32, borderRadius: 18, borderWidth: 1, justifyContent: 'center' },
-  switchThumb: { position: 'absolute', left: 2, width: 28, height: 26 },
+  track: { width: 52, height: 30, borderRadius: 15, justifyContent: 'center' },
+  switchThumb: { position: 'absolute', left: 3, width: 29, height: 24 },
   thumb: { width: 32, height: 24, borderRadius: 16, boxShadow: '0 2px 5px #00000026' },
-  wideThumb: { width: 28, height: 26, borderRadius: 16 },
+  wideThumb: { width: 29, height: 24, borderRadius: 16, backgroundColor: '#FFF' },
   slider: { width: '100%', height: 44, justifyContent: 'center' },
   focusRing: { ...absoluteFill, borderWidth: 1, borderRadius: 10 },
   disabled: { opacity: 0.55 },

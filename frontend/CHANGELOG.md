@@ -1,5 +1,19 @@
 # CHANGELOG — M4
 
+## 2026-12-20 - Kiểm tra tích hợp Nhóm 4
+
+- Giữ thanh điều hướng kính nổi và nút thêm trên app, dùng công tắc hệ thống trên iOS. Thanh bên web giữ hai trạng thái thu và mở. Thử bấm xen kẽ 8 lần cách nhau 75 ms trên Chromium ở 1280 × 720, cả chế độ thường và giảm chuyển động. Cả hai lần đều trở lại đúng trạng thái, không kẹt chuyển cảnh hay báo lỗi JavaScript.
+- Thêm nghe thử bằng giọng đã chọn, Polly cho Audio Truyện và duyệt chính tả trước khi dịch. Kiểm thử chia sẻ dữ liệu giữa web và app theo mã thành viên bằng API mô phỏng.
+- `locally tested` với unittest M1/M2/M3/M5 và deployment/local (440 ca), `npm --prefix frontend/web run test:ui` (155 ca), `npm --prefix frontend/app test` (117 ca). Build web, typecheck, lint app, export iOS/Android và cfn-lint đều đạt. Chưa kiểm trên thiết bị thật.
+- Đã đọc cấu hình Sydney qua AWS CLI. Các thay đổi ở trên chưa deploy. Xem [kết quả đối chiếu](../docs/VAN-DAP.md#7-đối-chiếu-sydney).
+
+## 2026-12-20 - Đồng bộ giao diện app và web theo mẫu SeamNest
+
+- Dùng màu xanh của HCMUTE, giữ hai logo, sóng âm và chuyển động khi mở trình soạn. Trang chủ app nhóm thao tác tạo giọng, số liệu, công cụ và bản thu gần đây. Khi còn trang lịch sử chưa tải, số bản thu trên app có dấu `+`. Giọng dùng chung nhiều ngôn ngữ chỉ tính một lần trong cùng nguồn.
+- Đưa nút đổi sáng/tối lên đầu trang chủ app và cuối thanh bên web. Vẫn chọn được chế độ theo hệ thống trong Cài đặt. Đồng bộ màu nền, nút chọn, vùng nhập và các nhóm cài đặt. Trên web, khung nhập co theo phần màn hình còn lại, thanh bên cuộn được ở cửa sổ thấp.
+- Kiểm thử local với `npm --prefix frontend/app run typecheck`, `npm --prefix frontend/app run lint`, `npm --prefix frontend/app test` (115 ca), `npm --prefix frontend/web run build` và `npm --prefix frontend/web run test:ui` (155 ca). Đóng gói iOS và Android thành công bằng `npx expo export --platform ios --platform android` trong `frontend/app`.
+- Dùng Chromium với API và âm thanh mẫu, thử các khổ màn hình từ 320 đến 1536 px, sáng/tối, trạng thái trống và lỗi, chuyển tab, thu mở thanh bên, giảm chuyển động, nhập văn bản dài và phát/tạm dừng. Đã kiểm tra thuộc tính đánh dấu tab được chọn trên Expo web. Chưa thử bàn phím, VoiceOver hay phát âm thanh trên thiết bị thật. Không gọi nhà cung cấp hoặc triển khai AWS.
+
 ## 2026-12-02 — Chỉnh bố cục trình duyệt trên điện thoại
 
 - Sửa tiếp thanh Hệ thống/Sáng/Tối sau phản hồi ảnh: bỏ wrap gây dồn icon/chữ lên mép trên, căn giữa ba mục và giữ vùng bấm 44 px. Chromium kiểm vị trí tâm icon/chữ và chuyển cả ba chế độ ở 320/390/430 px, sáng/tối; typecheck/lint và Expo web export đạt.

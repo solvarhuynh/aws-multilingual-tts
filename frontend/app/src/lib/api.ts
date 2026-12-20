@@ -75,7 +75,7 @@ export const api = {
     if (result?.deleted !== true) throw new ApiError('Máy chủ chưa xác nhận xóa hồ sơ giọng.', 'INVALID_RESPONSE');
   },
   async correct(text: string, lang: string, signal?: AbortSignal): Promise<Correction> {
-    const data = await request<Correction>('/text/correct', { method: 'POST', body: JSON.stringify({ text, lang }), signal }, 12000);
+    const data = await request<Correction>('/text/correct', { method: 'POST', body: JSON.stringify({ text, lang }), signal }, 25000);
     if (!data || !['checked', 'skipped'].includes(data.status) || data.originalText !== text ||
       typeof data.correctedText !== 'string' || !data.correctedText.trim() ||
       data.correctedText.length > MAX_CHARS || typeof data.hasTypos !== 'boolean' || !Array.isArray(data.changes) ||

@@ -7,6 +7,7 @@ import urllib.error
 import urllib.request
 import wave
 
+from tts_common.gemini_rotation import open_request
 from tts_common.expression import reserve_analysis_call
 from tts_common.voices import GEMINI_STYLES, gemini_settings
 from .base import PermanentProviderError, TTSProvider, TransientProviderError
@@ -76,7 +77,7 @@ class GeminiTTSProvider(TTSProvider):
                                          data=json.dumps(payload, ensure_ascii=False).encode(),
                                          headers={"Content-Type": "application/json", "x-goog-api-key": key}, method="POST")
         try:
-            with OPENER.open(request, timeout=self.timeout) as response:
+            with open_request(OPENER, request, timeout=self.timeout) as response:
                 raw = response.read(MAX_RESPONSE_BYTES + 1)
             if len(raw) > MAX_RESPONSE_BYTES:
                 raise ValueError("Audio response too large")

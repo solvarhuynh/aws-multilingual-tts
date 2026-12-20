@@ -1,5 +1,6 @@
 """Unit test cho Lambda HTTP Router (M1)."""
 import base64
+import hashlib
 import io
 import json
 import os
@@ -33,6 +34,22 @@ class TestHttpRouter(unittest.TestCase):
 
     def tearDown(self):
         app.set_lambda_invoker(None)
+
+    def test_member_access_scopes_and_permissions(self):
+        def entry(member, permission):
+            return f"{member}:{permission}:" + hashlib.sha256(member.encode()).hexdigest()
+        with mock.patch.dict(os.environ, {"MEMBER_ACCESS": entry("m1", "full") + ";" + entry("m2", "read")}):
+            for token in ("m1", "m2"):
+                event = {"httpMethod": "GET", "rawPath": "/history", "headers": {"X-Demo-Token": token},
+                         "requestContext": {"scope": "demo", "http": {"method": "GET"}}}
+                self.assertEqual(app.handler(event, None)["statusCode"], 200)
+                payload = self.dispatched_calls[-1]["payload"]
+                self.assertEqual(payload["requestContext"]["scope"], "member-" + token)
+                self.assertFalse(payload["headers"])
+            event.update(httpMethod="POST", rawPath="/synthesize", body="{}")
+            event["requestContext"]["http"]["method"] = "POST"
+            self.assertEqual(app.handler(event, None)["statusCode"], 403)
+            self.assertEqual(len(self.dispatched_calls), 2)
 
     def test_options_preflight(self):
         event = {

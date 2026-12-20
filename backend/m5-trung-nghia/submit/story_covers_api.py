@@ -5,6 +5,7 @@ import re
 
 from tts_common import story_covers
 from tts_common.errors import json_response
+from tts_common.utils import valid_scope
 from tts_common.story_store import StoryError
 
 ROUTE = re.compile(r"^/audiobooks/([a-f0-9]{32})/cover(-upload)?$")
@@ -26,7 +27,7 @@ def run(event):
         raise StoryError(404, "NOT_FOUND", "Không tìm thấy ảnh bìa.")
     project_id, upload_route = match.groups()
     scope = (event.get("requestContext") or {}).get("scope")
-    if scope != "demo":
+    if not valid_scope(scope):
         raise StoryError(403, "FORBIDDEN", "Không có quyền xem dự án này.")
     method = event.get("httpMethod", "")
     if upload_route and method == "POST":

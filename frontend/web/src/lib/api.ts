@@ -154,7 +154,7 @@ export const api = {
     if (!AI_BASE) return { status: "skipped", language: lang, hasTypos: false, originalText: text, correctedText: text, changes: [] };
     const result = await request<TextCorrection>("/text/correct", {
       method: "POST", body: JSON.stringify({ text, lang }), signal,
-    }, 12000, AI_BASE);
+    }, 25000, AI_BASE);
     if (!result || !["checked", "skipped"].includes(result.status) || typeof result.language !== "string" || result.originalText !== text ||
       typeof result.hasTypos !== "boolean" || typeof result.correctedText !== "string" ||
       !result.correctedText.trim() || result.correctedText.length > MAX_CHARS || !Array.isArray(result.changes) ||

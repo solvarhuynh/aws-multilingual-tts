@@ -3,7 +3,10 @@ import unittest
 from urllib.error import HTTPError
 from urllib.request import Request
 
-from deployment.local.runtime.gemini_rotation import install, parse_keys
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "backend/m3-trung-duc/common/python/tts_common/"))
+from gemini_rotation import open_request, parse_keys
 
 
 class FakeOpener:
@@ -25,27 +28,24 @@ class GeminiRotationTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             parse_keys(','.join(str(index) for index in range(6)))
 
-    def test_local_gemini_429_tries_next_key_in_order(self):
+    def test_gemini_429_tries_next_key_in_order(self):
         opener = FakeOpener([HTTPError('https://fixture', 429, 'quota', {}, io.BytesIO()), io.BytesIO(b'ok')])
-        restore = install(opener, ('one', 'two'))
         request = Request('https://generativelanguage.googleapis.com/v1beta/interactions',
                           data=b'{}', headers={'x-goog-api-key': 'one,two'}, method='POST')
-        self.assertEqual(opener.open(request).read(), b'ok')
+        self.assertEqual(open_request(opener, request, 5).read(), b'ok')
         self.assertEqual([item.get_header('X-goog-api-key') for item in opener.requests], ['one', 'two'])
-        restore()
 
     def test_auth_failure_and_non_gemini_requests_do_not_rotate(self):
         denied = HTTPError('https://fixture', 403, 'auth', {}, io.BytesIO())
         opener = FakeOpener([denied])
-        install(opener, ('one', 'two'))
-        request = Request('https://generativelanguage.googleapis.com/v1beta/interactions', data=b'{}')
+        request = Request('https://generativelanguage.googleapis.com/v1beta/interactions', data=b'{}', headers={'x-goog-api-key': 'one,two'})
         with self.assertRaises(HTTPError):
-            opener.open(request)
+            open_request(opener, request, 5)
         self.assertEqual(len(opener.requests), 1)
         one_key = FakeOpener([io.BytesIO(b'ok')])
-        install(one_key, ('single',))
-        one_key.open(Request('https://example.com'))
-        self.assertEqual(len(one_key.requests), 1)
+        with self.assertRaises(ValueError):
+            open_request(one_key, Request('https://example.com'), 5)
+        self.assertFalse(one_key.requests)
 
 
 if __name__ == '__main__':

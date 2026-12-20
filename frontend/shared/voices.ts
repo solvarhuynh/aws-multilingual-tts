@@ -54,3 +54,7 @@ export function catalogLanguages(value: unknown, maxChars: number, strictLimit =
   for (const group of groups) add(group.languages, group);
   return result;
 }
+
+export const storyProviders = (catalog: CatalogLanguage[], lang: string) =>
+  (['azure', 'gemini', 'polly'] as const).filter(provider => catalog.some(item =>
+    item.lang === lang && item.provider === provider && item.available !== false && item.voices.length));

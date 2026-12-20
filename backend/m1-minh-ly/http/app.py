@@ -1,6 +1,8 @@
 """HTTP router: payload v2, X-Demo-Token và RequestResponse tới Lambda nghiệp vụ."""
 
 import base64
+import hashlib
+import hmac
 import json
 import os
 import re
@@ -176,6 +178,19 @@ def invoke_downstream(function_name: str, payload: dict) -> dict:
     return default_boto3_invoker(function_name, payload)
 
 
+def member_access(token, demo):
+    if not token:
+        return None
+    if hmac.compare_digest(token.encode(), demo.encode()):
+        return "demo", "full"
+    digest = hashlib.sha256(token.encode()).hexdigest()
+    for entry in os.getenv("MEMBER_ACCESS", "").split(";"):
+        match = re.fullmatch(r"(m[1-5]):(read|full):([0-9a-f]{64})", entry)
+        if match and hmac.compare_digest(digest, match[3]):
+            return "member-" + match[1], match[2]
+    return None
+
+
 def handler(event, context):
     request_context = event.get("requestContext", {})
     http_ctx = request_context.get("http", {}) if isinstance(request_context, dict) else {}
@@ -239,13 +254,18 @@ def handler(event, context):
     if not current_token_secret:
         return error_response(503, "SERVICE_NOT_CONFIGURED", "Máy chủ chưa cấu hình mã truy cập demo.")
     provided_token = get_header_value(headers, "x-demo-token").strip()
-    if not provided_token or provided_token != current_token_secret:
+    access = member_access(provided_token, current_token_secret)
+    if not access:
         log_json(event="auth_failed", path=path, method=method)
         return error_response(
             401,
             "UNAUTHORIZED",
             "Yêu cầu mã truy cập demo hợp lệ (X-Demo-Token).",
         )
+
+    scope, permission = access
+    if permission == "read" and method != "GET":
+        return error_response(403, "FORBIDDEN", "Mã này chỉ cho phép xem.")
 
     matched_route = None
     matched_params = {}
@@ -279,7 +299,7 @@ def handler(event, context):
         "rawPath": raw_path,
         "pathParameters": matched_params,
         "queryStringParameters": query_params,
-        "headers": headers,
+        "headers": {k: v for k, v in headers.items() if k.lower() not in ("x-demo-token", "authorization", "cookie")},
         "body": body_str,
         "isBase64Encoded": False,
         "requestContext": {
@@ -287,8 +307,8 @@ def handler(event, context):
                 "method": method,
                 "path": path,
             },
-            "scope": "demo",
-            "userId": "demo",
+            "scope": scope,
+            "userId": scope,
         },
     }
 

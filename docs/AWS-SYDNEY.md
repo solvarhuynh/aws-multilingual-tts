@@ -18,7 +18,7 @@ Web hoặc app → CloudFront → API Gateway HTTP API → Lambda router
 | Điều phối | Submit giữ HTTP `202`, chạy worker bất đồng bộ và giữ giới hạn ký tự hiện có. Lịch sử và thống kê đọc chung hai nơi lưu. | M5 |
 | Phát và hosting | MP3 vẫn ở S3 private. API tạo URL có thời hạn khi đọc job. Web và app gửi `provider: "polly"` khi người dùng chọn Amazon Polly. | M4 |
 
-Polly có danh sách giọng theo engine và vùng. Bản này chọn Standard ở Sydney. Nguồn đọc Polly hỗ trợ tốc độ, dùng sắc thái tự nhiên. Audio Truyện tiếp tục dùng Azure hoặc Gemini theo luồng hiện có. [Giọng Standard và vùng hỗ trợ](https://docs.aws.amazon.com/polly/latest/dg/standard-voices.html) · [Giới hạn SynthesizeSpeech](https://docs.aws.amazon.com/polly/latest/APIReference/API_SynthesizeSpeech.html)
+Polly có danh sách giọng theo engine và vùng. Bản này chọn Standard ở Sydney. Nguồn đọc Polly hỗ trợ tốc độ, dùng sắc thái tự nhiên. Audio Truyện cho chọn cả Polly khi catalog cung cấp giọng phù hợp. Xem [nghiệm thu và quyền từng thành viên](VAN-DAP.md). [Giọng Standard và vùng hỗ trợ](https://docs.aws.amazon.com/polly/latest/dg/standard-voices.html) · [Giới hạn SynthesizeSpeech](https://docs.aws.amazon.com/polly/latest/APIReference/API_SynthesizeSpeech.html)
 
 CloudFront tiếp tục đưa dịch, OCR, thống kê, Audio Truyện và hồ sơ giọng qua Lambda Function URL có OAC. Azure Speech là nguồn mặc định. Các key Azure và Gemini vẫn đọc từ SSM phía backend. Bản cập nhật giữ mã demo và tham số nguồn giọng của stack hiện có. AWS Academy vẫn dùng cấu hình `us-east-1`, S3 JSON và role của Lab. `EnableAwsServices` mặc định `false`.
 
@@ -51,6 +51,8 @@ bash deployment/scripts/demo.sh --help
 ```
 
 Khi chỉ cập nhật backend, cần AWS CLI và Python có boto3. Bước đóng gói Gemini TTS hoặc VieNeu cần quyền tải dependency và đủ dung lượng tạm. Khi build web cần Node 22.13 trở lên. Nếu CloudShell dùng Node cũ, cài/chọn Node 22 rồi chạy lại `node --version`. [Công cụ CloudShell](https://docs.aws.amazon.com/cloudshell/latest/userguide/vm-specs.html) · [Node.js trên Amazon Linux 2023](https://docs.aws.amazon.com/linux/al2023/ug/nodejs.html)
+
+Với stack đã dùng Azure, chạy `python3 deployment/scripts/azure.py restore-azure` trong checkout triển khai để lấy lại catalog sau khi clone. Lệnh dùng key đang lưu trong SSM, không cập nhật key. Hai file catalog sinh ra chỉ dùng khi đóng gói.
 
 ```bash
 sudo dnf install -y nodejs22 nodejs22-npm

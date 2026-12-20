@@ -1,6 +1,8 @@
 import { useState, type CSSProperties, type SyntheticEvent } from "react";
 import { navigation } from "../lib/data";
 import type { Page } from "../lib/types";
+import Moon from "framework7-icons/react/esm/Moon.js";
+import PreferenceSwitch from "./PreferenceSwitch";
 import { Brand, Button, Icon } from "./ui";
 
 const footer: typeof navigation = [
@@ -8,12 +10,14 @@ const footer: typeof navigation = [
   { id: "settings", title: "Cài đặt", icon: "settings" },
 ];
 
-export default function Sidebar({ page, collapsed, count, onToggle, onNavigate, drawer = false }: {
+export default function Sidebar({ page, collapsed, count, onToggle, onNavigate, dark, onDarkChange, drawer = false }: {
   page: Page;
   collapsed: boolean;
   count: number;
   onToggle: () => void;
   onNavigate: (page: Page) => void;
+  dark: boolean;
+  onDarkChange: (value: boolean) => void;
   drawer?: boolean;
 }) {
   const [hint, setHint] = useState<{ text: string; top: number } | null>(null);
@@ -43,8 +47,12 @@ export default function Sidebar({ page, collapsed, count, onToggle, onNavigate, 
   const sidebarId = drawer ? "drawer-sidebar" : "main-sidebar";
   return <aside id={sidebarId} className={`sidebar ${drawer ? "drawer-sidebar" : ""}`} aria-label="Điều hướng chính"
     onPointerOver={showHint} onFocusCapture={showHint}
-    onPointerLeave={() => setHint(null)} onBlurCapture={() => setHint(null)}>
-    <div className="sidebar-glass control-glass" aria-hidden="true" />
+    onPointerMove={e => {
+      if (e.pointerType !== "mouse" || drawer || document.documentElement.dataset.motion === "reduced" || e.currentTarget.closest("[data-sidebar-moving]")) return;
+      e.currentTarget.style.setProperty("--glint", (e.clientY - e.currentTarget.getBoundingClientRect().top) + "px");
+    }}
+    onPointerLeave={e => { setHint(null); e.currentTarget.style.removeProperty("--glint"); }} onBlurCapture={() => setHint(null)}>
+    <div className="sidebar-glass" aria-hidden="true" />
     <Button className={drawer ? "icon-button drawer-close" : "sidebar-toggle"} aria-label={drawer ? "Đóng menu điều hướng" : collapsed ? "Hiện thanh bên" : "Thu gọn thanh bên"}
       aria-expanded={drawer ? undefined : !collapsed} aria-controls={sidebarId}
       onClick={() => { setHint(null); onToggle(); }}>
@@ -53,7 +61,7 @@ export default function Sidebar({ page, collapsed, count, onToggle, onNavigate, 
     <div className="sidebar-content">
       <div className="sidebar-brand">
         <Brand />
-        <span className="product-name">TTS Studio</span>
+        <span className="product-name">TTS <span>Studio</span></span>
       </div>
       <nav aria-label="Công cụ" style={{ "--nav-index": Math.max(0, index) } as CSSProperties}>
         <div className={`nav-selection ${index < 0 ? "hidden" : ""}`} aria-hidden="true" />
@@ -64,6 +72,10 @@ export default function Sidebar({ page, collapsed, count, onToggle, onNavigate, 
         <div className={`nav-selection ${footer.some((item) => item.id === page) ? "" : "hidden"}`} aria-hidden="true" />
         {footer.map(link)}
       </nav>
+      <label className="sidebar-theme" title="Chế độ tối">
+        <Moon width={20} height={20} fill="currentColor" aria-hidden="true" /><span className="nav-label">Chế độ tối</span>
+        <PreferenceSwitch label="Chế độ tối" checked={dark} onChange={onDarkChange} />
+      </label>
     </div>
     {collapsed && hint && <span className="sidebar-tooltip" role="tooltip" style={{ top: hint.top }}>{hint.text}</span>}
   </aside>;

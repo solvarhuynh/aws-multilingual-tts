@@ -237,6 +237,8 @@ def _correct(event):
         "correctedText": text,
         "changes": [],
     }
+    if lang:
+        lang = {"vi": "vi-VN", "en": "en-US"}.get(lang.lower().split("-")[0], lang)
     cfg = correction.settings()
     if cfg is None or lang not in {"vi-VN", "en-US", "ja-JP"}:
         payload["reason"] = "FEATURE_UNAVAILABLE" if cfg is None else "UNSUPPORTED_LANGUAGE"

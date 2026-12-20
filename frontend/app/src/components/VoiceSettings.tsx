@@ -35,7 +35,7 @@ export default function VoiceSettings({ mode, checkSpelling, setCheckSpelling }:
   const clone = !translation && provider === 'vieneu';
   const [expandedFor, setExpandedFor] = useState('');
   const expanded = expandedFor === provider;
-  const panel = [styles.panel, { backgroundColor: colors.surface, borderColor: colors.line }];
+  const panel = [styles.panel, { backgroundColor: colors.surface }];
   const divider = { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line };
   const reset = () => {
     updateVoice(mode, { speed: DEFAULT_SPEED, style: 'neutral', intensity: 1 });
@@ -92,7 +92,7 @@ const styles = StyleSheet.create({
   groups: { gap: 16 },
   group: { gap: 8 },
   caption: { paddingHorizontal: 4 },
-  panel: { borderRadius: 18, borderCurve: 'continuous', borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
+  panel: { borderRadius: 18, borderCurve: 'continuous', overflow: 'hidden' },
   line: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   fill: { flex: 1, minWidth: 0 },
   row: { minHeight: 50, paddingHorizontal: 14, paddingVertical: 8 },

@@ -32,7 +32,7 @@ export default function Library() {
       {items.length > 0 && <Label muted size={14}>{items.length} bản thu{query ? ' phù hợp' : ' đã lưu'}</Label>}
       {items.map((record, index) => {
         const selected = current?.jobId === record.jobId;
-        return <View key={record.jobId} style={[styles.record, { borderColor: colors.line }]}>
+        return <View key={record.jobId} style={[styles.record, { backgroundColor: colors.surface }]}>
           <View style={styles.recordTop}><Pressable accessibilityRole={record.status === 'DONE' ? 'button' : undefined}
             accessibilityLabel={record.status === 'DONE' ? `Mở bản thu ${record.title || record.text}` : undefined} disabled={record.status !== 'DONE'}
             onPress={() => { void play(record).then(opened => { if (opened && navigation.isFocused()) router.push('/recording'); }); }} style={styles.recordMain}>
@@ -67,7 +67,7 @@ export default function Library() {
   </Page>;
 }
 const styles = StyleSheet.create({
-  record: { gap: 16, paddingBottom: 22, borderBottomWidth: 1 }, recordTop: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  record: { gap: 12, padding: 14, borderRadius: 22, borderCurve: 'continuous' }, recordTop: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   recordMain: { flex: 1, minWidth: 0, flexDirection: 'row', gap: 12, alignItems: 'center' },
   cover: { width: 64, height: 82, flexShrink: 0, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   inlinePlayer: { flexDirection: 'row', alignItems: 'center', borderRadius: 28, padding: 6, gap: 10 },

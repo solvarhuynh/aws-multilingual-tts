@@ -97,6 +97,7 @@ class VoiceCloneTest(FlowTestCase):
             return original_import(name, *args, **kwargs)
 
         with mock.patch.object(worker, 'get_provider', get_provider), \
+                mock.patch('providers.vieneu._model', return_value=mock.Mock()), \
                 mock.patch('builtins.__import__', side_effect=import_without_encoder):
             outcome = worker.handler({'userId': 'demo', 'jobId': result['jobId']}, Context())
         self.assertEqual(outcome['status'], 'FAILED')

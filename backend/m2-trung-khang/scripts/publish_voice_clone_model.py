@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'synthesize'))
-from voice_clone_manifest import ARTIFACTS, CODEC_REPO, CODEC_REVISION, MODEL_REPO, VIE_REVISION
+from voice_clone_manifest import ARTIFACTS, CODEC_REPO, CODEC_REVISION, MODEL_REPO, VIE_REVISION, model_prefix, verify_manifest
 
 
 def sha256(path):
@@ -27,12 +27,12 @@ def source_path(root, repo, revision, name):
 def publish(root, bucket, prefix, region):
     import boto3
 
-    if not re.fullmatch(r'[a-z0-9.-]{3,63}', bucket) or not re.fullmatch(r'[A-Za-z0-9/_-]{1,180}', prefix):
+    if not re.fullmatch(r'[a-z0-9.-]{3,63}', bucket):
         raise ValueError('Bucket hoặc prefix không hợp lệ.')
-    prefix = prefix.strip('/')
+    prefix = model_prefix(prefix)
     client = boto3.client('s3', region_name=region)
     marker = f'{prefix}/_READY.json'
-    client.delete_object(Bucket=bucket, Key=marker)
+    uploads = []
     manifest = {'modelRevision': VIE_REVISION, 'codecRevision': CODEC_REVISION, 'files': []}
     sources = {'model': (MODEL_REPO, VIE_REVISION), 'codec': (CODEC_REPO, CODEC_REVISION)}
     for folder, files in ARTIFACTS.items():
@@ -42,9 +42,14 @@ def publish(root, bucket, prefix, region):
             if not path.is_file() or expected and sha256(path) != expected:
                 raise ValueError(f'Artifact thiếu hoặc checksum sai: {folder}/{name}')
             key = f'{prefix}/{folder}/{name}'
-            client.upload_file(str(path), bucket, key, ExtraArgs={
-                'ContentType': 'application/octet-stream', 'ServerSideEncryption': 'AES256'})
-            manifest['files'].append({'key': key, 'sha256': sha256(path), 'bytes': path.stat().st_size})
+            uploads.append(path)
+            manifest['files'].append({'key': key, 'sha256': expected or sha256(path), 'bytes': path.stat().st_size})
+    files = verify_manifest(manifest, prefix)
+    client.delete_object(Bucket=bucket, Key=marker)
+    for path, item in zip(uploads, files):
+        client.upload_file(str(path), bucket, item['key'], ExtraArgs={
+            'ContentType': 'application/octet-stream', 'ServerSideEncryption': 'AES256',
+            'Metadata': {'sha256': item['sha256']}})
     client.put_object(Bucket=bucket, Key=marker, Body=json.dumps(manifest).encode(),
                       ContentType='application/json', ServerSideEncryption='AES256')
     return len(manifest['files'])

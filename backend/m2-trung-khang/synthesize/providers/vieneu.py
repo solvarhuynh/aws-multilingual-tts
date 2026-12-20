@@ -1,6 +1,6 @@
 """VieNeu ONNX CPU voice cloning, lazily loaded and cached per Lambda process."""
 
-import hashlib
+from voice_runtime import install, sha256
 import os
 import tempfile
 from pathlib import Path
@@ -10,14 +10,6 @@ from voice_clone_manifest import ARTIFACTS, CODEC_REVISION
 
 
 _MODEL = None
-
-
-def _sha256(path):
-    digest = hashlib.sha256()
-    with path.open("rb") as stream:
-        for block in iter(lambda: stream.read(1024 * 1024), b""):
-            digest.update(block)
-    return digest.hexdigest()
 
 
 def _fetch_model():
@@ -34,16 +26,19 @@ def _fetch_model():
     root = Path("/tmp/voice-clone")
     model_dir, cache_dir = root / "model", root / "hf-cache"
     client = aws.s3()
+    from tts_vieneu_runtime import DIGEST, FILES
+    install(client, bucket, prefix, DIGEST)
     for folder, files in ARTIFACTS.items():
         destination = model_dir if folder == "model" else cache_dir / "hub" / f"models--OpenMOSS-Team--MOSS-Audio-Tokenizer-Nano-ONNX" / "snapshots" / CODEC_REVISION
-        for name, expected in files.items():
-            path = destination / name if folder == "model" else destination / name
+        for name in files:
+            expected = FILES[f"{prefix}/{folder}/{name}"]
+            path = destination / name
             path.parent.mkdir(parents=True, exist_ok=True)
-            if path.is_file() and (not expected or _sha256(path) == expected):
+            if path.is_file() and (not expected or sha256(path) == expected):
                 continue
             path.unlink(missing_ok=True)
             client.download_file(bucket, f"{prefix.rstrip('/')}/{folder}/{name}", str(path))
-            if expected and _sha256(path) != expected:
+            if expected and sha256(path) != expected:
                 path.unlink(missing_ok=True)
                 raise PermanentProviderError("VOICE_CLONE_MODEL_CHECKSUM", "Tệp VieNeu tải về không hợp lệ.")
     refs = cache_dir / "hub" / "models--OpenMOSS-Team--MOSS-Audio-Tokenizer-Nano-ONNX" / "refs"
@@ -57,8 +52,8 @@ def _fetch_model():
 def _model():
     global _MODEL
     if _MODEL is None:
-        from vieneu import Vieneu
         model_dir = _fetch_model()
+        from vieneu import Vieneu
         _MODEL = Vieneu(backend="onnx", precision="int8", threads=4,
                         backbone_repo=str(model_dir), onnx_repo=str(model_dir),
                         onnx_dir=str(model_dir / "onnx_int8"))
@@ -81,9 +76,9 @@ class VieNeuProvider:
             with tempfile.NamedTemporaryFile(prefix="voice-clone-", suffix=".wav", delete=False) as sample:
                 temp_path = sample.name
                 sample.write(audio)
+            model = _model()
             import lameenc
             import numpy as np
-            model = _model()
             wave = model.infer(text, ref_audio=temp_path, denoise=self.settings["denoise"],
                                use_ref_codes=self.settings["useRefCodes"], temperature=self.settings["temperature"])
             if speed != 1:

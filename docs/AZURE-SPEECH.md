@@ -288,7 +288,7 @@ def main():
         raise ValueError('Chưa nhập key')
     ssml = ('<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" '
             'xml:lang="vi-VN"><voice name="vi-VN-HoaiMyNeural">'
-            'Xin chào, đây là bản thử nghiệm của nhóm năm.</voice></speak>')
+            'Xin chào, đây là bản thử nghiệm của nhóm bốn.</voice></speak>')
     request = urllib.request.Request(
         f'https://{region}.tts.speech.microsoft.com/cognitiveservices/v1',
         data=ssml.encode('utf-8'),
@@ -447,7 +447,7 @@ Code web hiện lưu mã demo trong bộ nhớ lưu trữ trình duyệt; app gi
 ### 11.2. Thử một bản thu ngắn trước
 
 1. Vào **Tạo giọng đọc**, chọn **Tiếng Việt → Hoài My** nếu có trong catalog.
-2. Nhập: `Xin chào, đây là bản thử nghiệm chuyển văn bản thành giọng nói của nhóm năm.`
+2. Nhập: `Xin chào, đây là bản thử nghiệm chuyển văn bản thành giọng nói của nhóm bốn.`
 3. Giữ tốc độ mặc định, bấm tạo một lần và đợi.
 4. Hoàn tất thì thử phát, tạm dừng và tải MP3.
 5. Mở **Bản thu/Thư viện âm thanh**, kiểm bản vừa tạo xuất hiện.

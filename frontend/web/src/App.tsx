@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from 'react-dom';
-import { DEMO, getDemoToken, saveDemoToken } from "./lib/api";
+import { previewNotice, voicePreview } from '../../shared/voice-preview';
+import { api, DEMO, getDemoToken, saveDemoToken } from "./lib/api";
 import AudioPlayer from "./components/AudioPlayer";
 import Sidebar from "./components/Sidebar";
 import PageHeader from "./components/PageHeader";
@@ -88,7 +89,8 @@ export default function App({ visible = true }: { visible?: boolean }) {
   const [systemReducedMotion, setSystemReducedMotion] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const [demoToken, setDemoToken] = useState(getDemoToken);
   const [connecting, setConnecting] = useState(false);
-  useTheme(preferences.theme, visible);
+  const dark = useTheme(preferences.theme, visible);
+  const setDark = (value: boolean) => setPreferences(p => ({ ...p, theme: value ? "dark" : "light" }));
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => readStored<boolean>("tts.sidebar.collapsed", false) === true);
   const sidebarMotion = useSidebarMotion(() => setSidebarCollapsed((value) => !value), preferences.reducedMotion);
   const [playbackRequest, setPlaybackRequest] = useState<{ jobId: string; serial: number } | null>(null);
@@ -214,6 +216,27 @@ export default function App({ visible = true }: { visible?: boolean }) {
     close();
     return () => desktop.removeEventListener("change", close);
   }, [dialog]);
+
+  const preview = useRef<AbortController | null>(null);
+  const [previewKey, setPreviewKey] = useState('');
+  useEffect(() => {
+    setPreviewKey('');
+    return () => { preview.current?.abort(); preview.current = null; };
+  }, [page, studio.provider, dialog, visible]);
+
+  async function listen(lang: string, voice: string) {
+    if (preview.current || !window.confirm(previewNotice)) return;
+    const request = preview.current = new AbortController();
+    setPreviewKey(`${lang}/${voice}`);
+    try {
+      const item = await voicePreview(api, { lang, voice, provider: studio.provider }, request.signal);
+      if (item && !request.signal.aborted) await playRecording(item);
+    } catch (error) {
+      if (!request.signal.aborted) notify(error instanceof Error ? error.message : 'Không thể nghe thử.', true);
+    } finally {
+      if (preview.current === request) { preview.current = null; setPreviewKey(''); }
+    }
+  }
 
   async function playRecording(item: HistoryItem) {
     if (!item.storyChapterId) setStoryQueue([]);
@@ -415,6 +438,10 @@ export default function App({ visible = true }: { visible?: boolean }) {
                   <small>
                     {DEMO ? "Giọng minh họa" : providerLabel(v.provider)}
                   </small>
+                  {!DEMO && v.provider !== 'vieneu' && <Button className="secondary-button" disabled={studio.busy || !!previewKey}
+                    aria-label={`Nghe thử giọng ${v.name ?? v.id}`} onClick={() => void listen(v.lang, v.id)}>
+                    {previewKey === `${v.lang}/${v.id}` ? <Spinner /> : <Icon name="play" size={14} />} Nghe thử
+                  </Button>}
                   <Button
                     className="secondary-button"
                     disabled={studio.busy}
@@ -453,7 +480,7 @@ export default function App({ visible = true }: { visible?: boolean }) {
       </a>
       <div ref={sidebarMotion.ref} className={`app-shell ${sidebarCollapsed ? "sidebar-collapsed" : ""}`}>
         <div className="glass-backdrop" aria-hidden="true" />
-        <Sidebar page={page} collapsed={sidebarCollapsed} count={studio.history.length}
+        <Sidebar page={page} collapsed={sidebarCollapsed} count={studio.history.length} dark={dark} onDarkChange={setDark}
           onToggle={sidebarMotion.toggleWithMotion}
           onNavigate={navigate} />
         <div className="workspace">
@@ -1048,7 +1075,7 @@ export default function App({ visible = true }: { visible?: boolean }) {
 
       {dialog === "menu" && (
         <Modal title="TTS Studio" onClose={closeDialog} className="mobile-nav-modal">
-          <Sidebar drawer page={page} collapsed={false} count={studio.history.length}
+          <Sidebar drawer page={page} collapsed={false} count={studio.history.length} dark={dark} onDarkChange={setDark}
             onToggle={closeDialog} onNavigate={navigate} />
         </Modal>
       )}

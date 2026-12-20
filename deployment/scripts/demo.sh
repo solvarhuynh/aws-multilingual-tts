@@ -131,10 +131,6 @@ PY
   bash deployment/scripts/sandbox.sh web
 fi
 
-[[ -s $TOKEN_FILE ]] || {
-  echo 'FAIL thiếu mã demo của stack để kiểm tra HTTP và đăng nhập web.' >&2
-  exit 1
-}
 TTS_SMOKE_SKIP_AI=1 bash deployment/scripts/sandbox.sh e2e-cf
 
 DOMAIN=$(aws cloudformation describe-stacks --stack-name "$STACK" \

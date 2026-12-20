@@ -137,7 +137,7 @@ Resources:
       Timeout: !If [VoiceCloneRequested, 900, !Ref WorkerTimeoutSeconds]
       MemorySize: !If [VoiceCloneRequested, !Ref VoiceCloneMemoryMb, !Ref WorkerMemoryMb]
       EphemeralStorage:
-        Size: !If [VoiceCloneRequested, 2048, 512]
+        Size: !If [VoiceCloneRequested, 6144, 512]
       Layers:
         - !Ref CommonLayerArn
         - !If [VoiceCloneRequested, !Ref VoiceCloneLayer, !Ref AWS::NoValue]

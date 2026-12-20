@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { catalogCounts } from "../../../shared/overview";
 import { api, ApiError } from "../lib/api";
 import { Button, Icon, Spinner, ToolArt } from "../components/ui";
 import { formatNumber, languageNames, shortDate } from "../lib/data";
@@ -52,26 +53,24 @@ export default function Dashboard({
   }, [historyRevision, waitingForHistory, statsRequest]);
 
   const showStatsError = !stats && !!statsError;
-  const languageCount = new Set(languages
-    .filter(({ available, voices }) => available !== false && voices.length > 0)
-    .map(({ lang }) => lang)).size;
+  const { languages: languageCount } = catalogCounts(languages);
   const metrics = [
     { label: "Bản thu", value: stats?.totalJobs, icon: "headphones" },
     { label: "Ký tự", value: stats?.totalChars, icon: "file" },
-    { label: "Ngôn ngữ", value: languages.length ? languageCount : undefined, icon: "translate" },
+    { label: "Ngôn ngữ", value: languageCount, icon: "translate" },
   ];
 
   return (
     <div className="dashboard page-content">
       <div className="dashboard-tools">
-        <section className="featured-tool" aria-labelledby="featured-tool-title">
+        <section className="featured-tool surface" aria-labelledby="featured-tool-title">
           <div className="featured-copy">
             <h2 id="featured-tool-title">Tạo giọng đọc</h2>
             <Button className="primary-button" onClick={() => navigate("studio")}>
               Tạo bản thu <Icon name="arrow" size={17} />
             </Button>
           </div>
-          <ToolArt />
+          <div className="record-art"><ToolArt /></div>
         </section>
         <section className="tools-card surface" aria-labelledby="dashboard-tools-title">
           <h2 id="dashboard-tools-title">Công cụ</h2>
@@ -86,6 +85,25 @@ export default function Dashboard({
           </div>
         </section>
       </div>
+
+      <section className="overview-stats surface" aria-label="Thống kê">
+        {!stats && !statsError && <span className="sr-only" role="status">Đang tải thống kê…</span>}
+        {showStatsError && (
+          <div className="dashboard-error">
+            <span role="alert">{statsError}</span>
+            <Button className="text-button" onClick={() => setStatsRequest((count) => count + 1)}>Thử lại</Button>
+          </div>
+        )}
+        {metrics.slice(showStatsError ? 2 : 0).map(({ label, value, icon }) => (
+          <div className="overview-stat" key={label}>
+            <Icon name={icon} size={25} className="stat-icon" />
+            <div>
+              <small>{label}</small>
+              <strong>{value === undefined ? "—" : formatNumber(value)}</strong>
+            </div>
+          </div>
+        ))}
+      </section>
 
       <section className="recent-card surface" aria-labelledby="recent-title">
         <header className="section-title">
@@ -128,25 +146,6 @@ export default function Dashboard({
               : <><Icon name="headphones" size={22} /><p>Chưa có bản thu</p></>}
           </div>
         )}
-      </section>
-
-      <section className="overview-stats surface" aria-label="Thống kê">
-        {!stats && !statsError && <span className="sr-only" role="status">Đang tải thống kê…</span>}
-        {showStatsError && (
-          <div className="dashboard-error">
-            <span role="alert">{statsError}</span>
-            <Button className="text-button" onClick={() => setStatsRequest((count) => count + 1)}>Thử lại</Button>
-          </div>
-        )}
-        {metrics.slice(showStatsError ? 2 : 0).map(({ label, value, icon }) => (
-          <div className="overview-stat" key={label}>
-            <Icon name={icon} size={25} className="stat-icon" />
-            <div>
-              <strong>{value === undefined ? "—" : formatNumber(value)}</strong>
-              <small>{label}</small>
-            </div>
-          </div>
-        ))}
       </section>
     </div>
   );

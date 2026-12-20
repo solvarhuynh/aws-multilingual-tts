@@ -13,16 +13,14 @@ import { DEMO_TOKEN_STORAGE, readDemoToken, writeDemoToken } from '../../../shar
 const KEYS = { voiceSettings: 'tts.app.voice-settings.v1', preferences: 'tts.app.preferences.v1', recordings: 'tts.app.recordings.v1', draft: 'tts.app.draft.v1', translationDraft: 'tts.app.draft.translation.v1', submissions: 'tts.app.submissions.v1' };
 const defaults: Preferences = { theme: 'system', reducedMotion: false, haptics: true, favorites: [], demoToken: '' };
 const light = {
-  bg: '#F2F6FA', surface: '#F9FBFF', raised: '#EAF2FA', text: '#232F3E', secondary: '#536171',
-  screenTint: ['#DFECFA', '#F4F8FC', '#FBF1E5'] as readonly [string, string, string],
-  faint: '#708095', line: '#D4E1EB', blue: '#0072BC', blueSoft: '#E4F2FC', glass: 'rgba(255,255,255,0.66)',
-  glassLine: 'rgba(255,255,255,0.88)', danger: '#B7283D', orange: '#905000', orangeSoft: '#FFF1DF', invert: '#FFFFFF',
+  bg: '#F2F2F7', surface: '#FFFFFF', raised: '#E8E9EF', text: '#16171B', secondary: '#5B5F69',
+  faint: '#707480', line: '#DCDDE4', blue: '#006EBB', blueSoft: '#E1F1FF', glass: '#ffffffce', indicator: '#c4e3ff88',
+  glassLine: '#17172219', danger: '#B7283D', orange: '#905000', orangeSoft: '#FFF1DF', invert: '#FFFFFF',
 };
 const dark: typeof light = {
-  bg: '#000000', surface: '#141416', raised: '#202124', text: '#F5F5F7', secondary: '#BAC1CB',
-  screenTint: ['#0D151D', '#000000', '#100C08'],
-  faint: '#9BA3AE', line: '#303338', blue: '#77C8FF', blueSoft: '#17232D', glass: 'rgba(20,22,25,0.42)',
-  glassLine: 'rgba(255,255,255,0.15)', danger: '#FF8F9D', orange: '#FFC06F', orangeSoft: '#292016', invert: '#07131B',
+  bg: '#000000', surface: '#1C1C1E', raised: '#2C2C2E', text: '#F8F8FA', secondary: '#B7B7C0',
+  faint: '#9B9BA5', line: '#38383A', blue: '#60BCFF', blueSoft: '#103451', glass: '#252528ce', indicator: '#ffffff20',
+  glassLine: '#ffffff19', danger: '#FF8F9D', orange: '#FFC06F', orangeSoft: '#392815', invert: '#061721',
 };
 async function read(key: string): Promise<unknown> {
   const raw = await AsyncStorage.getItem(key);

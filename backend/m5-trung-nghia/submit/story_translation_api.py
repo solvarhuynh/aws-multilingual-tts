@@ -3,6 +3,7 @@
 import re
 
 from tts_common import story_chapters, story_projects, story_translation_store as store
+from tts_common.utils import valid_scope
 from tts_common.story_store import StoryError, page
 from tts_common.story_text import split as audio_split
 
@@ -23,7 +24,7 @@ def run(event):
     from audiobooks import _body, _query
     path, method = event.get("path", ""), event.get("httpMethod")
     scope = (event.get("requestContext") or {}).get("scope")
-    if scope != "demo":
+    if not valid_scope(scope):
         raise StoryError(403, "FORBIDDEN", "Không có quyền xem dữ liệu này.")
     match = GLOSSARY.fullmatch(path)
     if match:

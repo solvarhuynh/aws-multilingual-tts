@@ -7,6 +7,7 @@ import time
 import urllib.error
 import urllib.request
 
+from tts_common.gemini_rotation import open_request
 from tts_common import aws, config
 from tts_common.errors import log_json
 from correction_diff import UnsafeSuggestion, review, utf16_len as _utf16_len
@@ -68,7 +69,7 @@ def settings():
         return None
     name = os.environ.get("GEMINI_API_PARAMETER_NAME", "").strip()
     model = os.environ.get("GEMINI_MODEL", "").strip()
-    timeout = _positive_int("GEMINI_TIMEOUT_SECONDS", 8, 8)
+    timeout = _positive_int("GEMINI_TIMEOUT_SECONDS", 20, 22)
     max_chars = _positive_int("TYPO_CHECK_MAX_CHARS", 1000, 5000)
     max_changes = _positive_int("TYPO_MAX_CHANGES", 12, 20)
     daily_calls = _positive_int("TYPO_DAILY_CALL_LIMIT", 100, 10000)
@@ -140,7 +141,7 @@ def _interaction(prompt, cfg, key, schema, max_output_tokens=2048, *, max_respon
         headers["Api-Revision"] = cfg["revision"]
     request = urllib.request.Request(API_URL, data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
                                      headers=headers, method="POST")
-    with _opener.open(request, timeout=cfg["timeout"]) as response:
+    with open_request(_opener, request, timeout=cfg["timeout"]) as response:
         raw = response.read(max_response_bytes + 1)
     if len(raw) > max_response_bytes:
         raise UnsafeSuggestion("Response too large")
@@ -148,6 +149,8 @@ def _interaction(prompt, cfg, key, schema, max_output_tokens=2048, *, max_respon
     if interaction.get("status") != "completed":
         raise UnsafeSuggestion("Incomplete interaction")
     steps = interaction.get("steps")
+    if steps is None and isinstance(interaction.get("outputs"), list):
+        steps = [{"type": "model_output", "content": interaction["outputs"]}]
     if not isinstance(steps, list):
         raise UnsafeSuggestion("Missing output steps")
     blocks = [block.get("text") for step in steps if isinstance(step, dict) and step.get("type") == "model_output"

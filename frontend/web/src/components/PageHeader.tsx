@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { greeting } from "../../../shared/overview";
 import { Button, Icon } from "./ui";
 
 export default function PageHeader({ onMenu, children }: {
@@ -12,7 +13,6 @@ export default function PageHeader({ onMenu, children }: {
     window.addEventListener("focus", update);
     return () => { window.clearInterval(timer); window.removeEventListener("focus", update); };
   }, []);
-  const greeting = hour >= 5 && hour < 12 ? "Chào buổi sáng" : hour >= 12 && hour < 18 ? "Chào buổi chiều" : "Chào buổi tối";
 
   return <header className="page-header">
     <div className="page-heading">
@@ -21,7 +21,7 @@ export default function PageHeader({ onMenu, children }: {
       </Button>
       <img className="header-logo" src="/brand/hcmute.png" alt="HCMUTE" />
       <div className="header-copy">
-        <p className="header-greeting"><span>{greeting},</span> <strong>Nhóm 5</strong></p>
+        <p className="header-greeting"><span>{greeting(hour)},</span> <strong>Nhóm 4</strong></p>
         <p className="header-subtitle">Hệ thống giọng nói đa ngôn ngữ</p>
       </div>
     </div>

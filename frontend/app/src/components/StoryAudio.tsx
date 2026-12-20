@@ -1,3 +1,4 @@
+import { providerName, storyProviders } from '../../../shared/voices';
 import { useEffect, useState } from 'react';
 import { Linking, Platform, View } from 'react-native';
 import * as FileSystem from 'expo-file-system/legacy';
@@ -23,13 +24,15 @@ export default function StoryAudio({ chapter, storyTitle, targetLang }: { chapte
   const [plans, setPlans] = useState<StoryPlan[]>([]), [plan, setPlan] = useState<StoryPlan | null>(null);
   const [progress, setProgress] = useState<StoryProgress | null>(null), [approved, setApproved] = useState<ApprovedTranslation | null>(null);
   const [chapterAudio, setChapterAudio] = useState<StoryChapterAudio | null>(null);
-  const [provider, setProvider] = useState<'azure' | 'gemini'>('azure'), [choice, setVoice] = useState('');
+  const [preferredProvider, setProvider] = useState<'azure' | 'gemini' | 'polly'>('azure'), [choice, setVoice] = useState('');
   const [speed, setSpeed] = useState(0.9), [style, setStyle] = useState('neutral'), [intensity, setIntensity] = useState(1);
   const [readLang, setReadLang] = useState(chapter.sourceLang);
   const [useApproved, setUseApproved] = useState(false), [cursor, setCursor] = useState<string | null>(null);
   const [now, setNow] = useState(Date.now);
   const [sheet, setSheet] = useState<'settings' | 'voices' | 'plans' | 'confirm' | 'styles' | null>(null);
   const outputLang = useApproved ? approved?.targetLang ?? targetLang : readLang;
+  const options = storyProviders(allLanguages, outputLang);
+  const provider = options.includes(preferredProvider) ? preferredProvider : options[0] ?? 'azure';
   const language = allLanguages.find(item => item.provider === provider && item.lang === outputLang);
   const selectedVoice = language?.voices.find(item => item.id === choice) ?? language?.voices[0];
   const voice = selectedVoice?.id ?? '';
@@ -69,7 +72,7 @@ export default function StoryAudio({ chapter, storyTitle, targetLang }: { chapte
     <View style={{ gap: 18 }}><Label size={20} weight="600">Giọng kể</Label>
       <View style={styles.row}><Action disabled={busy || active} primary={!useApproved} onPress={() => { setUseApproved(false); setStyle('neutral'); setIntensity(1); }}>Bản gốc</Action>
         {approved?.sourceRevision === chapter.revision && <Action disabled={busy || active} primary={useApproved} onPress={() => { setUseApproved(true); setStyle('neutral'); setIntensity(1); }}>Bản dịch đã duyệt</Action>}</View>
-      <Action icon="mic" disabled={busy || active} onPress={() => setSheet('settings')}>{selectedVoice?.name ?? selectedVoice?.id ?? 'Chọn giọng'} · {provider === 'gemini' ? 'Gemini' : 'Azure'}</Action>
+      <Action icon="mic" disabled={busy || active} onPress={() => setSheet('settings')}>{selectedVoice?.name ?? selectedVoice?.id ?? 'Chọn giọng'} · {providerName(provider)}</Action>
       <Label muted size={13}>{languageNames[outputLang] ?? outputLang} · {speed.toFixed(2)}×</Label>
       <Action primary disabled={!ready || busy || active || !!progress?.uncertain || !selectedVoice || language?.available === false} onPress={() => void run(async () => {
         const created = await storyBatchApi.create(chapter, { provider, voice, speed, style, styleIntensity: style === 'neutral' ? 1 : intensity,
@@ -155,7 +158,7 @@ export default function StoryAudio({ chapter, storyTitle, targetLang }: { chapte
       {sheet === 'settings' && <>
       {!useApproved && targetLang !== chapter.sourceLang && <View style={styles.row}>{[chapter.sourceLang, targetLang].map(code =>
         <Action key={code} primary={readLang === code} onPress={() => { setReadLang(code); setVoice(''); setStyle('neutral'); setIntensity(1); }}>{languageNames[code] ?? code}</Action>)}</View>}
-      <View style={styles.row}>{(['azure', 'gemini'] as const).map(value => <Action key={value} primary={provider === value} onPress={() => { setProvider(value); setVoice(''); setStyle('neutral'); setIntensity(1); }}>{value === 'azure' ? 'Azure Speech' : 'Gemini TTS'}</Action>)}</View>
+      <View style={styles.row}>{options.map(value => <Action key={value} primary={provider === value} onPress={() => { setProvider(value); setVoice(''); setStyle('neutral'); setIntensity(1); }}>{providerName(value)}</Action>)}</View>
       <Action onPress={() => setSheet('voices')}>{selectedVoice?.name ?? selectedVoice?.id ?? 'Chọn giọng kể'}</Action>
       {language?.available === false && <Label muted>Chưa bật nguồn giọng này ở máy chủ.</Label>}
       <Label weight="600">Tốc độ · {speed.toFixed(2)}×</Label><GlassSlider label="Tốc độ giọng kể" value={speed} onChange={setSpeed} min={0.7} max={1.2} step={0.05} />

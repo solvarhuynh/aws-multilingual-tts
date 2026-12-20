@@ -1,3 +1,4 @@
+import { providerName, type storyProviders } from '../../../shared/voices';
 import type { Language } from '../lib/types';
 import { expressionName } from '../../../shared/expression';
 import { languageNames } from '../../../shared/languages';
@@ -7,17 +8,17 @@ export const voiceName = (name: string | undefined, id: string, gender: string, 
   return `${gender === 'F' ? 'Nữ' : gender === 'M' ? 'Nam' : 'Giọng'} · ${languageNames[lang] || lang} · ${id.split('-').at(-1)?.replace(/Neural$/i, '') || id}`;
 };
 
-export default function StoryAudioSettings({ language, outputLang, provider, voice, speed, style, intensity,
+export default function StoryAudioSettings({ options, language, outputLang, provider, voice, speed, style, intensity,
   onProvider, onVoice, onSpeed, onStyle, onIntensity }: {
-  language?: Language; outputLang: string; provider: 'azure' | 'gemini'; voice: string; speed: number;
-  style: string; intensity: number; onProvider: (value: 'azure' | 'gemini') => void;
+  options: ReturnType<typeof storyProviders>; language?: Language; outputLang: string; provider: 'azure' | 'gemini' | 'polly'; voice: string; speed: number;
+  style: string; intensity: number; onProvider: (value: 'azure' | 'gemini' | 'polly') => void;
   onVoice: (value: string) => void; onSpeed: (value: number) => void;
   onStyle: (value: string) => void; onIntensity: (value: number) => void;
 }) {
   const selected = language?.voices.find(item => item.id === voice);
   return <div className="story-fields story-audio-config">
-    <label>Nguồn<select value={provider} onChange={event => onProvider(event.target.value as 'azure' | 'gemini')}>
-      <option value="azure">Azure Speech</option><option value="gemini">Gemini TTS</option></select></label>
+    <label>Nguồn<select value={provider} onChange={event => onProvider(event.target.value as 'azure' | 'gemini' | 'polly')}>
+      {options.map(value => <option key={value} value={value}>{providerName(value)}</option>)}</select></label>
     <label>Giọng kể<select value={voice} onChange={event => onVoice(event.target.value)}>
       {(language?.voices ?? []).map(item => <option key={item.id} value={item.id}>
         {voiceName(item.name, item.id, item.gender, outputLang)}</option>)}</select></label>

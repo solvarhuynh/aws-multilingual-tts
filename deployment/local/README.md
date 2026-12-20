@@ -3,7 +3,7 @@
 ## Bố cục thư mục
 
 - `scripts/`: launcher `dev.sh`/`dev.py` cho lệnh `npm run dev`.
-- `runtime/`: API local và adapter Moto (`server.py`, `story_covers.py`, `gemini_rotation.py`).
+- `runtime/`: API local và adapter Moto (`server.py`, `story_covers.py`).
 - `tests/`: kiểm thử launcher, TLS, xoay key Gemini với fixture và adapter runtime.
 - `README.md`, `.env.example`, `.env.local`, `requirements.txt`: hướng dẫn, cấu hình và dependencies; giữ ở gốc để dễ tìm.
 - `data/` và `voice/`: catalog/model local được tạo hoặc tải khi cần; không đưa dữ liệu riêng và model vào Git.
@@ -119,7 +119,7 @@ GEMINI_TRANSLATION_ENABLED=true
 
 Mã model phải là ID Gemini thực được key hỗ trợ; không dùng nguyên placeholder. Source M5 có mặc định model trong SAM nhưng chưa được nghiệm thu live. `GEMINI_TYPO_ENABLED=true` bật API sửa lỗi; người dùng còn phải bật **Kiểm tra chính tả bằng AI** trong màn Tạo giọng đọc nếu muốn gọi API đó. `GEMINI_TIMEOUT_SECONDS` nhận 1–8 giây; hết giờ giữ bản gốc. Khởi động lại `npm run dev` sau khi sửa env. Runtime dùng lại handler/counter M5 và mock SSM; không cần chạy thêm bridge/cổng thứ tư. Gemini và Azure đều dùng quota thật khi người dùng chủ động gọi chức năng tương ứng.
 
-**Chỉ áp dụng cho dev local:** `GEMINI_API_KEY` nhận một key hoặc tối đa năm key, phân cách bằng dấu phẩy, ví dụ `GEMINI_API_KEY=KEY_1,KEY_2`. Khi Gemini trả HTTP 429, runtime local thử key kế tiếp theo thứ tự đã nhập; key đơn vẫn chạy như trước. Chỉ xoay khi provider đã từ chối request bằng 429; lỗi xác thực, model, mạng hoặc timeout không tự chuyển key. Nhiều key cùng Google Cloud project thường dùng chung quota. Khởi động lại `npm run dev` sau khi sửa env. **AWS/Sandbox không thay đổi:** Lambda tiếp tục dùng một key trong SSM SecureString, như cấu hình hiện tại. Giữ key kín, không đặt trong frontend hoặc commit `.env.local`.
+**Cấu hình local:** `GEMINI_API_KEY` nhận một key hoặc tối đa năm key, phân cách bằng dấu phẩy, ví dụ `GEMINI_API_KEY=KEY_1,KEY_2`. Khi Gemini trả HTTP 429, runtime local thử key kế tiếp theo thứ tự đã nhập; key đơn vẫn chạy như trước. Chỉ xoay khi provider đã từ chối request bằng 429; lỗi xác thực, model, mạng hoặc timeout không tự chuyển key. Nhiều key cùng Google Cloud project thường dùng chung quota. Khởi động lại `npm run dev` sau khi sửa env. Lambda dùng chung `tts_common.gemini_rotation`. Trên AWS lưu danh sách trong SSM bằng `configure-gemini` sau khi cập nhật code Lambda. Giữ key kín, không đặt trong frontend hoặc commit `.env.local`.
 
 ### Lỗi HTTPS, DNS và kết nối
 

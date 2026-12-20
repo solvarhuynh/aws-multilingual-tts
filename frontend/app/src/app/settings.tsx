@@ -1,6 +1,7 @@
 import { Keyboard, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { router } from 'expo-router';
+import { useLayout } from '../hooks/useLayout';
 import { Action, Icon, Label, Section, type IconName } from '../components/ui';
 import { GlassSwitch } from '../components/GlassControls';
 import { Page } from '../components/layout';
@@ -10,6 +11,8 @@ import { API_BASE, DEMO } from '../lib/api';
 
 export default function Settings() {
   const { colors, preferences, reducedMotion, updatePreferences, reloadVoices, refresh, loadingVoices, voiceError } = useStudio();
+  const { contentWidth, fontScale } = useLayout();
+  const showThemeIcons = contentWidth >= 320 * Math.min(1.2, fontScale);
   const [draftCode, setDraftCode] = useState<string>();
   const accessCode = draftCode ?? preferences.demoToken;
   const code = accessCode.trim();
@@ -37,20 +40,20 @@ export default function Settings() {
   return <Page close title="Cài đặt" ref={scroll}>
       <Section title="Giao diện" />
       <View accessibilityRole="radiogroup" accessibilityLabel="Giao diện"
-        style={[styles.themes, { backgroundColor: colors.surface, borderColor: colors.line }]}>
+        style={[styles.themes, { backgroundColor: colors.surface }]}>
         {options.map(item => {
           const selected = preferences.theme === item.value;
           const tint = selected ? colors.blue : colors.secondary;
           return <Pressable key={item.value} accessibilityRole="radio" accessibilityLabel={`Giao diện ${item.title.toLowerCase()}`}
             aria-checked={selected} onPress={() => updatePreferences({ theme: item.value })}
             style={[styles.theme, selected && { backgroundColor: colors.blueSoft }]}>
-            <Icon name={item.icon} color={tint} size={16} />
+            {showThemeIcons && <Icon name={item.icon} color={tint} size={16} />}
             <Label weight="600" size={13} lines={1} maxScale={1.2} style={{ color: tint, textAlign: 'center' }}>{item.title}</Label>
           </Pressable>;
         })}
       </View>
       <Section title="Trải nghiệm" />
-      <View style={[styles.group, { backgroundColor: colors.surface, borderColor: colors.line }]}>
+      <View style={[styles.group, { backgroundColor: colors.surface }]}>
         <View style={[styles.row, { borderColor: colors.line }]}><View style={{ flex: 1 }}><Label weight="500">Giảm chuyển động</Label></View>
           <GlassSwitch label="Giảm chuyển động" value={preferences.reducedMotion} onChange={v => updatePreferences({ reducedMotion: v })} /></View>
         <View style={[styles.row, { borderBottomWidth: 0 }]}><View style={{ flex: 1 }}><Label weight="500">Phản hồi khi chạm</Label></View>
@@ -58,7 +61,7 @@ export default function Settings() {
       </View>
       {reducedMotion && !preferences.reducedMotion && <Label size={13} muted>Chuyển động đang được giảm theo cài đặt của thiết bị.</Label>}
       <Section title="Kết nối" />
-      <View style={[styles.connection, { backgroundColor: colors.surface, borderColor: colors.line }]}><Icon name={DEMO ? 'phone' : 'globe'} color={colors.blue} size={27} />
+      <View style={[styles.connection, { backgroundColor: colors.surface }]}><Icon name={DEMO ? 'phone' : 'globe'} color={colors.blue} size={27} />
         <View style={{ flex: 1, minWidth: 0, gap: 7 }}><Label weight="600">{DEMO ? 'Nghe trên thiết bị' : loadingVoices ? 'Đang kết nối…' : voiceError ? 'Chưa kết nối' : 'Đã kết nối'}</Label>
           <Label size={13} muted style={{ lineHeight: 20, textAlign: 'left' }}>{DEMO ? 'Chưa có dịch tự động và MP3.' : API_BASE.replace(/\//g, '/\u200b')}</Label></View></View>
       {!DEMO && <>
@@ -80,11 +83,11 @@ export default function Settings() {
   </Page>;
 }
 const styles = StyleSheet.create({
-  themes: { flexDirection: 'row', padding: 4, gap: 4, borderWidth: 1, borderRadius: 18 },
+  themes: { flexDirection: 'row', padding: 4, gap: 4, borderRadius: 18 },
   theme: { flex: 1, minWidth: 0, minHeight: 44, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', paddingHorizontal: 4, paddingVertical: 10, gap: 4, borderRadius: 14 },
-  group: { borderWidth: 1, borderRadius: 18, paddingHorizontal: 14 },
+  group: { borderCurve: 'continuous', borderRadius: 22, paddingHorizontal: 14 },
   row: { minHeight: 56, flexDirection: 'row', alignItems: 'center', paddingVertical: 10, gap: 12, borderBottomWidth: StyleSheet.hairlineWidth },
-  connection: { padding: 18, borderRadius: 22, borderWidth: 1, flexDirection: 'row', gap: 14, alignItems: 'center', minWidth: 0 },
+  connection: { padding: 18, borderRadius: 22, borderCurve: 'continuous', flexDirection: 'row', gap: 14, alignItems: 'center', minWidth: 0 },
   codeField: { gap: 9, alignSelf: 'stretch', minWidth: 0 },
   codeInput: { minHeight: 54, fontSize: 17, lineHeight: 24, borderWidth: 1, borderRadius: 16, paddingHorizontal: 16, paddingVertical: 14, textAlign: 'left', textAlignVertical: 'center', includeFontPadding: false },
   help: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 19, borderBottomWidth: 1 },

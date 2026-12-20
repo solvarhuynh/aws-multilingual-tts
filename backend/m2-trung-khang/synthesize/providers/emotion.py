@@ -2,6 +2,7 @@ import json
 import os
 import urllib.request
 
+from tts_common.gemini_rotation import open_request
 from tts_common.expression import auto_enabled, reserve_analysis_call
 from .base import PermanentProviderError
 from .common import OPENER, read_parameter
@@ -31,7 +32,7 @@ def detect_style(text, styles, timeout):
         request = urllib.request.Request("https://generativelanguage.googleapis.com/v1beta/interactions",
                                          data=json.dumps(payload, ensure_ascii=False).encode(),
                                          headers={"Content-Type": "application/json", "x-goog-api-key": key}, method="POST")
-        with OPENER.open(request, timeout=min(15, timeout)) as response:
+        with open_request(OPENER, request, timeout=min(15, timeout)) as response:
             raw = response.read(8193)
         if len(raw) > 8192:
             raise ValueError("Response too large")

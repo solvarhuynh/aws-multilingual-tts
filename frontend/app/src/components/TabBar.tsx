@@ -24,18 +24,18 @@ function TabItem({ index, position, selected, onPress, onPressIn, onPressOut, he
   onPressIn: () => void; onPressOut: () => void; height: number; labels: boolean;
 }) {
   const { colors } = useStudio();
-  const tint = useAnimatedStyle(() => ({ color: interpolateColor(Math.min(Math.abs(position.get() - index), 1), [0, 1], [colors.text, colors.secondary]) }));
+  const tint = useAnimatedStyle(() => ({ color: interpolateColor(Math.min(Math.abs(position.get() - index), 1), [0, 1], [colors.blue, colors.text]) }));
   const foreground = useAnimatedStyle(() => ({ opacity: 1 - Math.min(Math.abs(position.get() - index), 1) }));
-  return <Pressable accessibilityRole="tab" accessibilityLabel={tabs[index].title} accessibilityState={{ selected }} onPress={onPress}
+  return <Pressable accessibilityRole="tab" accessibilityLabel={tabs[index].title} aria-selected={selected} onPress={onPress}
     onPressIn={onPressIn} onPressOut={onPressOut} style={[styles.tab, { height: height - 10 }]}>
-    <View pointerEvents="none"><Icon name={tabs[index].icon} color={colors.secondary} size={23} />
-      <Animated.View style={[StyleSheet.absoluteFill, foreground]}><Icon name={tabs[index].icon} color={colors.text} size={23} /></Animated.View></View>
+    <View pointerEvents="none"><Icon name={tabs[index].icon} color={colors.text} size={23} />
+      <Animated.View style={[StyleSheet.absoluteFill, foreground]}><Icon name={tabs[index].icon} color={colors.blue} size={23} /></Animated.View></View>
     {labels && <Animated.Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={[styles.tabLabel, tint]}>{tabs[index].title}</Animated.Text>}
   </Pressable>;
 }
 
 export default function TabBar({ state, emitter, navigateToTab }: TabBarProps) {
-  const { isDark, haptic, reducedMotion } = useStudio();
+  const { colors, haptic, reducedMotion, isDark } = useStudio();
   const { current } = usePlayback();
   const { insets, dockSide, dockBottom, dockHeight, createSize, showTabLabels } = useLayout();
   const keyboard = useKeyboardState();
@@ -85,37 +85,38 @@ export default function TabBar({ state, emitter, navigateToTab }: TabBarProps) {
     transform: [{ translateX: position.get() * Math.max(0, (width.get() - 10) / 4) },
       { scaleX: 1 + pressed.get() * 0.055 }, { scaleY: 1 + pressed.get() * 0.055 }],
   }));
+  const shadow = { boxShadow: isDark ? '0 5px 26px #0007' : '0 5px 22px #23233224' };
   if (keyboard.visible) return null;
   return <View testID="bottom-dock" pointerEvents="box-none" style={[styles.container, { bottom: dockBottom, left: insets.left + dockSide, right: insets.right + dockSide }]}>
     {current && <PlaybackBar />}
     <View style={styles.dock}>
       <GestureDetector gesture={gesture}>
-        <View collapsable={false} onLayout={event => { width.set(event.nativeEvent.layout.width); }} style={[styles.tabs, { height: dockHeight }]}>
-          <Glass style={StyleSheet.absoluteFill} />
+        <View collapsable={false} onLayout={event => { width.set(event.nativeEvent.layout.width); }} style={[styles.tabs, shadow, { height: dockHeight }]}>
+          <Glass style={[StyleSheet.absoluteFill, { borderRadius: dockHeight / 2 }]} />
           <Animated.View pointerEvents="none" style={[styles.selection, lens]}>
-            <Glass interactive style={[StyleSheet.absoluteFill, { backgroundColor: isDark ? '#FFFFFF1A' : '#FFFFFF50', borderRadius: 35 }]} />
+            <Glass interactive style={[StyleSheet.absoluteFill, { backgroundColor: reducedMotion ? colors.raised : colors.indicator, borderRadius: 28 }]} />
           </Animated.View>
-          <View style={[styles.tabContent, { height: dockHeight }]}>{state.routes.map((route, index) => <TabItem key={route.key} index={index} position={position}
+          <View accessibilityRole="tablist" style={[styles.tabContent, { height: dockHeight }]}>{state.routes.map((route, index) => <TabItem key={route.key} index={index} position={position}
             selected={state.index === index} onPress={() => choose(index)}
             onPressIn={() => pressed.set(reducedMotion ? 0 : withSpring(0.7, spring))}
             onPressOut={() => { if (!dragging.get()) pressed.set(reducedMotion ? 0 : withSpring(0, spring)); }}
             height={dockHeight} labels={showTabLabels} />)}</View>
         </View>
       </GestureDetector>
-      <Glass interactive style={[styles.create, { width: createSize, height: createSize }]}><Pressable accessibilityRole="button" accessibilityLabel="Tạo bản thu mới"
+      <Glass interactive style={[styles.create, shadow, { width: createSize, height: createSize }]}><Pressable accessibilityRole="button" accessibilityLabel="Tạo bản thu mới"
         onPress={() => { haptic(); router.push('/compose'); }} style={({ pressed: down }) => [styles.createButton, { transform: [{ scale: down && !reducedMotion ? 0.91 : 1 }] }]}>
-        <Icon name="plus" size={31} /></Pressable></Glass>
+        <Icon name="plus" color={colors.blue} size={28} /></Pressable></Glass>
     </View>
   </View>;
 }
 const styles = StyleSheet.create({
   container: { position: 'absolute', gap: 10 },
   dock: { flexDirection: 'row', gap: 8, alignItems: 'center' },
-  tabs: { flex: 1, minWidth: 0, borderRadius: 35, boxShadow: '0 5px 18px rgba(0,0,0,0.10)' },
+  tabs: { flex: 1, minWidth: 0, borderRadius: 35 },
   tabContent: { padding: 5, flexDirection: 'row', alignItems: 'center' },
-  tab: { flex: 1, minWidth: 0, gap: 4, alignItems: 'center', justifyContent: 'center' },
+  tab: { flex: 1, minWidth: 0, gap: 3, alignItems: 'center', justifyContent: 'center' },
   tabLabel: { fontSize: 11, lineHeight: 15, fontWeight: '600', letterSpacing: -0.25, textAlign: 'center', alignSelf: 'stretch' },
   selection: { position: 'absolute', left: 5, top: 5, bottom: 5, borderRadius: 35 },
-  create: { flexShrink: 0, borderRadius: 35, boxShadow: '0 5px 18px rgba(0,0,0,0.10)' },
+  create: { flexShrink: 0, borderRadius: 35 },
   createButton: { flex: 1, alignItems: 'center', justifyContent: 'center' },
 });

@@ -46,12 +46,13 @@ try { nativeGlass = Platform.OS === 'ios' && isLiquidGlassAvailable() && isGlass
 export function Glass({ children, style, interactive = false, clear = false }: PropsWithChildren<{ style?: StyleProp<ViewStyle>; interactive?: boolean; clear?: boolean }>) {
   const { colors, isDark, reducedMotion } = useStudio();
   const { target } = useBlurScene();
-  const shape: ViewStyle = { borderRadius: 30, overflow: 'hidden', borderWidth: 1, borderColor: colors.glassLine };
-  if (nativeGlass) return <GlassView colorScheme={isDark ? 'dark' : 'light'} glassEffectStyle={{ style: clear ? 'clear' : 'regular', animate: !reducedMotion }} isInteractive={interactive}
-    style={[shape, { overflow: 'visible', borderCurve: 'continuous' }, style]}>{children}</GlassView>;
-  const radius = StyleSheet.flatten(style)?.borderRadius ?? shape.borderRadius;
-  return <View style={[shape, { backgroundColor: clear ? (isDark ? '#FFFFFF20' : '#FFFFFF80') : colors.glass }, style]}>
-    <BlurView pointerEvents="none" blurTarget={target} blurMethod={target ? 'dimezisBlurViewSdk31Plus' : 'none'} intensity={isDark ? 32 : 65} tint={isDark ? 'systemChromeMaterialDark' : 'systemChromeMaterialLight'} style={[StyleSheet.absoluteFill, { borderRadius: radius, overflow: 'hidden' }]} />
+  const shape: ViewStyle = { borderRadius: 28, overflow: 'hidden' };
+  if (nativeGlass && !reducedMotion) return <GlassView colorScheme={isDark ? 'dark' : 'light'}
+    glassEffectStyle={clear ? 'clear' : 'regular'} isInteractive={interactive} style={[shape, style]}>{children}</GlassView>;
+  return <View style={[shape, { backgroundColor: reducedMotion ? colors.surface : colors.glass, borderWidth: 1, borderColor: colors.glassLine },
+    Platform.OS === 'web' && !reducedMotion && ({ backdropFilter: 'blur(22px) saturate(160%)' } as ViewStyle), style]}>
+    {Platform.OS === 'android' && target && !reducedMotion && <BlurView pointerEvents="none" blurTarget={target}
+      blurMethod="dimezisBlurViewSdk31Plus" intensity={40} tint={isDark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />}
     {children}
   </View>;
 }
@@ -83,8 +84,14 @@ export function Circle({ name, onPress, label, size = 46, primary, disabled }: {
   </Glass>;
 }
 export function Section({ title, action, onPress }: { title: string; action?: string; onPress?: () => void }) {
-  return <View style={styles.section}><Label size={21} weight="600">{title}</Label>{action && onPress &&
-    <Pressable accessibilityRole="button" onPress={onPress} hitSlop={10}><Label size={14} muted>{action}</Label></Pressable>}</View>;
+  const { colors } = useStudio();
+  return <View style={styles.section}>
+    <Label size={22} weight="700" style={{ letterSpacing: -0.7 }}>{title}</Label>
+    {action && onPress && <Pressable accessibilityRole="button" hitSlop={6} onPress={onPress} style={styles.sectionAction}>
+      <Label size={15} weight="500" style={{ color: colors.blue }}>{action}</Label>
+      <Icon name="next" size={12} color={colors.blue} />
+    </Pressable>}
+  </View>;
 }
 export function SearchField({ value, onChange, label, placeholder }: { value: string; onChange: (text: string) => void; label: string; placeholder: string }) {
   const { colors } = useStudio();
@@ -99,7 +106,7 @@ export function Empty({ title, detail, icon = 'wave' }: { title: string; detail:
   return <View style={[styles.empty, { backgroundColor: colors.surface, borderColor: colors.line }]}><Icon name={icon} size={30} color={colors.blue} />
     <Label size={18} weight="600">{title}</Label><Label muted style={{ textAlign: 'center', lineHeight: 23 }}>{detail}</Label></View>;
 }
-export function Wave({ compact = false, moving = true, size }: { compact?: boolean; moving?: boolean; size?: number }) {
+export function Wave({ compact = false, moving = true, size, pearl = false }: { pearl?: boolean; compact?: boolean; moving?: boolean; size?: number }) {
   const { reducedMotion, active, isDark } = useStudio();
   const [phase] = useState(() => new Animated.Value(0));
   useEffect(() => {
@@ -111,19 +118,20 @@ export function Wave({ compact = false, moving = true, size }: { compact?: boole
   }, [phase, reducedMotion, active, moving]);
   const heights = [31, 55, 78, 104, 81, 57, 34];
   const factor = size === undefined ? 1 : size / (compact ? 80 : 174);
-  return <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ height: compact ? 70 : 150,
+  return <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ height: size ?? (compact ? 70 : 150),
     width: size, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: (compact ? 4 : 8) * factor, transform: [{ rotate: '-12deg' }] }}>
     {heights.map((height, index) => <Animated.View key={index} style={{ width: (compact ? 8 : 18) * factor, height: height * (compact ? 0.52 : 1) * factor,
       borderRadius: 20, overflow: 'hidden', boxShadow: '3px 7px 9px rgba(0,80,135,0.18)', transform: [
         { translateY: phase.interpolate({ inputRange: [0, 1], outputRange: (index % 2 ? [-7, 8] : [8, -7]).map(value => value * factor) }) },
         { scaleY: phase.interpolate({ inputRange: [0, 1], outputRange: index % 2 ? [0.72, 1.12] : [1.12, 0.72] }) },
-      ] }}><LinearGradient colors={isDark ? ['#C6EEFF', '#66BCED', '#2487BC', '#07517E'] : ['#C2E8FA', '#66B9E3', '#2A8DBC', '#126492']}
+      ] }}><LinearGradient colors={pearl ? ['#FFFFFF', '#F5FCFF', '#A4DFFF', '#78BDED'] : isDark ? ['#C6EEFF', '#66BCED', '#2487BC', '#07517E'] : ['#C2E8FA', '#66B9E3', '#2A8DBC', '#126492']}
       start={{ x: 0, y: 0 }} end={{ x: 1, y: 0.35 }} style={StyleSheet.absoluteFill} /></Animated.View>)}
   </View>;
 }
 const styles = StyleSheet.create({
   action: { minHeight: 54, borderRadius: 28, flexDirection: 'row', gap: 9, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18, paddingVertical: 13 },
   section: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  search: { minHeight: 54, borderRadius: 28, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 15, gap: 10 },
-  empty: { borderRadius: 26, borderWidth: 1, padding: 26, gap: 12, alignItems: 'center' },
+  sectionAction: { minHeight: 32, flexDirection: 'row', alignItems: 'center', gap: 4 },
+  search: { minHeight: 48, borderRadius: 16, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 15, gap: 10 },
+  empty: { borderRadius: 24, borderCurve: 'continuous', padding: 26, gap: 12, alignItems: 'center' },
 });

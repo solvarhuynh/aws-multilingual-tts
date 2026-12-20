@@ -7,7 +7,7 @@ import time
 
 from tts_common import aws, config, db, story_batch_store as batches
 from tts_common.story_store import StoryError
-from tts_common.utils import are_valid_ids
+from tts_common.utils import are_valid_ids, valid_scope
 
 import story_progress
 import story_run_state as run_state
@@ -22,7 +22,7 @@ REDRIVE_REVIEW_SECONDS = 60
 def _context(event):
     payload = event.get("requestPayload") if isinstance(event.get("requestPayload"), dict) else event
     job_id, scope = payload.get("jobId"), payload.get("userId")
-    if scope != "demo" or not are_valid_ids(scope, job_id):
+    if not valid_scope(scope) or not are_valid_ids(scope, job_id):
         return None, None
     return scope, db.get_job(scope, job_id)
 
@@ -32,7 +32,7 @@ def _plan(job):
     if not isinstance(context, dict) or not all(ID.fullmatch(str(context.get(key, "")))
             for key in ("projectId", "chapterId", "planId", "segmentId")):
         return None, None
-    plan = batches.get_plan("demo", context["projectId"], context["chapterId"], context["planId"])
+    plan = batches.get_plan(job["userId"], context["projectId"], context["chapterId"], context["planId"])
     if (context.get("planRevision") != plan.get("planRevision") or
             type(context.get("index")) is not int or not 0 <= context["index"] < plan["total"] or
             type(context.get("attempt")) is not int or not 1 <= context["attempt"] <= 3):

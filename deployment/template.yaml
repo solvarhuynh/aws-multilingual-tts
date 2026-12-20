@@ -27,6 +27,11 @@ Parameters:
     Type: String
     Default: '*'
     Description: Frontend origin allowed by CORS
+  MemberAccess:
+    Type: String
+    Default: ''
+    NoEcho: true
+    AllowedPattern: '^$|^m[1-5]:(read|full):[a-f0-9]{64}(;m[1-5]:(read|full):[a-f0-9]{64}){0,4}$'
   DemoToken:
     Type: String
     Default: ''
@@ -378,6 +383,7 @@ Resources:
         GeminiOcrModel: !Ref GeminiOcrModel
         OcrDailyCallLimit: !Ref OcrDailyCallLimit
         GeminiTypoEnabled: !Ref GeminiTypoEnabled
+        GeminiTimeoutSeconds: 20
         GeminiTtsEnabled: !Ref GeminiTtsEnabled
         GeminiTtsModel: !Ref GeminiTtsModel
         GeminiTtsDailyCallLimit: !Ref GeminiTtsDailyCallLimit
@@ -402,6 +408,7 @@ Resources:
       Parameters:
         Env: !Ref Env
         AllowedOrigin: !Ref AllowedOrigin
+        MemberAccess: !Ref MemberAccess
         DemoToken: !Ref DemoToken
         RouterRoleArn: !If [UseProjectRoles, !GetAtt RouterRole.Arn, '']
         EnableHttpApi: !If [UseSydneyServices, 'true', 'false']

@@ -29,6 +29,12 @@ step_web() {
     --query Invalidation.Id --output text)
   echo 'Đợi CloudFront cập nhật web...'
   aws cloudfront wait invalidation-completed --distribution-id "$distribution" --id "$invalidation"
+  for page in index.html mobile/index.html; do
+    curl -fsS --max-time 30 "https://$domain/$page" | cmp - "$ROOT/frontend/web/dist/$page" || {
+      echo "FAIL CloudFront chưa trả đúng bản build $page" >&2
+      exit 1
+    }
+  done
   echo "PASS web da len: https://$domain"
   echo "Chạy web và Expo Go cùng API AWS trên máy cá nhân:"
   echo "npm run dev -- --api-url https://$domain"
@@ -36,7 +42,7 @@ step_web() {
 }
 
 step_http() {
-  [ -s "$TOKEN_FILE" ] || { echo "FAIL thiếu mã demo của stack"; exit 1; }
+  python3 "$ROOT/deployment/scripts/azure.py" sync-token
   DOMAIN=$(stack_output WebDomain) TOKEN=$(cat "$TOKEN_FILE") TTS_SMOKE_SKIP_AI="${TTS_SMOKE_SKIP_AI:-0}" \
     TTS_SMOKE_CHECK_AUDIO="${1:-0}" python3 - <<'PY'
 import hashlib
@@ -59,7 +65,8 @@ checks = [
     ("GET", "/voices", None, token, 200),
 ]
 if os.environ["TTS_SMOKE_SKIP_AI"] != "1":
-    checks.append(("POST", "/text/correct", {"text": "Xin chào", "lang": "vi-VN"}, token, 200))
+    for lang, sample in (("vi-VN", "Xin chàoo mọi người."), ("en-US", "Helllo everyone.")):
+        checks.append(("POST", "/text/correct", {"text": sample, "lang": lang}, token, 200))
 for method, path, body, access, expected in checks:
     data = json.dumps(body).encode("utf-8") if body is not None else None
     headers = {"X-Demo-Token": access} if access else {}
@@ -69,14 +76,25 @@ for method, path, body, access, expected in checks:
     try:
         with opener.open(request, timeout=30) as response:
             status = response.status
+            if path != "/" and (int(response.headers.get("Age", 0)) > 0 or "Hit" in response.headers.get("X-Cache", "")):
+                status = "CACHED_API"
+            if path == "/text/correct":
+                result = json.load(response)
+                expected_text = {"vi-VN": "Xin chào mọi người.", "en-US": "Hello everyone."}
+                if result.get("status") != "checked":
+                    status = "GEMINI_SKIPPED"
+                elif not result.get("changes") or result.get("correctedText") != expected_text[body["lang"]]:
+                    status = "CORRECTION_MISMATCH"
     except urllib.error.HTTPError as error:
         status = error.code
         error.close()
+    except (ValueError, AttributeError):
+        status = "INVALID_RESPONSE"
     except (urllib.error.URLError, TimeoutError, OSError):
         status = "NETWORK_ERROR"
     ok = status == expected
     failed = failed or not ok
-    print("PASS" if ok else "FAIL", method, path, status, "expected=" + str(expected))
+    print("PASS" if ok else "FAIL", method, path, (body or {}).get("lang", ""), status, "expected=" + str(expected))
 
 if not failed and os.environ["TTS_SMOKE_CHECK_AUDIO"] == "1":
     step = "/history"
@@ -121,7 +139,7 @@ case "${1:-}" in
   e2e-cf) step_http ;;
   audio) TTS_SMOKE_SKIP_AI=1 step_http 1 ;;
   ma)
-    [ -s "$TOKEN_FILE" ] || { echo "FAIL thiếu mã demo của stack"; exit 1; }
+    python3 "$ROOT/deployment/scripts/azure.py" sync-token
     cat "$TOKEN_FILE"
     echo ;;
   *)

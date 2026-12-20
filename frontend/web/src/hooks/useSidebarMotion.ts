@@ -32,7 +32,7 @@ export function useSidebarMotion(toggle: () => void, reduced: boolean) {
       stop(); toggle(); return;
     }
     const nodes = [...root.querySelectorAll<HTMLElement>(
-      ".workspace, .sidebar-glass, .sidebar-brand, .sidebar-content > nav, .sidebar-toggle, .nav-selection",
+      ".workspace, .sidebar-glass, .sidebar-brand, .sidebar-brand .brand-logo, .nav-item > svg, .sidebar-content > nav, .sidebar-theme .preference-switch, .sidebar-toggle, .nav-selection",
     )];
     // Đọc trước khi hủy để bấm đảo chiều giữa chừng không nhảy về điểm xuất phát.
     const before = nodes.map((node) => {
@@ -47,8 +47,10 @@ export function useSidebarMotion(toggle: () => void, reduced: boolean) {
     const options: KeyframeAnimationOptions = { duration: durationMs(style.getPropertyValue("--sidebar-duration").trim()),
       easing: style.getPropertyValue("--sidebar-ease").trim() || "ease-out", fill: "both" };
     root.setAttribute("data-sidebar-moving", "");
+    // Đo toàn bộ trước khi chạy hiệu ứng cha để con không nhận độ dời hai lần.
+    const targets = nodes.map(node => node.getBoundingClientRect());
     const animations = nodes.flatMap((node, index) => {
-      const after = node.getBoundingClientRect(), old = before[index];
+      const after = targets[index], old = before[index];
       if (!after.width || !after.height) return [];
       const glass = node.classList.contains("sidebar-glass");
       const pill = node.classList.contains("nav-selection");
@@ -56,7 +58,10 @@ export function useSidebarMotion(toggle: () => void, reduced: boolean) {
       const scaleY = glass ? old.rect.height / after.height : 1;
       const computed = getComputedStyle(node);
       const end = computed.transform === "none" ? "" : computed.transform;
-      const move = pill ? "" : `translate(${old.rect.left - after.left}px, ${old.rect.top - after.top}px)`;
+      const parent = nodes.indexOf(node.parentElement!.closest<HTMLElement>("nav, .sidebar-brand")!);
+      const dx = old.rect.left - after.left - (parent < 0 ? 0 : before[parent].rect.left - targets[parent].left);
+      const dy = old.rect.top - after.top - (parent < 0 ? 0 : before[parent].rect.top - targets[parent].top);
+      const move = pill ? "" : `translate(${dx}px, ${dy}px)`;
       const from: Keyframe = { transform: `${move} scale(${scaleX},${scaleY}) ${end}` };
       const to: Keyframe = { transform: end || "none" };
       if (glass && Number.isFinite(old.rx) && Number.isFinite(old.ry)) {

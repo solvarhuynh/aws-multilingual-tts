@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { catalogCounts, greeting } from '../../shared/overview';
 import { layoutMetrics, type Insets } from '../src/lib/layout';
 
 const devices: [string, number, number, Insets][] = [
@@ -47,4 +48,17 @@ test('Chữ lớn giảm số cột, cửa sổ thấp thu thanh điều hướn
   assert.equal(layoutMetrics(390, 844, safe, 2).showTabLabels, false);
   assert.equal(layoutMetrics(844, 390, safe).dockHeight, 56);
   assert.equal(layoutMetrics(1366, 1024, safe).columns, 3);
+});
+
+test('Tổng quan chỉ đếm giọng và ngôn ngữ khả dụng, không đếm trùng giữa các vùng', () => {
+  const vi = { provider: 'gemini', engine: null, lang: 'vi-VN', voices: [{ id: 'Kore', gender: 'F' }] };
+  assert.deepEqual(catalogCounts([]), {});
+  assert.deepEqual(catalogCounts([
+    vi, { ...vi, lang: 'en-US' }, { ...vi, provider: 'azure' },
+    { ...vi, lang: 'ja-JP', available: false }, { ...vi, lang: 'ko-KR', voices: [] },
+  ]), { voices: 2, languages: 2 });
+});
+
+test('Chào theo giờ địa phương trên web và app', () => {
+  assert.deepEqual([4, 5, 12, 18].map(greeting), ['Chào buổi tối', 'Chào buổi sáng', 'Chào buổi chiều', 'Chào buổi tối']);
 });

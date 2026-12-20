@@ -19,6 +19,7 @@ import shutil
 import sys
 import time
 import tempfile
+import zipfile
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -26,6 +27,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 REGISTRY_SOURCE = ROOT / "backend/m2-trung-khang/config"
 REGISTRY_LAYER = ROOT / "backend/m3-trung-duc/common/python/tts_common"
+WORKER = ROOT / "backend/m2-trung-khang/synthesize"
+sys.path.insert(0, str(WORKER))
+sys.path.insert(0, str(REGISTRY_LAYER.parent))
+from tts_common.gemini_rotation import parse_keys
+from voice_clone_manifest import model_prefix, verify_manifest
+
 SYDNEY_ACCOUNT = os.environ.get("TTS_SYDNEY_ACCOUNT", "")
 AWS_REGION = "ap-southeast-2" if SYDNEY_ACCOUNT else "us-east-1"
 ENV = "sydney" if SYDNEY_ACCOUNT else "dev"
@@ -80,7 +87,7 @@ def aws(*args, payload=None, parse_json=True):
             message = str(detail.get("Message", ""))
             # Không in toàn response/request; che Value trước khi hiện thông báo service.
             secret_values = [payload.get("Value"), *[p.get("ParameterValue") for p in payload.get("Parameters", [])
-                                                    if p.get("ParameterKey") == "DemoToken"]]
+                                                    if p.get("ParameterKey") in ("DemoToken", "MemberAccess")]]
             for secret in secret_values:
                 if isinstance(secret, str) and secret:
                     message = message.replace(secret, "[REDACTED]")
@@ -143,12 +150,9 @@ def save_json(path, value):
     path.chmod(0o600)
 
 
-def configure(region):
+def fetch_registry(region, key):
     if not re.fullmatch(r"[a-z][a-z0-9]{1,39}", region):
         raise ValueError("Region chưa hợp lệ")
-    if not sys.stdin.isatty():
-        raise ValueError("Chạy trực tiếp trong terminal CloudShell để nhập key kín")
-    key = getpass.getpass("Dán Key 1 Azure (không hiện), rồi Enter: ").strip()
     if not key:
         raise ValueError("Chưa nhập key")
     request = urllib.request.Request(f"https://{region}.tts.speech.microsoft.com/cognitiveservices/voices/list",
@@ -158,16 +162,36 @@ def configure(region):
     if len(body) > 5_000_000:
         raise ValueError("Azure voices response too large")
     targets = azure_targets(json.loads((REGISTRY_SOURCE / "voices.json").read_text(encoding="utf-8")))
-    registry = build_registry(json.loads(body), targets, region)
-    aws("ssm", "put-parameter", payload={
-        "Name": PARAMETER, "Type": "SecureString", "Value": key, "Overwrite": True,
-    })
-    key = ""
+    return build_registry(json.loads(body), targets, region)
+
+
+def save_registry(region, registry):
     for path in (REGISTRY_SOURCE / "voices.azure.json", REGISTRY_LAYER / "voices.azure.json"):
         save_json(path, registry)
     # Không giữ changeset cũ sau khi đổi key/region/registry.
     save_json(STATE_PATH, {"region": region, "parameter": PARAMETER})
-    print(f"PASS cấu hình Azure: {sum(not k.startswith('_') for k in registry)} ngôn ngữ; key lưu riêng trong SSM.")
+    print(f"PASS catalog Azure: {sum(not k.startswith('_') for k in registry)} ngôn ngữ.")
+
+
+def configure(region):
+    if not sys.stdin.isatty():
+        raise ValueError("Chạy trực tiếp trong CloudShell để nhập key kín")
+    key = getpass.getpass("Dán Key 1 Azure (không hiện), rồi Enter: ").strip()
+    registry = fetch_registry(region, key)
+    aws("ssm", "put-parameter", payload={
+        "Name": PARAMETER, "Type": "SecureString", "Value": key, "Overwrite": True,
+    })
+    save_registry(region, registry)
+
+
+def restore_azure():
+    stack = current_stack()
+    parameters = {p["ParameterKey"]: p.get("ParameterValue", "") for p in (stack or {}).get("Parameters", [])}
+    if parameters.get("TtsProvider") != "azure" or parameters.get("TtsApiParameterName") != PARAMETER:
+        raise ValueError("Stack chưa dùng Azure Speech với SSM của môi trường này.")
+    region = parameters.get("AzureSpeechRegion", "")
+    secret = aws("ssm", "get-parameter", payload={"Name": PARAMETER, "WithDecryption": True})
+    save_registry(region, fetch_registry(region, secret["Parameter"]["Value"]))
 
 
 def read_state():
@@ -210,9 +234,7 @@ def configure_translator(region):
 def configure_gemini():
     if not sys.stdin.isatty():
         raise ValueError("Chạy trực tiếp trong terminal CloudShell để nhập key kín")
-    key = getpass.getpass("Dán key Gemini (không hiện), rồi Enter: ").strip()
-    if not key:
-        raise ValueError("Chưa nhập key")
+    key = ",".join(parse_keys(getpass.getpass("Dán 1–5 key Gemini, cách nhau bằng dấu phẩy (không hiện): ")))
     aws("ssm", "put-parameter", payload={
         "Name": GEMINI_PARAMETER, "Type": "SecureString", "Value": key, "Overwrite": True,
     })
@@ -274,6 +296,26 @@ def artifact_bucket(account):
     return bucket
 
 
+def sync_token():
+    config = aws("lambda", "get_function_configuration", payload={"FunctionName": f"tts-http-router-{ENV}"})
+    value = config.get("Environment", {}).get("Variables", {}).get("DEMO_TOKEN", "")
+    if not re.fullmatch("[a-f0-9]{48}", value):
+        raise ValueError("Mã trên Lambda chưa hợp lệ. Giữ nguyên mã cục bộ.")
+    with tempfile.NamedTemporaryFile(dir=STATE_DIR, delete=False) as tmp:
+        tmp.write(value.encode("ascii"))
+    os.replace(tmp.name, TOKEN_PATH)
+
+
+def source_hash():
+    digest = hashlib.sha256()
+    for folder in ("backend", "deployment", "frontend/infra"):
+        for path in sorted((ROOT / folder).rglob("*")):
+            if path.suffix in {".py", ".yaml", ".json", ".txt"} and "local" not in path.parts and path.is_file():
+                digest.update(str(path.relative_to(ROOT)).encode() + b"\0")
+                digest.update(hashlib.sha256(path.read_bytes()).digest())
+    return digest.hexdigest()
+
+
 def demo_token():
     if not TOKEN_PATH.exists():
         TOKEN_PATH.touch(mode=0o600, exist_ok=False)
@@ -308,36 +350,64 @@ def ocr_overrides(enabled=None, model=None, daily_calls=None, parameter=None):
     return result
 
 
+def install_linux(target, *packages):
+    args = [sys.executable, "-m", "pip", "install", "--only-binary=:all:", "--no-compile", "--no-cache-dir",
+            "--platform", "manylinux_2_28_x86_64", "--platform", "manylinux_2_27_x86_64",
+            "--platform", "manylinux2014_x86_64", "--python-version", "3.12", "--implementation", "cp",
+            "--abi", "cp312", "--target", str(target), *packages]
+    if subprocess.run(args, capture_output=True).returncode:
+        raise ValueError("Không cài được wheel Linux CPython 3.12 x86_64. Kiểm tra pip và mạng, chưa tạo changeset.")
+
+
+def stage_runtime(stage, layer, bucket, prefix, files):
+    runtime = stage / "runtime"
+    install_linux(runtime, "-r", str(WORKER.parent / "scripts/voice_clone_requirements.txt"))
+    install_linux(runtime, "--no-deps", "vieneu==3.8.4")
+    archive = stage / "runtime.zip"
+    with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, compresslevel=3) as z:
+        for path in sorted(runtime.rglob("*")):
+            if not path.is_file():
+                continue
+            if path.suffix == ".so":
+                with path.open("rb") as stream:
+                    header = stream.read(20)
+                if header[:5] != b"\x7fELF\x02" or header[18:20] != b"\x3e\x00":
+                    raise ValueError("Sai kiến trúc native VieNeu: " + path.name)
+            info = zipfile.ZipInfo(path.relative_to(runtime).as_posix())
+            info.compress_type = zipfile.ZIP_DEFLATED
+            with z.open(info, "w") as dest, path.open("rb") as src:
+                shutil.copyfileobj(src, dest)
+    digest = hashlib.sha256()
+    with archive.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    sha = digest.hexdigest()
+    aws("s3", "cp", str(archive), f"s3://{bucket}/{prefix}/runtime/{sha}.zip",
+        "--sse", "AES256", "--only-show-errors", parse_json=False)
+    python = layer / "python"
+    python.mkdir(parents=True)
+    (python / "tts_vieneu_runtime.py").write_text(f"DIGEST = {sha!r}\nFILES = {files!r}\n")
+
+
 @contextmanager
-def packaged_template(work, gemini_tts=False, voice_clone=False):
+def packaged_template(work, gemini_tts=False, voice_clone=None):
     if not gemini_tts and not voice_clone:
         yield ROOT / "deployment/template.yaml"
         return
-    # Stage mã native đúng Linux/Python 3.12 trước khi CloudFormation package ZIP.
-    with tempfile.TemporaryDirectory(prefix="tts-package-", dir=work) as temporary:
+    with tempfile.TemporaryDirectory(prefix="tts-package-") as temporary:
         stage = Path(temporary)
-        source = ROOT / "backend/m2-trung-khang/synthesize"
-        target = ROOT / "backend/m2-trung-khang/synthesize"
+        target = WORKER
         if gemini_tts:
             target = stage / "synthesize"
-            shutil.copytree(source, target, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
-            result = subprocess.run([sys.executable, "-m", "pip", "install", "--only-binary=:all:", "--no-deps", "--no-compile",
-                                     "--platform", "manylinux2014_x86_64", "--python-version", "3.12", "--implementation", "cp", "--abi", "cp312",
-                                     "--target", str(target), "-r", str(source / "requirements.txt")], capture_output=True)
-            if result.returncode:
-                raise ValueError("Không đóng gói được encoder MP3 Linux. Kiểm tra pip/mạng; chưa tạo changeset.")
-        layer = ROOT / "backend/m2-trung-khang/voice_clone_layer"
+            shutil.copytree(WORKER, target, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+            install_linux(target, "--no-deps", "-r", str(WORKER / "requirements.txt"))
+        layer = WORKER.parent / "voice_clone_layer"
         if voice_clone:
             layer = stage / "voice_clone_layer"
-            python = layer / "python"
-            python.mkdir(parents=True)
-            requirements = ROOT / "backend/m2-trung-khang/scripts/voice_clone_requirements.txt"
-            wheel_args = ["--only-binary=:all:", "--no-compile", "--platform", "manylinux2014_x86_64",
-                          "--python-version", "3.12", "--implementation", "cp", "--abi", "cp312", "--target", str(python)]
-            for command in (["-r", str(requirements)], ["--no-deps", "vieneu==3.8.4"]):
-                result = subprocess.run([sys.executable, "-m", "pip", "install", *wheel_args, *command], capture_output=True)
-                if result.returncode:
-                    raise ValueError("Không đóng gói được layer VieNeu Linux/Python 3.12. Kiểm tra pip/mạng; chưa tạo changeset.")
+            stage_runtime(stage, layer, *voice_clone)
+        if sum(f.stat().st_size for root in (target, REGISTRY_LAYER.parents[1], layer)
+               for f in root.rglob("*") if f.is_file()) >= 250 * 1024**2:
+            raise ValueError("Worker và các layer đạt giới hạn 250 MiB, chưa tạo changeset.")
         child = (ROOT / "backend/m2-trung-khang/infra/tts.yaml").read_text(encoding="utf-8")
         child = child.replace("CodeUri: ../synthesize", "CodeUri: " + json.dumps(str(target)))
         child = child.replace("CodeUri: ../voices", "CodeUri: " + json.dumps(str(ROOT / "backend/m2-trung-khang/voices")))
@@ -364,11 +434,16 @@ def clone_model_ready(stack, prefix):
         response = aws("s3", "get_object", payload={"Bucket": bucket, "Key": f"{prefix.strip('/')}/_READY.json"})
         ready = json.loads(response["Body"].read())
         response["Body"].close()
+    except AwsError:
+        raise
     except Exception:
         raise ValueError("Chưa có model VieNeu hoàn chỉnh trong JobsBucket; tải model lên trước khi bật.") from None
-    if ready.get("modelRevision") != "61b85e3d937fbbacb387714180e8182823512523" or \
-       ready.get("codecRevision") != "ceff0d0749bfb3fa2d61149794ec6feef0d1e1ae" or not ready.get("files"):
-        raise ValueError("Model trong S3 không khớp revision VieNeu đã ghim; chưa tạo changeset.")
+    files = verify_manifest(ready, prefix)
+    for item in files:
+        obj = aws("s3", "head_object", payload={"Bucket": bucket, "Key": item["key"]})
+        if obj["ContentLength"] != item["bytes"] or obj.get("Metadata", {}).get("sha256", item["sha256"]) != item["sha256"]:
+            raise ValueError("Model S3 không khớp manifest: " + item["key"])
+    return bucket, prefix, {f["key"]: f["sha256"] for f in files}
 
 
 def plan(daily_char_limit=None, *, gemini_ocr=None, ocr_model=None, ocr_daily_calls=None, gemini_parameter=None,
@@ -404,9 +479,7 @@ def plan(daily_char_limit=None, *, gemini_ocr=None, ocr_model=None, ocr_daily_ca
             raise ValueError("--voice-clone phải là true hoặc false")
         ocr["VoiceCloneEnabled"] = voice_clone
     if voice_clone_model_prefix is not None:
-        if not re.fullmatch(r"[A-Za-z0-9/_.-]{1,180}", voice_clone_model_prefix) or ".." in voice_clone_model_prefix:
-            raise ValueError("Prefix model VieNeu không hợp lệ")
-        ocr["VoiceCloneModelPrefix"] = voice_clone_model_prefix.strip("/")
+        ocr["VoiceCloneModelPrefix"] = model_prefix(voice_clone_model_prefix)
     if voice_clone_memory_mb is not None:
         if type(voice_clone_memory_mb) is not int or not 2048 <= voice_clone_memory_mb <= 10240:
             raise ValueError("Bộ nhớ VieNeu cần từ 2048 đến 10240 MiB")
@@ -419,15 +492,16 @@ def plan(daily_char_limit=None, *, gemini_ocr=None, ocr_model=None, ocr_daily_ca
     if stack and stack["StackStatus"] == "REVIEW_IN_PROGRESS":
         stack = None
     if stack and stack["StackStatus"] not in {"CREATE_COMPLETE", "UPDATE_COMPLETE", "UPDATE_ROLLBACK_COMPLETE"}:
-        raise ValueError("Stack chưa sẵn sàng; kiểm tra CloudFormation Events, không tự xóa hoặc tạo lại")
+        raise ValueError(f"Stack {stack['StackStatus']}. Kiểm tra Events và hướng dẫn rollback trong docs/VAN-DAP.md.")
     change_type = "UPDATE" if stack else "CREATE"
     previous = {p["ParameterKey"]: p.get("ParameterValue", "") for p in (stack or {}).get("Parameters", [])}
     clone_prefix = voice_clone_model_prefix or previous.get("VoiceCloneModelPrefix") or "voice-clone/vieneu-3.8.4"
     clone_enabled = voice_clone == "true" or (voice_clone is None and previous.get("VoiceCloneEnabled") == "true")
+    clone_runtime = None
     if clone_enabled:
         if not stack:
             raise ValueError("Tạo stack cơ sở với VieNeu tắt, tải model vào JobsBucket rồi mới bật voice clone")
-        clone_model_ready(stack, clone_prefix)
+        clone_runtime = clone_model_ready(stack, model_prefix(clone_prefix))
     if gemini_ocr == "true" and not (gemini_parameter or previous.get("GeminiApiParameterName")):
         raise ValueError("Cần --gemini-parameter trỏ tới SSM chứa key trước khi bật đọc ảnh")
     if gemini_tts == "true" and not (gemini_parameter or previous.get("GeminiApiParameterName")):
@@ -443,7 +517,8 @@ def plan(daily_char_limit=None, *, gemini_ocr=None, ocr_model=None, ocr_daily_ca
     packaged = work / "azure-packaged.yaml"
     bucket = artifact_bucket(account)
     package_gemini = gemini_tts == "true" or (gemini_tts is None and previous.get("GeminiTtsEnabled") == "true")
-    with packaged_template(work, package_gemini, clone_enabled) as template:
+    revision = source_hash()
+    with packaged_template(work, package_gemini, clone_runtime) as template:
         aws("cloudformation", "package", "--template-file", str(template),
             "--s3-bucket", bucket, "--output-template-file", str(packaged), parse_json=False)
     overrides = {"TtsProvider": "azure", "AzureSpeechRegion": state["region"], "TtsApiParameterName": PARAMETER}
@@ -451,6 +526,14 @@ def plan(daily_char_limit=None, *, gemini_ocr=None, ocr_model=None, ocr_daily_ca
         overrides.update(Env=ENV, CreateExecutionRoles="true")
     if enable_aws_services:
         overrides["EnableAwsServices"] = "true"
+    if "TTS_MEMBER_ACCESS" in os.environ:
+        members = os.environ["TTS_MEMBER_ACCESS"]
+        if members != "off":
+            entries = members.split(";")
+            if (not all(re.fullmatch(r"m[1-5]:(read|full):[0-9a-f]{64}", item) for item in entries)
+                    or any(len({item.split(":")[i] for item in entries}) != len(entries) for i in (0, 2))):
+                raise RuntimeError("TTS_MEMBER_ACCESS không hợp lệ hoặc có mã trùng.")
+        overrides["MemberAccess"] = "" if members == "off" else members
     overrides.update(translator_overrides())
     overrides.update(ocr)
     if daily_char_limit is not None:
@@ -482,7 +565,7 @@ def plan(daily_char_limit=None, *, gemini_ocr=None, ocr_model=None, ocr_daily_ca
         raise
     changes = aws("cloudformation", "describe-change-set", "--change-set-name", arn)
     show_changes(changes)
-    state.update(changeSet=arn, registryHash=hashlib.sha256(registry).hexdigest(),
+    state.update(changeSet=arn, sourceHash=revision, registryHash=hashlib.sha256(registry).hexdigest(),
                  stackId=changes["StackId"], changeType=change_type)
     save_json(STATE_PATH, state)
     print("PASS tạo changeset. Chưa thực thi. Xem danh sách trên rồi chạy: python3 deployment/scripts/azure.py apply")
@@ -494,6 +577,8 @@ def apply():
         raise ValueError("Chạy plan và xem changeset trước khi apply")
     if hashlib.sha256(registry_matches(state)).hexdigest() != state.get("registryHash"):
         raise ValueError("Registry đã đổi sau plan; chạy plan lại")
+    if source_hash() != state.get("sourceHash"):
+        raise ValueError("Source đã đổi sau plan. Tạo changeset mới.")
     changes = aws("cloudformation", "describe-change-set", "--change-set-name", state["changeSet"])
     if changes.get("StackId") != state.get("stackId") or changes.get("ExecutionStatus") != "AVAILABLE":
         raise ValueError("Changeset không còn hợp lệ; chạy plan lại")
@@ -523,7 +608,7 @@ def status():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("action", choices=("configure", "configure-translator", "configure-gemini", "plan", "apply", "status"))
+    parser.add_argument("action", choices=("sync-token", "configure", "restore-azure", "configure-translator", "configure-gemini", "plan", "apply", "status"))
     parser.add_argument("--region", default="eastasia", help="Vùng của resource Azure")
     parser.add_argument("--daily-char-limit", type=int, help="Chỉ dùng với plan; ghi đè quota TTS/ngày trong changeset, không tự apply")
     parser.add_argument("--enable-aws-services", action="store_true",
@@ -557,7 +642,11 @@ def main():
             if aws("sts", "get-caller-identity")["Account"] != SYDNEY_ACCOUNT:
                 raise ValueError("CloudShell chưa đăng nhập đúng tài khoản Sydney")
             STATE_DIR.mkdir(mode=0o700, exist_ok=True)
-        if args.action == "configure":
+        if args.action == "sync-token":
+            sync_token()
+        elif args.action == "restore-azure":
+            restore_azure()
+        elif args.action == "configure":
             configure(args.region)
         elif args.action == "configure-translator":
             configure_translator(args.region)

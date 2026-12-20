@@ -39,6 +39,13 @@ def text_hash(text, lang, voice, speed):
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
+def valid_scope(scope):
+    return isinstance(scope, str) and (scope == DEMO_SCOPE or bool(re.fullmatch(r"member-m[1-5]", scope)))
+
+
 def get_user_id(event):
-    """Trả scope demo dùng chung; backend tự gán, không nhận từ client."""
-    return DEMO_SCOPE
+    """Chỉ M1 được tạo requestContext. Không lấy quyền từ body hay query."""
+    scope = ((event or {}).get("requestContext") or {}).get("scope", DEMO_SCOPE)
+    if not valid_scope(scope):
+        raise ValueError("Invalid access scope")
+    return scope
