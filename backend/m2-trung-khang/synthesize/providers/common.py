@@ -8,9 +8,7 @@ from .base import PermanentProviderError, TransientProviderError
 
 
 MAX_AUDIO_BYTES = 50 * 1024 * 1024
-_cached_key = None
-_cached_name = None
-_cached_at = 0.0
+_cached_parameters = {}
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -24,20 +22,17 @@ OPENER = urllib.request.build_opener(NoRedirect)
 
 
 def read_api_key() -> str:
-    """Cache tối đa 60 giây, để đổi key SSM không giữ key cũ mãi trong Lambda."""
-    global _cached_key, _cached_name, _cached_at
     name = os.environ.get("TTS_API_PARAMETER_NAME")
     if not name:
         raise PermanentProviderError("TTS_NOT_CONFIGURED", "Dịch vụ giọng đọc chưa được cấu hình.")
-    if _cached_key and _cached_name == name and time.monotonic() - _cached_at < 60:
-        return _cached_key
-
-    key = read_parameter(name)
-    _cached_key, _cached_name, _cached_at = key.strip(), name, time.monotonic()
-    return _cached_key
+    return read_parameter(name)
 
 
 def read_parameter(name, service="TTS"):
+    """Reuse each configured value for up to 60 seconds in a warm worker."""
+    cached = _cached_parameters.get(name)
+    if cached and time.monotonic() < cached[1]:
+        return cached[0]
     import boto3
     from botocore.exceptions import BotoCoreError, ClientError
 
@@ -52,7 +47,9 @@ def read_parameter(name, service="TTS"):
     key = response.get("Parameter", {}).get("Value")
     if not isinstance(key, str) or not key.strip():
         raise PermanentProviderError(f"{service}_NOT_CONFIGURED", "Dịch vụ chưa được cấu hình.")
-    return key.strip()
+    value = key.strip()
+    _cached_parameters[name] = (value, time.monotonic() + 60)
+    return value
 
 
 def is_mp3(data: bytes) -> bool:

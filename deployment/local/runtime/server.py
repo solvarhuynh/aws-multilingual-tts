@@ -273,9 +273,7 @@ class Runtime:
         for name, value in overrides.items():
             self.replace(config, name, value)
         self.replace(voices, 'REGISTRY_PATH', DATA / 'voices.json')
-        self.replace(common, '_cached_key', None)
-        self.replace(common, '_cached_name', None)
-        self.replace(common, '_cached_at', 0)
+        self.replace(common, '_cached_parameters', {})
         self.replace(aws, 's3', lambda: self.s3)
         self.replace(aws, 'lambda_client', lambda: self)
         self.replace(storage, 'get_audio_url', self.audio_url)
