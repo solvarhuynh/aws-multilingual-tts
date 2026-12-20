@@ -89,6 +89,21 @@ python3 deployment/scripts/azure.py configure --region eastasia
 
 ## 3. Áp dụng thay đổi
 
+### Cập nhật đầy đủ tính năng, trừ Voice Clone
+
+Trên stack Sydney hiện hữu, dùng cùng checkout sạch cho cả backend và web. Bỏ biến TTS_MEMBER_ACCESS nếu muốn giữ quyền hiện tại. Chạy `python3 deployment/scripts/azure.py sync-token` để khôi phục mã từ Lambda, sau đó `python3 deployment/scripts/azure.py restore-azure` để lấy catalog từ key Speech đang dùng. Không in mã vào log. Khi cập nhật, DemoToken dùng UsePreviousValue. Kiểm tra vùng và tên tham số trong ~/.tts-sydney-ACCOUNT_ID/.tts-translator.json vì tệp này có thể ghi đè cấu hình Translator hiện tại.
+
+Nếu thiếu cấu hình, dùng `configure --region eastasia` và `configure-translator --region eastasia` với vùng thật của từng resource. Lệnh `python3 deployment/scripts/azure.py configure-gemini` ghi đè SecureString ngay khi nhập 1–5 key cách nhau bằng dấu phẩy. Bản Lambda cũ chỉ hiểu một key cần được cập nhật trước khi lưu danh sách. Chuyển key chỉ xảy ra khi HTTP 429, còn thời gian và hạn mức. Mỗi lượt thử tiêu tốn một lượt hạn mức ứng dụng. Giữ model văn bản/OCR đã kiểm nếu khác ví dụ dưới đây. TTS cố định gemini-3.8-flash-tts. Quyền truy cập từng model cần kiểm trên dự án Gemini.
+
+```bash
+python3 deployment/scripts/azure.py plan --enable-aws-services --voice-clone false \
+  --gemini-parameter /tts/sydney/gemini --gemini-typo true --gemini-translation true \
+  --gemini-emotion true --gemini-ocr true --gemini-tts true \
+  --gemini-model gemini-3.6-flash --ocr-model gemini-3.5-flash-lite
+```
+
+Đây là phương án thay cho lệnh plan tối thiểu dưới đây. Khi tắt VieNeu, template tạm bỏ VoiceCloneLayer và bỏ qua model. Nếu stack đang bật VieNeu, cần xem tác động tắt trước khi áp dụng. Artifact có tiền tố releases/ theo mã băm nguồn. Tạo plan mới nếu thay đổi source. Sau khi duyệt, chạy apply và web như bên dưới. Không chạy lại plan tối thiểu trước apply.
+
 ### Cập nhật backend trước
 
 Chọn một lúc không có job đang xử lý. Lập changeset, xem dòng thay đổi ở từng nested stack, rồi thực thi sau khi xác nhận tài nguyên và tài khoản đúng. `plan` chuẩn bị gói triển khai và changeset. `apply` là bước bắt đầu thay đổi stack.
@@ -116,6 +131,8 @@ Khi bản web đã sẵn sàng, build và upload từ **cùng bản mã có ph�
 ```bash
 bash deployment/scripts/sandbox.sh web
 bash deployment/scripts/demo.sh --check
+# Khi có cấu hình Gemini, kiểm riêng hai câu Việt và Anh có thể phát sinh phí
+bash deployment/scripts/sandbox.sh e2e-typo
 ```
 
 ### Cập nhật backend và web cùng một lượt
@@ -164,10 +181,10 @@ TTS_AUDIO_KEY="audio/demo/$TTS_JOB_ID.mp3"
 aws s3api head-object --bucket "$TTS_AUDIO_BUCKET" --key "$TTS_AUDIO_KEY" \
   --query '{Type:ContentType,Bytes:ContentLength}' --output table
 
-bash deployment/scripts/sandbox.sh audio
+bash deployment/scripts/sandbox.sh audio "$TTS_JOB_ID"
 ```
 
-`PASS MP3 Range HTTP 206` xác nhận API cấp link phát có hỗ trợ tải từng phần cho một bản thu hoàn tất. Lượt này cần kết hợp với nghe trực tiếp bản Polly và đối chiếu đúng jobId ở DynamoDB. Nếu trả `SKIP`, tạo bản mẫu và đợi `DONE` rồi chạy lại. Sau khi ghi bằng chứng, có thể xóa **bản mẫu vừa tạo** qua lịch sử để kiểm dọn item DynamoDB và MP3.
+`PASS MP3 Range HTTP 206` xác nhận API cấp link phát có hỗ trợ tải từng phần cho đúng bản thu đã chỉ định. Nếu bỏ jobId, script chọn bản DONE trong 20 mục gần nhất. Lượt này cần kết hợp với nghe trực tiếp bản Polly và đối chiếu đúng jobId ở DynamoDB. Nếu trả `SKIP`, tạo bản mẫu và đợi `DONE` rồi chạy lại. Sau khi ghi bằng chứng, có thể xóa **bản mẫu vừa tạo** qua lịch sử để kiểm dọn item DynamoDB và MP3.
 
 ## 5. Khi có lỗi hoặc cập nhật lần sau
 
