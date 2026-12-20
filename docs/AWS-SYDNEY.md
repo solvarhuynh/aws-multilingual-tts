@@ -206,3 +206,14 @@ Sau khi bật trên Sydney, các changeset tiếp theo từ source mới giữ t
 - Web build thành công và đạt 150 test. App qua typecheck, lint, 112 test và Expo export iOS/Android. Phần giao diện chỉ đổi dữ liệu gửi khi chọn nguồn giọng. Bố cục đang chỉnh ở Figma được làm độc lập.
 - `cfn-lint` đạt cho root và các template con ở `ap-southeast-2` và `us-east-1`. Changeset được kiểm local bằng fixture có nested stack.
 - Các lượt kiểm local dùng dữ liệu mẫu. Checklist ở mục 4 là phần còn lại để xác nhận dịch vụ thực và thiết bị thật.
+
+## Cập nhật đã kiểm ngày 20/12/2026
+
+Stack `tts-sydney` ở `ap-southeast-2` đã cập nhật thành công. Các route API của web/app đi qua HTTP API, bao gồm tài liệu, hồ sơ giọng và Audio Truyện. CloudFront giữ API không cache.
+
+- VieNeu đã bật, dùng 15 tệp model đã khóa phiên bản và runtime Linux riêng trên S3. Worker dùng 3008 MiB RAM, 900 giây và /tmp 6144 MiB. Tài khoản này từ chối mức RAM 3072 MiB.
+- Polly, Azure Speech, Gemini TTS và VieNeu đã tạo được MP3 qua CloudFront. Bản thử VieNeu dùng mẫu giọng tổng hợp. Đã kiểm định dạng MP3, thời lượng và hỗ trợ Range. Một job Polly DONE đã được đối chiếu với DynamoDB.
+- Sửa chính tả Việt/Anh và dịch Gemini dùng `gemini-3.5-flash-lite`, đã thử đạt. Model Gemini TTS giữ riêng. OCR và Azure Translator đã trả kết quả thật.
+- Audio Truyện Polly đã tạo được MP3. Đã thử xóa dự án bằng DELETE có body qua API Gateway.
+- Kính mobile iOS dùng NativeTabs theo SeamNest. Bản mobile web trên CloudFront giữ thanh nổi và màu xanh HCMUTE. Đã kiểm bốn kích thước trình duyệt, sáng/tối. Thao tác native trên iPhone/Android thật cần nghiệm thu trên thiết bị.
+- Expo Go dùng chung dữ liệu AWS khi chạy `npm run dev -- --api-url https://d1j49z6vywke4u.cloudfront.net` từ gốc repo.

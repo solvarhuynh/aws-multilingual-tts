@@ -2,6 +2,9 @@
 
 ## 2026-12-20 - Triển khai Sydney và kính mobile theo SeamNest
 
+- Nghiệm thu cuối trên stack `tts-sydney` đạt UPDATE_COMPLETE. Các cờ tính năng hiện có được bật. Gemini văn bản dùng `gemini-3.5-flash-lite`, Gemini TTS giữ model riêng. Chính tả Việt/Anh, dịch Gemini/Azure, OCR và bốn nguồn tạo giọng đều có kết quả API thật.
+- Sydney chuyển các route tính năng qua HTTP API để xử lý cả DELETE có body. Đã tạo rồi xóa dự án truyện mẫu và xóa job thử thất bại qua CloudFront. Audio Truyện Polly trả MP3 3,87 giây. Đã đối chiếu một job Polly DONE trong DynamoDB.
+- Kiểm giao diện CloudFront tại 320 × 568, 390 × 844, 1024 × 768 và 1440 × 900, gồm sáng/tối. Không tràn ngang hoặc lỗi JavaScript ở các trang được kiểm. Test sau gộp gồm M1 45, M2 115, M3 67, M5 184, local 32, web 155, app 117. Build web, lint/typecheck và export app đạt.
 - iOS dùng NativeTabs, màu kính, blurEffect và ô chọn theo repo SeamNest. Mobile web và Android giữ thanh nổi, dùng một lớp kính ngoài và indicator trung tính. Màu nhận diện xanh HCMUTE.
 - Sydney bật VieNeu với 15 tệp model kiểm manifest và runtime Linux riêng trên S3. Tài khoản giới hạn RAM Lambda ở 3008 MiB, đã áp dụng mức này với 900 giây và /tmp 6144 MiB.
 - Đã tạo MP3 thật bằng Polly, Azure Speech, Gemini TTS và VieNeu, kiểm định dạng, thời lượng và truy cập Range. Audio Truyện Polly tạo được MP3. Azure Translator và OCR Gemini trả kết quả thật.
