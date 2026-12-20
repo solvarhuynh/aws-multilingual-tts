@@ -48,26 +48,7 @@ Chế độ tự nhận diện phân tích văn bản. Khi phát hiện trộn n
 - CloudWatch → Logs Insights, chọn log group router, submit, worker và history cùng khung giờ. Lọc theo jobId hoặc correlationId, đối chiếu status, errorCode, attempt, durationMs. Xem Errors, Throttles, Duration, ConcurrentExecutions và trạng thái alarm/SNS. Khi đông người, theo dõi hạn mức Lambda, S3, DynamoDB và quota từng provider trước khi tăng concurrency.
 - Chi phí thực lấy tại Billing → Cost Explorer, lọc theo ngày, Service và Region, kiểm tra thêm chi phí toàn cầu, credit và hạn gói. Tách số trước và sau credit. Lambda tính theo lần gọi và thời gian nhân RAM, có phần lưu tạm vượt mức miễn phí. Polly theo ký tự và loại giọng. API Gateway theo lượt gọi, S3 theo lưu trữ và yêu cầu, DynamoDB theo cấu hình đọc ghi và dung lượng, CloudFront theo lưu lượng và yêu cầu, CloudWatch theo log và giám sát. Azure và Gemini kiểm riêng ở nhà cung cấp. Không dùng số dư credit làm chi phí dự án. [Cost Explorer](https://docs.aws.amazon.com/cost-management/latest/userguide/ce-what-is.html)
 
-## 4. Bảng kiểm kỹ thuật
-
-| Mức | Kiểm tra | Dấu hiệu cần có hoặc cách xử lý |
-|---|---|---|
-| P0 | Wheel 3.12 | Đóng gói x86_64 với manylinux_2_28, 2_27 và 2014. Không lấy site-packages macOS. |
-| P0 | VoiceCloneLayer | Layer chỉ giữ thông tin tệp và digest. Runtime riêng tư ở S3, kiểm SHA-256 trước giải nén vào /tmp. Chặn worker cộng layer đạt 250 MiB. [Giới hạn Lambda](https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html) |
-| P0 | Reset CloudShell | Kiểm đúng account, vùng, stack. Chạy python3 deployment/scripts/azure.py sync-token. Không tự tạo token thay cho stack đang chạy. |
-| P0 | Model | Tạo stack cơ sở trước. Dùng publish_voice_clone_model.py của M2. Kiểm prefix đúng, revision, manifest, đủ từng object, kích thước, checksum lúc tải. Nếu thiếu thì sửa upload trước khi bật. |
-| P0 | Sửa lỗi | Cập nhật Lambda trước khi nhập nhiều key. configure-gemini lưu 1–5 key vào SSM. Chỉ chuyển key khi 429 trong thời gian còn lại, không cộng quota cùng dự án. Bật --gemini-typo true với --gemini-parameter đúng, thử tiếng Việt và tiếng Anh. |
-| P0 | Bí mật | Kiểm diff và file được track, loại env thật, mã và bản ghi. Nếu từng lộ, thu hồi tại nguồn và đổi ngay. |
-| P1 | Worker VieNeu | Mặc định khi bật dùng 3008 MiB, 900 giây, /tmp 6144 MiB. Tài khoản Sydney đã từ chối mức 3072 MiB. Kiểm REPORT của lần chạy nguội và lần kế tiếp trước khi kết luận đủ. |
-| P1 | Native | Kiểm ELF, sau đó cần chạy thật và loại trừ ImportError, lỗi thư viện động hay lỗi ONNX trên Amazon Linux. |
-| P1 | Artifact | Tạo plan mới nếu source đổi, so LastModified, CodeSha256 và phiên bản layer trong Lambda sau apply. |
-| P1 | Cache | Chạy sandbox.sh web, đợi invalidation, so HTML desktop và mobile. API không được trả Hit từ CloudFront. |
-| P1 | HTTP 200 | Xem trạng thái nghiệp vụ, provider, giọng, nghe MP3 và kiểm Range 206. Với nhại giọng, dùng mẫu được phép, kiểm đúng giọng, không tính âm thanh thay thế. |
-| P1 | Quyền | Nếu AccessDenied ghi action và resource đã che thông tin. Lab dùng LabRole theo [ma trận](../backend/m1-minh-ly/reference/SANDBOX-PERMISSIONS.md). Bản ZIP không cần ECR. Không tự cấp quyền quản trị. |
-| P1 | Rollback | Xem Events ở stack con, tìm lỗi đầu tiên. UPDATE_ROLLBACK_COMPLETE cho lập plan lại. UPDATE_ROLLBACK_FAILED cần xử lý nguyên nhân và hoàn tất rollback. ROLLBACK_COMPLETE khi tạo mới cần phương án bảo toàn dữ liệu trước khi dựng lại. |
-| P1 | E2E | Chạy các ca phần 5. Chỉ ghi đạt khi có đầu ra và bằng chứng thực tế. |
-
-## 5. Thứ tự demo và ảnh cần chụp
+## 4. Thứ tự demo và ảnh cần chụp
 
 1. M1 chụp CloudFormation → Resources, HTTP API → Routes/Integrations, Lambda → Triggers và quyền đã che ARN. M4 chụp CloudFront → Origins, Behaviors, trạng thái invalidation, S3 web → Permissions. Không mở Environment variables hay giá trị SSM khi quay màn hình.
 2. M2 chọn giọng Polly tiếng Anh trong catalog, nghe thử rồi tạo một câu mới. Thử thêm Azure tiếng Việt, Gemini có sắc thái và chương truyện Polly. Mỗi lần nghe thử thật có thể dùng quota. So trạng thái, provider, thời lượng và nghe tệp.
@@ -75,36 +56,7 @@ Chế độ tự nhận diện phân tích văn bản. Khi phát hiện trộn n
 4. M5 thử lỗi gõ tiếng Việt và Anh, duyệt trước khi dịch, từ chối sửa, thử lại khi lỗi và gửi trùng. OCR ảnh mẫu kiểm chữ trước khi thay bản nháp. Đối chiếu CloudWatch. Kiểm thử live có thể phát sinh phí.
 5. M4 thử màn nhỏ, xoay ngang, bàn phím, giảm chuyển động, phát/dừng, đổi giọng, nhập tài liệu, xóa bản thu mẫu. Sau khi được phép, chạy bash deployment/scripts/sandbox.sh e2e-cf để kiểm API và trạng thái sửa lỗi, hoặc audio để kiểm bản có sẵn. Ghi ngày, commit, vùng, kết quả và phần chưa kiểm.
 
-## 6. Đồng bộ CloudShell
-
-Tải riêng deployment/scripts/cloudshell-sync.sh từ máy về CloudShell bằng Actions → Upload file. Chạy `bash "$HOME/cloudshell-sync.sh"` rồi `cd "$HOME/aws-multilingual-tts"`. Lần đầu clone main, các lần sau kiểm tra repo, nhánh và thay đổi trước khi fast-forward. Nếu repo riêng tư, cần quyền GitHub cá nhân. Không dán token vào URL. Thư mục cũ hoặc bản giải nén giữ nguyên. Chỉ có code đã push lên main mới được tải xuống. Sau đó xem [quy trình Sydney](AWS-SYDNEY.md) trước khi tạo changeset. Không đồng bộ secret hay tự deploy.
-
-## 7. Đối chiếu Sydney
-
-Ngày 20/12/2026, nhóm kiểm tra bằng AWS CLI ở `ap-southeast-2`. Bộ minh chứng gồm 11 ảnh bảng cấu hình và một PDF dựng từ kết quả CLI. Khi cần ảnh Console, chụp theo mục 5.
-
-Bảng sau giữ kết quả kiểm cấu hình ban đầu. Các phép thử dịch vụ được bổ sung sau đó nằm ở phần nghiệm thu bên dưới; không dùng trạng thái VieNeu tắt hoặc model Gemini trong bảng này để mô tả bản triển khai mới nhất.
-
-| Hạng mục | Kết quả quan sát | Việc cần kiểm khi nghiệm thu |
-|---|---|---|
-| Hạ tầng | Stack `tts-sydney` ở trạng thái UPDATE_COMPLETE, DynamoDB ACTIVE. Ba bucket chặn truy cập công khai. CloudFront tắt cache cho API. | Tạo bản Polly mới, đối chiếu mã job với metadata và nghe MP3. |
-| Gemini | Đã bật sửa chính tả, model `gemini-3.6-flash`, thời gian chờ 8 giây. | Template local đặt 20 giây. Sau triển khai kiểm cả gợi ý sửa tiếng Việt và Anh. Chưa đủ dữ liệu để kết luận nguyên nhân timeout. |
-| VieNeu | `VoiceCloneEnabled=false`, không có object dưới prefix model đã kiểm. | Đưa đủ model lên S3, đối chiếu manifest và runtime, bật tính năng rồi thử với mẫu có sự đồng ý. |
-| CloudWatch | Hai cảnh báo ở trạng thái INSUFFICIENT_DATA. | Kiểm lại số liệu và trạng thái sau khi chạy demo. |
-
-Bản local đạt 712 ca kiểm thử gồm 410 ca backend, 30 ca tích hợp local, 155 ca web và 117 ca app. Kết quả này chưa xác nhận chất lượng giọng, quyền thực tế của từng mã trên AWS hay thao tác trên iPhone và Android thật. Script đồng bộ Git đã được thử với kho thử nghiệm cục bộ, chưa chạy trong CloudShell của nhóm.
-
-### Nghiệm thu bổ sung đã ghi trên main
-
-Theo [bằng chứng Sydney](AWS-SYDNEY.md#cập-nhật-đã-kiểm-ngày-20122026) và [CHANGELOG frontend](../frontend/CHANGELOG.md), bản triển khai mới đã ghi nhận:
-
-- Toàn bộ API tính năng đi qua API Gateway HTTP API, gồm DELETE có body; CloudFront không cache API.
-- Polly, Azure Speech, Gemini TTS và VieNeu đã tạo MP3 qua CloudFront; đã kiểm định dạng, thời lượng và Range. Một job Polly DONE đã đối chiếu với DynamoDB; Audio Truyện Polly đã tạo MP3.
-- VieNeu đã bật, dùng 15 tệp model kiểm manifest và runtime Linux riêng trên S3. Worker dùng 3008 MiB RAM, 900 giây và /tmp 6144 MiB; mẫu kiểm là giọng tổng hợp.
-- Chính tả Việt/Anh và dịch Gemini đã thử với `gemini-3.5-flash-lite`; Gemini TTS dùng model riêng. OCR và Azure Translator đã trả kết quả thật.
-- Đã kiểm giao diện ở bốn kích thước trình duyệt, sáng/tối. Nghiệm thu native trên iPhone/Android thật và thử tải dài hạn vẫn là các phép kiểm riêng.
-
-## 8. Hỏi nhanh về kiến trúc và luồng xử lý
+## 5. Hỏi nhanh về kiến trúc và luồng xử lý
 
 | Câu hỏi | Trả lời ngắn |
 | --- | --- |
@@ -117,7 +69,7 @@ Theo [bằng chứng Sydney](AWS-SYDNEY.md#cập-nhật-đã-kiểm-ngày-201220
 
 Minh chứng nên mở: sơ đồ luồng, API Gateway Routes/Integrations, Lambda, cùng mã job trong DynamoDB và object MP3 trên S3. Xem [kiến trúc](ARCHITECTURE.md) và [triển khai Sydney](AWS-SYDNEY.md).
 
-## 9. Hỏi nhanh về phân quyền và bảo mật
+## 6. Hỏi nhanh về phân quyền và bảo mật
 
 | Câu hỏi | Trả lời ngắn |
 | --- | --- |
@@ -129,7 +81,7 @@ Minh chứng nên mở: sơ đồ luồng, API Gateway Routes/Integrations, Lamb
 
 Minh chứng nên mở: role và resource policy đã che thông tin nhạy cảm; phản hồi 401 khi sai mã, 403 khi mã read ghi dữ liệu, và kiểm tra không đọc/xóa được job ở phạm vi khác. Cách tạo, đổi và khóa mã giữ ở [mục 2.1](#ma-thanh-vien).
 
-## 10. Hỏi nhanh về lỗi, dữ liệu và độ tin cậy
+## 7. Hỏi nhanh về lỗi, dữ liệu và độ tin cậy
 
 | Câu hỏi | Trả lời ngắn |
 | --- | --- |
@@ -143,7 +95,7 @@ Minh chứng nên mở: role và resource policy đã che thông tin nhạy cả
 
 Minh chứng nên mở: cùng jobId khi gửi lại cùng khóa, lỗi 409 khi đổi payload, trạng thái PENDING → PROCESSING → DONE/FAILED và log đã loại dữ liệu nhạy cảm. Với job mới Sydney, đối soát cả DynamoDB; thiếu JSON trong S3 không đủ kết luận job chưa tồn tại. Các chính sách chi tiết nằm tại [hợp đồng API và dữ liệu](CONVENTIONS.md).
 
-## 11. Hỏi nhanh về AI, tài liệu và các nguồn giọng
+## 8. Hỏi nhanh về AI, tài liệu và các nguồn giọng
 
 | Câu hỏi | Trả lời ngắn |
 | --- | --- |
@@ -156,7 +108,7 @@ Minh chứng nên mở: cùng jobId khi gửi lại cùng khóa, lỗi 409 khi �
 
 Minh chứng nên mở: catalog thật, màn duyệt chữ/bản dịch, lựa chọn OCR, provider trong metadata và âm thanh tương ứng. Các model mặc định trong source không chứng minh key đang dùng có quyền truy cập; kiểm cấu hình backend và phản hồi thực trước demo.
 
-## 12. Hỏi nhanh về chi phí, hiệu năng và deployment
+## 9. Hỏi nhanh về chi phí, hiệu năng và deployment
 
 | Câu hỏi | Trả lời ngắn |
 | --- | --- |
