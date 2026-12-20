@@ -497,7 +497,7 @@ def plan(daily_char_limit=None, *, gemini_ocr=None, ocr_model=None, ocr_daily_ca
     if stack and stack["StackStatus"] == "REVIEW_IN_PROGRESS":
         stack = None
     if stack and stack["StackStatus"] not in {"CREATE_COMPLETE", "UPDATE_COMPLETE", "UPDATE_ROLLBACK_COMPLETE"}:
-        raise ValueError(f"Stack {stack['StackStatus']}. Kiểm tra Events và hướng dẫn rollback trong docs/VAN-DAP.md.")
+        raise ValueError(f"Stack {stack['StackStatus']}. Kiểm tra Events và hướng dẫn rollback trong docs/REPORT.md.")
     change_type = "UPDATE" if stack else "CREATE"
     previous = {p["ParameterKey"]: p.get("ParameterValue", "") for p in (stack or {}).get("Parameters", [])}
     clone_prefix = voice_clone_model_prefix or previous.get("VoiceCloneModelPrefix") or "voice-clone/vieneu-3.8.4"

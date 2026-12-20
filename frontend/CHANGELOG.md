@@ -5,7 +5,7 @@
 - Giữ thanh điều hướng kính nổi và nút thêm trên app, dùng công tắc hệ thống trên iOS. Thanh bên web giữ hai trạng thái thu và mở. Thử bấm xen kẽ 8 lần cách nhau 75 ms trên Chromium ở 1280 × 720, cả chế độ thường và giảm chuyển động. Cả hai lần đều trở lại đúng trạng thái, không kẹt chuyển cảnh hay báo lỗi JavaScript.
 - Thêm nghe thử bằng giọng đã chọn, Polly cho Audio Truyện và duyệt chính tả trước khi dịch. Kiểm thử chia sẻ dữ liệu giữa web và app theo mã thành viên bằng API mô phỏng.
 - `locally tested` với unittest M1/M2/M3/M5 và deployment/local (440 ca), `npm --prefix frontend/web run test:ui` (155 ca), `npm --prefix frontend/app test` (117 ca). Build web, typecheck, lint app, export iOS/Android và cfn-lint đều đạt. Chưa kiểm trên thiết bị thật.
-- Đã đọc cấu hình Sydney qua AWS CLI. Các thay đổi ở trên chưa deploy. Xem [kết quả đối chiếu](../docs/VAN-DAP.md#7-đối-chiếu-sydney).
+- Đã đọc cấu hình Sydney qua AWS CLI. Các thay đổi ở trên chưa deploy. Xem [kết quả đối chiếu](../docs/REPORT.md#7-đối-chiếu-sydney).
 
 ## 2026-12-20 - Đồng bộ giao diện app và web theo mẫu SeamNest
 

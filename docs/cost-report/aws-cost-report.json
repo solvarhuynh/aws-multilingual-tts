@@ -1,0 +1,1293 @@
+{
+    "GroupDefinitions": [
+        {
+            "Type": "DIMENSION",
+            "Key": "SERVICE",
+            "Region": "Sydney - ap-southeast-2",
+            "Estimated": false
+        }
+    ],
+    "ResultsByTime": [
+        {
+            "TimePeriod": {
+                "Start": "2026-12-01",
+                "End": "2026-12-02"
+            },
+            "Total": {},
+            "Groups": [
+                {
+                    "Keys": [
+                        "AWS Lambda"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0006840226",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon DynamoDB"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0002273259",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon Simple Storage Service"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0031110472",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "AmazonCloudWatch"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0127738716",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon Polly"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.145016672",
+                            "Unit": "USD"
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "TimePeriod": {
+                "Start": "2026-12-02",
+                "End": "2026-12-03"
+            },
+            "Total": {},
+            "Groups": [
+                {
+                    "Keys": [
+                        "AWS Lambda"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0008160421",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon DynamoDB"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0002368962",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon Simple Storage Service"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0034659586",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "AmazonCloudWatch"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0133806822",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon Polly"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.1726721033",
+                            "Unit": "USD"
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "TimePeriod": {
+                "Start": "2026-12-03",
+                "End": "2026-12-04"
+            },
+            "Total": {},
+            "Groups": [
+                {
+                    "Keys": [
+                        "AWS Lambda"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.00115785",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon DynamoDB"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.000342163",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon Simple Storage Service"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0042416266",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "AmazonCloudWatch"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0153100835",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon Polly"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.2331137626",
+                            "Unit": "USD"
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "TimePeriod": {
+                "Start": "2026-12-04",
+                "End": "2026-12-05"
+            },
+            "Total": {},
+            "Groups": [
+                {
+                    "Keys": [
+                        "AWS Lambda"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0008745558",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon DynamoDB"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0001786256",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon Simple Storage Service"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0030489581",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "AmazonCloudWatch"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0135503476",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon Polly"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.1401785584",
+                            "Unit": "USD"
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "TimePeriod": {
+                "Start": "2026-12-05",
+                "End": "2026-12-06"
+            },
+            "Total": {},
+            "Groups": [
+                {
+                    "Keys": [
+                        "AWS Lambda"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0004340306",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon DynamoDB"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0001076468",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon Simple Storage Service"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0022858786",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "AmazonCloudWatch"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.011840471",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon Polly"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0807178166",
+                            "Unit": "USD"
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "TimePeriod": {
+                "Start": "2026-12-06",
+                "End": "2026-12-07"
+            },
+            "Total": {},
+            "Groups": [
+                {
+                    "Keys": [
+                        "AWS Lambda"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.000389897",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon DynamoDB"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0001147004",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon Simple Storage Service"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0021913448",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "AmazonCloudWatch"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0117173535",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon Polly"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0733515501",
+                            "Unit": "USD"
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "TimePeriod": {
+                "Start": "2026-12-07",
+                "End": "2026-12-08"
+            },
+            "Total": {},
+            "Groups": [
+                {
+                    "Keys": [
+                        "AWS Lambda"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0010072464",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon DynamoDB"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0002541288",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon Simple Storage Service"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0037348562",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "AmazonCloudWatch"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0148960621",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon Polly"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.193625161",
+                            "Unit": "USD"
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "TimePeriod": {
+                "Start": "2026-12-08",
+                "End": "2026-12-09"
+            },
+            "Total": {},
+            "Groups": [
+                {
+                    "Keys": [
+                        "AWS Lambda"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0010651962",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon DynamoDB"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0003458819",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon Simple Storage Service"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0041551147",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "AmazonCloudWatch"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0148901974",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon Polly"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.2263725766",
+                            "Unit": "USD"
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "TimePeriod": {
+                "Start": "2026-12-09",
+                "End": "2026-12-10"
+            },
+            "Total": {},
+            "Groups": [
+                {
+                    "Keys": [
+                        "AWS Lambda"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0008157439",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon DynamoDB"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0002309396",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon Simple Storage Service"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0033550684",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "AmazonCloudWatch"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0134483823",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon Polly"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.1640313088",
+                            "Unit": "USD"
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "TimePeriod": {
+                "Start": "2026-12-10",
+                "End": "2026-12-11"
+            },
+            "Total": {},
+            "Groups": [
+                {
+                    "Keys": [
+                        "AWS Lambda"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0007818988",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon DynamoDB"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0002053186",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon Simple Storage Service"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0033873612",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "AmazonCloudWatch"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0134744706",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon Polly"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.1665476319",
+                            "Unit": "USD"
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "TimePeriod": {
+                "Start": "2026-12-11",
+                "End": "2026-12-12"
+            },
+            "Total": {},
+            "Groups": [
+                {
+                    "Keys": [
+                        "AWS Lambda"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0011537207",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon DynamoDB"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0003226339",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon Simple Storage Service"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0039955633",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "AmazonCloudWatch"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0144712445",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon Polly"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.213940001",
+                            "Unit": "USD"
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "TimePeriod": {
+                "Start": "2026-12-12",
+                "End": "2026-12-13"
+            },
+            "Total": {},
+            "Groups": [
+                {
+                    "Keys": [
+                        "AWS Lambda"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0003598386",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon DynamoDB"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0000950557",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon Simple Storage Service"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0020226833",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "AmazonCloudWatch"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.01124836",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon Polly"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0602090914",
+                            "Unit": "USD"
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "TimePeriod": {
+                "Start": "2026-12-13",
+                "End": "2026-12-14"
+            },
+            "Total": {},
+            "Groups": [
+                {
+                    "Keys": [
+                        "AWS Lambda"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0004139262",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon DynamoDB"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.000088651",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon Simple Storage Service"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0021145289",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "AmazonCloudWatch"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0116217222",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon Polly"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0673658959",
+                            "Unit": "USD"
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "TimePeriod": {
+                "Start": "2026-12-14",
+                "End": "2026-12-15"
+            },
+            "Total": {},
+            "Groups": [
+                {
+                    "Keys": [
+                        "AWS Lambda"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0011287916",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon DynamoDB"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0002816715",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon Simple Storage Service"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0036726082",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "AmazonCloudWatch"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0140365223",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon Polly"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.188774669",
+                            "Unit": "USD"
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "TimePeriod": {
+                "Start": "2026-12-15",
+                "End": "2026-12-16"
+            },
+            "Total": {},
+            "Groups": [
+                {
+                    "Keys": [
+                        "AWS Lambda"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0008008263",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon DynamoDB"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0002274501",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon Simple Storage Service"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0034167049",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "AmazonCloudWatch"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0136859474",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon Polly"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.1688341556",
+                            "Unit": "USD"
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "TimePeriod": {
+                "Start": "2026-12-16",
+                "End": "2026-12-17"
+            },
+            "Total": {},
+            "Groups": [
+                {
+                    "Keys": [
+                        "AWS Lambda"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0011517662",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon DynamoDB"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0002913842",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon Simple Storage Service"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.003653014",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "AmazonCloudWatch"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0144873299",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon Polly"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.1872478451",
+                            "Unit": "USD"
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "TimePeriod": {
+                "Start": "2026-12-17",
+                "End": "2026-12-18"
+            },
+            "Total": {},
+            "Groups": [
+                {
+                    "Keys": [
+                        "AWS Lambda"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0011707899",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon DynamoDB"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0003314299",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon Simple Storage Service"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.004191163",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "AmazonCloudWatch"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0155009391",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon Polly"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.2291815398",
+                            "Unit": "USD"
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "TimePeriod": {
+                "Start": "2026-12-18",
+                "End": "2026-12-19"
+            },
+            "Total": {},
+            "Groups": [
+                {
+                    "Keys": [
+                        "AWS Lambda"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0007063322",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon DynamoDB"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.000211524",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon Simple Storage Service"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0031000185",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "AmazonCloudWatch"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0131098501",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon Polly"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.144157286",
+                            "Unit": "USD"
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "TimePeriod": {
+                "Start": "2026-12-19",
+                "End": "2026-12-20"
+            },
+            "Total": {},
+            "Groups": [
+                {
+                    "Keys": [
+                        "AWS Lambda"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0003906253",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon DynamoDB"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0001109409",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon Simple Storage Service"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0021463472",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "AmazonCloudWatch"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0116689911",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon Polly"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0698452407",
+                            "Unit": "USD"
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "TimePeriod": {
+                "Start": "2026-12-20",
+                "End": "2026-12-21"
+            },
+            "Total": {},
+            "Groups": [
+                {
+                    "Keys": [
+                        "AWS Lambda"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0003968996",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon DynamoDB"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.000095632",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon Simple Storage Service"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0022101543",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "AmazonCloudWatch"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0118871716",
+                            "Unit": "USD"
+                        }
+                    }
+                },
+                {
+                    "Keys": [
+                        "Amazon Polly"
+                    ],
+                    "Metrics": {
+                        "AmortizedCost": {
+                            "Amount": "0.0748171342",
+                            "Unit": "USD"
+                        }
+                    }
+                }
+            ]
+        }
+    ],
+    "DimensionValueAttributes": []
+}

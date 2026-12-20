@@ -1,6 +1,6 @@
 # Triển khai và nghiệm thu AWS Sydney
 
-Bản cập nhật ngày 28/11/2026 đưa ba dịch vụ bắt buộc của đề bài vào stack `tts-sydney`. Đợt cập nhật đã ghi nhận stack `UPDATE_COMPLETE`, API Gateway và CloudFront trả catalog Azure/Polly, bảng DynamoDB `ACTIVE`. Nhóm còn cần tạo và nghe một bản thu Polly mới, sau đó đối chiếu item DynamoDB và MP3 trong S3. [Bằng chứng triển khai](../frontend/CHANGELOG.md#2026-11-28--triển-khai-bản-liquid-glass-lên-sydney) · [Dự toán chi phí](AWS-COST-ESTIMATE.md) · [Các bước nghiệm thu](#4-nghiệm-thu-và-chia-việc)
+Bản cập nhật ngày 28/11/2026 đưa ba dịch vụ bắt buộc của đề bài vào stack `tts-sydney`. Đợt cập nhật đã ghi nhận stack `UPDATE_COMPLETE`, API Gateway và CloudFront trả catalog Azure/Polly, bảng DynamoDB `ACTIVE`. Nhóm còn cần tạo và nghe một bản thu Polly mới, sau đó đối chiếu item DynamoDB và MP3 trong S3. [Bằng chứng triển khai](../frontend/CHANGELOG.md#2026-11-28--triển-khai-bản-liquid-glass-lên-sydney) · [Dự toán chi phí](REPORT.md#chi-phi) · [Các bước nghiệm thu](#4-nghiệm-thu-và-chia-việc)
 
 ## 1. Luồng chạy và các phần đã đổi
 
@@ -18,7 +18,7 @@ Web hoặc app → CloudFront → API Gateway HTTP API → Lambda router
 | Điều phối | Submit giữ HTTP `202`, chạy worker bất đồng bộ và giữ giới hạn ký tự hiện có. Lịch sử và thống kê đọc chung hai nơi lưu. | M5 |
 | Phát và hosting | MP3 vẫn ở S3 private. API tạo URL có thời hạn khi đọc job. Web và app gửi `provider: "polly"` khi người dùng chọn Amazon Polly. | M4 |
 
-Polly có danh sách giọng theo engine và vùng. Bản này chọn Standard ở Sydney. Nguồn đọc Polly hỗ trợ tốc độ, dùng sắc thái tự nhiên. Audio Truyện cho chọn cả Polly khi catalog cung cấp giọng phù hợp. Xem [nghiệm thu và quyền từng thành viên](VAN-DAP.md). [Giọng Standard và vùng hỗ trợ](https://docs.aws.amazon.com/polly/latest/dg/standard-voices.html) · [Giới hạn SynthesizeSpeech](https://docs.aws.amazon.com/polly/latest/APIReference/API_SynthesizeSpeech.html)
+Polly có danh sách giọng theo engine và vùng. Bản này chọn Standard ở Sydney. Nguồn đọc Polly hỗ trợ tốc độ, dùng sắc thái tự nhiên. Audio Truyện cho chọn cả Polly khi catalog cung cấp giọng phù hợp. Xem [nghiệm thu và quyền từng thành viên](REPORT.md). [Giọng Standard và vùng hỗ trợ](https://docs.aws.amazon.com/polly/latest/dg/standard-voices.html) · [Giới hạn SynthesizeSpeech](https://docs.aws.amazon.com/polly/latest/APIReference/API_SynthesizeSpeech.html)
 
 CloudFront tiếp tục đưa dịch, OCR, thống kê, Audio Truyện và hồ sơ giọng qua Lambda Function URL có OAC. Azure Speech là nguồn mặc định. Các key Azure và Gemini vẫn đọc từ SSM phía backend. Bản cập nhật giữ mã demo và tham số nguồn giọng của stack hiện có. AWS Academy vẫn dùng cấu hình `us-east-1`, S3 JSON và role của Lab. `EnableAwsServices` mặc định `false`.
 
