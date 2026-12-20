@@ -414,3 +414,8 @@ Các mục cũ giữ nguyên nội dung và lệnh theo cấu trúc tại thời
 - Lỗi gặp / đang dở: chưa có code hay test.
 - Việc tiếp theo: khảo sát giá, hạn mức, bản quyền ElevenLabs trên tài liệu.
 - Cần báo module khác: nhóm và giảng viên: duyệt provider ngoài thay Polly. M3: hàm claim/lease, conditional update, kiểm audio cho worker. M4: UI đang lấy voice ID làm tên giọng; dải tốc độ 0.5–2.0 có thể vượt dải provider. M1: thêm `s3:ListBucket` cho worker vào danh sách kiểm quyền; `QUY-UOC-CHUNG.md:5` và `ARCHITECTURE.md:85` còn ghi region cũ. M5: chỗ đặt test của M2.
+
+
+## Chuẩn bị cập nhật Sydney đợt 1
+
+Cache SSM theo tên tham số, tính hạn mức cho lượt đổi key Gemini và loại layer VieNeu khỏi gói tạm khi tắt. Python trong .venv chạy 115 ca bằng `python -m unittest discover -s backend/m2-trung-khang/tests` và 32 ca với `-s deployment/local/tests`. Đóng gói thử lameenc Linux CPython 3.12 và chạy cfn-lint vùng Sydney trên template gốc, con và tạm đều đạt. Chưa gọi AWS.

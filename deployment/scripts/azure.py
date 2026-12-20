@@ -391,9 +391,6 @@ def stage_runtime(stage, layer, bucket, prefix, files):
 
 @contextmanager
 def packaged_template(work, gemini_tts=False, voice_clone=None):
-    if not gemini_tts and not voice_clone:
-        yield ROOT / "deployment/template.yaml"
-        return
     with tempfile.TemporaryDirectory(prefix="tts-package-") as temporary:
         stage = Path(temporary)
         target = WORKER
@@ -401,17 +398,25 @@ def packaged_template(work, gemini_tts=False, voice_clone=None):
             target = stage / "synthesize"
             shutil.copytree(WORKER, target, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
             install_linux(target, "--no-deps", "-r", str(WORKER / "requirements.txt"))
-        layer = WORKER.parent / "voice_clone_layer"
+        roots = [target, REGISTRY_LAYER.parents[1]]
         if voice_clone:
             layer = stage / "voice_clone_layer"
             stage_runtime(stage, layer, *voice_clone)
-        if sum(f.stat().st_size for root in (target, REGISTRY_LAYER.parents[1], layer)
+            roots.append(layer)
+        if sum(f.stat().st_size for root in roots
                for f in root.rglob("*") if f.is_file()) >= 250 * 1024**2:
             raise ValueError("Worker và các layer đạt giới hạn 250 MiB, chưa tạo changeset.")
         child = (ROOT / "backend/m2-trung-khang/infra/tts.yaml").read_text(encoding="utf-8")
         child = child.replace("CodeUri: ../synthesize", "CodeUri: " + json.dumps(str(target)))
         child = child.replace("CodeUri: ../voices", "CodeUri: " + json.dumps(str(ROOT / "backend/m2-trung-khang/voices")))
-        child = child.replace("ContentUri: ../voice_clone_layer", "ContentUri: " + json.dumps(str(layer)))
+        if voice_clone:
+            child = child.replace("ContentUri: ../voice_clone_layer", "ContentUri: " + json.dumps(str(layer)))
+        else:
+            # CloudFormation package uploads local content before evaluating conditions.
+            child = re.sub(r"(?m)^        - !If \[VoiceCloneRequested, !Ref VoiceCloneLayer, !Ref AWS::NoValue\]\n", "", child)
+            child = re.sub(r"(?m)^  VoiceCloneLayer:\n(?:    .*\n|\n)*", "", child)
+            if "VoiceCloneLayer" in child or "../voice_clone_layer" in child:
+                raise ValueError("Không tách được layer VieNeu khỏi template tạm.")
         (stage / "tts.yaml").write_text(child, encoding="utf-8")
         root = (ROOT / "deployment/template.yaml").read_text(encoding="utf-8")
         def location(match):
@@ -520,7 +525,7 @@ def plan(daily_char_limit=None, *, gemini_ocr=None, ocr_model=None, ocr_daily_ca
     revision = source_hash()
     with packaged_template(work, package_gemini, clone_runtime) as template:
         aws("cloudformation", "package", "--template-file", str(template),
-            "--s3-bucket", bucket, "--output-template-file", str(packaged), parse_json=False)
+            "--s3-bucket", bucket, "--s3-prefix", f"releases/{revision}", "--output-template-file", str(packaged), parse_json=False)
     overrides = {"TtsProvider": "azure", "AzureSpeechRegion": state["region"], "TtsApiParameterName": PARAMETER}
     if SYDNEY_ACCOUNT:
         overrides.update(Env=ENV, CreateExecutionRoles="true")
@@ -559,7 +564,7 @@ def plan(daily_char_limit=None, *, gemini_ocr=None, ocr_model=None, ocr_daily_ca
         failed = aws("cloudformation", "describe-change-set", "--change-set-name", arn)
         reason = failed.get("StatusReason", "").lower()
         if failed.get("Status") == "FAILED" and ("didn't contain changes" in reason or "no updates are to be performed" in reason):
-            save_json(STATE_PATH, {"region": state["region"], "parameter": PARAMETER})
+            save_json(STATE_PATH, {**state, "sourceHash": revision})
             print("PASS không có thay đổi code/hạ tầng; không cần apply. Key SSM mới có hiệu lực sau tối đa 60 giây cache.")
             return
         raise

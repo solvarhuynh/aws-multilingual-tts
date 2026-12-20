@@ -20,11 +20,23 @@ class DeploymentTests(unittest.TestCase):
             with patch.multiple(azure, STATE_DIR=Path(folder), TOKEN_PATH=path):
                 aws.return_value = {"Environment": {"Variables": {"DEMO_TOKEN": "a" * 48}}}
                 azure.sync_token()
-                self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+                if os.name == "posix":
+                    self.assertEqual(path.stat().st_mode & 0o777, 0o600)
                 aws.return_value = {}
                 with self.assertRaises(ValueError):
                     azure.sync_token()
                 self.assertEqual(path.read_text(), "a" * 48)
+
+    def test_sydney_update_skips_model_even_when_previously_enabled(self):
+        stack = {"StackStatus": "UPDATE_COMPLETE", "Parameters": [
+            {"ParameterKey": "VoiceCloneEnabled", "ParameterValue": "true"},
+            {"ParameterKey": "GeminiTtsEnabled", "ParameterValue": "true"}]}
+        with patch.object(azure, "read_state", return_value={"region": "eastasia"}), \
+                patch.object(azure, "registry_matches"), patch.object(azure, "current_stack", return_value=stack), \
+                patch.object(azure, "clone_model_ready") as model, patch.object(azure, "aws", side_effect=StopIteration):
+            with self.assertRaises(StopIteration):
+                azure.plan(voice_clone="false")
+            model.assert_not_called()
 
     def test_vieneu_manifest(self):
         prefix = model_prefix("/voice-clone/vieneu-3.8.4/")
