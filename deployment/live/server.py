@@ -125,7 +125,9 @@ def main():
         finally:
             slots.release()
 
-    with listen(handler, "0.0.0.0", 8080, origins=[f"https://{domain}", None],
+    origins = [f"https://{domain}", "http://127.0.0.1:5173", "http://localhost:5173",
+               "http://127.0.0.1:8081", "http://localhost:8081", None]
+    with listen(handler, "0.0.0.0", 8080, origins=origins,
                 process_request=request, max_size=64 * 1024, compression=None,
                 open_timeout=6, close_timeout=2, ping_interval=10, logger=LOG) as server:
         server.serve_forever()
