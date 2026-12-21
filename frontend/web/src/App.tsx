@@ -44,6 +44,7 @@ import { DRAFT_KEYS, useEditor, useSession } from "./hooks/useStudio";
 import { useSidebarMotion } from "./hooks/useSidebarMotion";
 import { useTheme } from "./hooks/useTheme";
 import Dashboard from "./views/Dashboard";
+import LiveVoice from "./views/LiveVoice";
 import Audiobooks from "./views/Audiobooks";
 import { StoryPlaybackContext } from './hooks/StoryPlayback';
 import type { HistoryItem, Page, Preferences } from "./lib/types";
@@ -506,6 +507,9 @@ export default function App({ visible = true }: { visible?: boolean }) {
                 reloadHistory={studio.loadHistory}
               />
             )}
+            {page === "live" && <LiveVoice history={studio.history} playingJobId={playingJobId}
+              showRecording={item => { setStoryQueue([]); setPlaybackRequest(null); void studio.openRecording(item, true); }}
+              pausePlayback={() => player.current?.pause()} refreshHistory={() => void studio.loadHistory(undefined, true)} />}
             {page === "audiobooks" && <StoryPlaybackContext.Provider value={{ currentId: studio.currentAudio?.jobId ?? null,
               playing: playingJobId === studio.currentAudio?.jobId, play: playStory }}><Audiobooks /></StoryPlaybackContext.Provider>}
             {page === "settings" && (

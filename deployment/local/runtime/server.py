@@ -64,6 +64,9 @@ def load_module(name, path):
 
 
 gemini_rotation = load_module('tts_local_gemini_rotation', 'backend/m3-trung-duc/common/python/tts_common/gemini_rotation.py')
+live_relay = load_module('tts_local_live', 'deployment/local/runtime/live.py')
+live_speech = load_module('tts_local_live_speech', 'deployment/local/runtime/live_speech.py')
+ws_protocol = load_module('tts_local_websocket', 'deployment/local/runtime/websocket.py')
 
 
 def settings(path=ENV_FILE, *, host=None, public_url=None):
@@ -81,6 +84,7 @@ def settings(path=ENV_FILE, *, host=None, public_url=None):
         'GEMINI_API_KEY': '', 'GEMINI_MODEL': '', 'GEMINI_TYPO_ENABLED': 'false', 'GEMINI_TIMEOUT_SECONDS': '20', 'GEMINI_TRANSLATION_ENABLED': 'false', 'GEMINI_EMOTION_ENABLED': 'false',
         'GEMINI_OCR_ENABLED': 'false', 'GEMINI_OCR_MODEL': 'gemini-3.5-flash-lite', 'OCR_DAILY_CALL_LIMIT': '100',
         'GEMINI_TTS_ENABLED': 'false', 'GEMINI_TTS_MODEL': 'gemini-3.8-flash-tts', 'GEMINI_TTS_DAILY_CALL_LIMIT': '100',
+        'GEMINI_LIVE_ENABLED': 'false', 'GEMINI_LIVE_MODEL': 'gemini-3.8-live', 'GEMINI_LIVE_DAILY_MINUTES': '20',
         'VOICE_CLONE_ENABLED': 'false', 'VOICE_CLONE_MODEL_DIR': '', 'VOICE_CLONE_CACHE_DIR': '',
         'DEMO_TOKEN': '', 'MAX_CHARS': '10000', 'DAILY_CHAR_LIMIT': '30000', 'STORY_MAX_ACTIVE': '1',
         'STORY_TRANSLATION_DAILY_CHARS': '100000',
@@ -115,6 +119,12 @@ def settings(path=ENV_FILE, *, host=None, public_url=None):
         raise ValueError('Gemini TTS cần GEMINI_API_KEY và GEMINI_TTS_MODEL=gemini-3.8-flash-tts.')
     if not result['GEMINI_TTS_DAILY_CALL_LIMIT'].isdigit() or not 1 <= int(result['GEMINI_TTS_DAILY_CALL_LIMIT']) <= 10000:
         raise ValueError('GEMINI_TTS_DAILY_CALL_LIMIT từ 1 đến 10000.')
+    if result['GEMINI_LIVE_ENABLED'] not in {'true', 'false'}:
+        raise ValueError('GEMINI_LIVE_ENABLED dùng true hoặc false.')
+    if not result['GEMINI_LIVE_DAILY_MINUTES'].isdigit() or not 1 <= int(result['GEMINI_LIVE_DAILY_MINUTES']) <= 600:
+        raise ValueError('GEMINI_LIVE_DAILY_MINUTES từ 1 đến 600.')
+    if result['GEMINI_LIVE_ENABLED'] == 'true' and (not result['GEMINI_API_KEY'] or not re.fullmatch(r'gemini-[A-Za-z0-9._-]{1,60}', result['GEMINI_LIVE_MODEL'])):
+        raise ValueError('Bật Live cần GEMINI_API_KEY và GEMINI_LIVE_MODEL hợp lệ ở backend.')
     gemini_flags = ['GEMINI_TYPO_ENABLED', 'GEMINI_TRANSLATION_ENABLED', 'GEMINI_EMOTION_ENABLED']
     for name in gemini_flags:
         if result[name] not in {'true', 'false'}:
@@ -236,6 +246,9 @@ class Runtime:
             'GEMINI_TTS_ENABLED': self.values.get('GEMINI_TTS_ENABLED', 'false'),
             'GEMINI_TTS_MODEL': self.values.get('GEMINI_TTS_MODEL', 'gemini-3.8-flash-tts'),
             'GEMINI_TTS_DAILY_CALL_LIMIT': self.values.get('GEMINI_TTS_DAILY_CALL_LIMIT', '100'),
+            'GEMINI_LIVE_ENABLED': self.values.get('GEMINI_LIVE_ENABLED', 'false'),
+            'GEMINI_LIVE_MODEL': self.values.get('GEMINI_LIVE_MODEL', 'gemini-3.8-live'),
+            'GEMINI_LIVE_DAILY_MINUTES': self.values.get('GEMINI_LIVE_DAILY_MINUTES', '20'),
             'VOICE_CLONE_ENABLED': self.values['VOICE_CLONE_ENABLED'],
             'VOICE_CLONE_MODEL_DIR': self.values['VOICE_CLONE_MODEL_DIR'],
             'VOICE_CLONE_CACHE_DIR': self.values['VOICE_CLONE_CACHE_DIR'],
@@ -282,6 +295,7 @@ class Runtime:
         self.replace(story_covers, 'begin', self.begin_cover)
         self.replace(story_covers, 'public_view', self.public_cover_view)
         self.worker = load_module('local_worker', 'backend/m2-trung-khang/synthesize/app.py')
+        self.live_usage = live_relay.LiveUsage(int(self.values.get('GEMINI_LIVE_DAILY_MINUTES', '20')))
         self.router = load_module('local_router', 'backend/m1-minh-ly/http/app.py')
         self.handlers = {
             self.router.SUBMIT_FUNCTION_NAME: load_module('local_submit', 'backend/m5-trung-nghia/submit/app.py').handler,
@@ -301,6 +315,17 @@ class Runtime:
 
     def __exit__(self, *args):
         self.stack.close()
+
+    def call_api(self, method, path, *, body=None, headers=None):
+        request = {
+            'rawPath': path,
+            'requestContext': {'http': {'method': method}},
+            'headers': {**(headers or {}), 'X-Demo-Token': self.values['DEMO_TOKEN']},
+            'body': json.dumps(body, ensure_ascii=False) if body is not None else None,
+            'isBase64Encoded': False,
+        }
+        response = self.router.handler(request, LocalContext())
+        return response['statusCode'], json.loads(response['body'])
 
     def invoke(self, FunctionName, InvocationType, Payload):
         if FunctionName == 'local-worker' and InvocationType == 'RequestResponse':
@@ -471,7 +496,11 @@ def handler_class(runtime, *, trusted_loopback=False):
                 return self.send(200, {'mode': 'local', 'storage': 'memory',
                     'speechConfigured': bool(runtime.values['AZURE_SPEECH_KEY']),
                     'translationConfigured': bool(runtime.values['AZURE_TRANSLATOR_KEY']),
-                    'catalogConfigured': (DATA / 'voices.azure.json').is_file()})
+                    'catalogConfigured': (DATA / 'voices.azure.json').is_file(),
+                    'liveEnabled': runtime.values.get('GEMINI_LIVE_ENABLED') == 'true' and bool(runtime.values.get('GEMINI_API_KEY')),
+                    'liveRemainingSeconds': runtime.live_usage.remaining()})
+            if path.path == '/live' and self.command == 'GET' and 'websocket' in self.headers.get('Upgrade', '').lower():
+                return self.live(parse_qs(path.query))
             if path.path.startswith('/media/') and self.command in {'GET', 'HEAD'}:
                 data = runtime.audio(path.path.removeprefix('/media/'), parse_qs(path.query))
                 if data is None:
@@ -533,6 +562,20 @@ def handler_class(runtime, *, trusted_loopback=False):
                      'body': body, 'isBase64Encoded': False}
             result = runtime.router.handler(event, LocalContext())
             self.send(result['statusCode'], result['body'].encode(), result['headers'])
+
+        def live(self, query):
+            try:
+                live_relay.authorize(runtime.values, query.get('token', [''])[0], trusted_loopback=trusted_loopback,
+                                     loopback=self.client_address[0] == '127.0.0.1')
+            except live_relay.LiveError as error:
+                return self.error(error.status, error.code, error.message)
+            try:
+                connection = ws_protocol.WebSocket.accept(self)
+            except ws_protocol.WebSocketError:
+                return self.error(400, 'INVALID_UPGRADE', 'Yêu cầu WebSocket không hợp lệ.')
+            live_relay.serve(runtime, connection, query, sock=self.connection, speech=live_speech,
+                             log=lambda record: print(json.dumps(record, ensure_ascii=False), flush=True))
+            self.close_connection = True
 
         def request(self):
             try:

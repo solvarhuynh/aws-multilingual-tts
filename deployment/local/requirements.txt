@@ -3,3 +3,4 @@ python-dotenv==1.2.1
 boto3==1.43.126
 certifi==2026.10.23
 lameenc==1.8.1
+websockets==15.0.1

@@ -7,6 +7,7 @@ import type { HistoryItem, Language, Page, Stats } from "../lib/types";
 
 const tools = [
   { page: "translation", title: "Dịch và đọc", icon: "translate" },
+  { page: "live", title: "Live", icon: "live" },
   { page: "voices", title: "Chọn giọng đọc", icon: "mic" },
   { page: "audiobooks", title: "Audio Truyện", icon: "book" },
 ] as const;

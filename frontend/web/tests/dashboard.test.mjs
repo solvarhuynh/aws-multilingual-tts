@@ -82,7 +82,7 @@ test("Dashboard dùng GET /stats: tải, rỗng, dữ liệu thật và lỗi 50
         navigate: (page) => { selected.push(page); },
       });
       assert.equal(values()[2], "2");
-      assert.equal(env.mount.querySelectorAll(".tools-card button").length, 3);
+      assert.equal(env.mount.querySelectorAll(".tools-card button").length, 4);
       assert.match(env.mount.querySelector(".recent-records").textContent, /Đang xử lý/);
       assert.equal(env.mount.querySelectorAll(".recent-records button").length, 1);
       await act(async () => {

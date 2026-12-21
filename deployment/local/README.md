@@ -286,3 +286,28 @@ Luồng vẫn là submit → worker → MP3 → S3 mô phỏng → lịch sử/p
 Dịch và đọc vẫn dịch bằng **Azure Translator**, sau đó dùng nguồn TTS đã chọn. Bật Gemini TTS không bật lại Gemini dịch văn bản. Tắt bằng `GEMINI_TTS_ENABLED=false` và khởi động lại backend. File env thật giữ riêng, không được commit.
 
 Nguồn: [model Gemini 3.8 Flash TTS](https://ai.google.dev/gemini-api/docs/models/gemini-3.8-flash-tts), [giọng/ngôn ngữ/cách điều khiển](https://ai.google.dev/gemini-api/docs/speech-generation), [giá và Free tier](https://ai.google.dev/gemini-api/docs/pricing#gemini-3.8-flash-tts). Quota và quyền model cần kiểm theo dự án Google của nhóm; không cam kết miễn phí vô hạn hoặc chất lượng luôn hơn Azure.
+
+## Live — phiên dịch và trợ lý giọng nói (Gemini Live)
+
+Live là phiên nói chuyện hai chiều bằng giọng nói: web/app ghi PCM 16 kHz mono từ micro, gửi qua WebSocket **`/live`** của runtime local; backend giữ key và relay tới Gemini Live API (`BidiGenerateContent`, model `gemini-3.8-live`), trả PCM 24 kHz về để phát cùng transcript hai phía. Audio hội thoại đi qua Gemini Live. Chỉ khi người dùng yêu cầu tạo bản thu, Trợ lý TTS mới gửi văn bản cần đọc qua luồng TTS hiện có. Live dùng chung `GEMINI_API_KEY` và có hạn mức riêng. Vite proxy `/api` đã bật `ws: true`, nên web gọi `ws://…/api/live`; app gọi thẳng `ws://IP-LAN:8000/live?token=…`.
+
+Bật trong `deployment/local/.env.local` (mặc định tắt), giữ nguyên các key khác rồi cài dependency và khởi động lại `npm run dev`:
+
+```dotenv
+GEMINI_LIVE_ENABLED=true
+GEMINI_LIVE_MODEL=gemini-3.8-live
+GEMINI_LIVE_DAILY_MINUTES=20
+```
+
+```bash
+.venv/bin/python -m pip install -r deployment/local/requirements.txt   # thêm websockets==15.0.1
+```
+
+- **Phiên dịch:** chọn cặp ngôn ngữ để dịch trực tiếp từng lượt nói.
+- **Trợ lý TTS** dùng một ngôn ngữ giao tiếp và nhận ngôn ngữ dịch từ câu lệnh. Khi cần tạo bản thu, trợ lý hỏi thông tin còn thiếu về nội dung, ngôn ngữ đọc, giọng và sắc thái. Bản thu dùng danh mục Gemini TTS, cần bật `GEMINI_TTS_ENABLED=true` ở backend local. Khi xử lý xong, bản thu lưu vào lịch sử và hiện trong thanh phát chung để người dùng bấm nghe.
+- **Ngữ cảnh:** ô *Ngữ cảnh cho phiên* (tối đa 600 ký tự) được đưa vào hướng dẫn hệ thống và tách tên riêng/số làm từ vựng gợi ý cho nhận dạng lời nói. Lời thoại đã chốt (tối đa 12 lượt) được gửi lại làm ngữ cảnh khi Gemini làm mới phiên.
+- **Giữa phiên:** chế độ Phiên dịch đổi được ngôn ngữ đích (gửi thông báo ngữ cảnh trong phiên, không ngắt mạch); đổi giọng, ngôn ngữ nói hoặc chế độ cần kết thúc rồi mở lại. Web gửi micro liên tục để ngắt lời được (trình duyệt bật khử vọng); app native dừng thu khi đang phát để tránh vòng lặp tiếng.
+- **Hạn mức local:** `GEMINI_LIVE_DAILY_MINUTES` phút/ngày (mặc định 20) tính trong bộ nhớ, tối đa 2 phiên cùng lúc, mỗi phiên tối đa 10 phút; khởi động lại backend thì hạn mức reset. Đây là bộ đếm local, không thay quota tài khoản Google.
+- **Bảo mật:** key chỉ ở backend; WebSocket ngoài loopback cần `?token=` đúng `DEMO_TOKEN` (web trên máy tự xác thực loopback khi chạy `npm run dev`). Lỗi provider được map sang mã an toàn (`LIVE_PROVIDER_AUTH/QUOTA/CONFIG/UNAVAILABLE`), không trả raw lỗi hay key.
+- **Mở trên giao diện:** web chọn **Live** ở thanh bên hoặc Tổng quan → Công cụ; app vào **Công cụ → Live** (hoặc `/live`). Không có trên API CloudFront/Sydney vì WebSocket cần tiến trình chạy lâu dài — xem mục giới hạn ở trên.
+- **Kiểm thử:** `.venv/bin/python -m unittest deployment/local/tests/test_live.py` (khung WebSocket, setup/hướng dẫn ngữ cảnh, relay với Gemini giả, upgrade `/live` thật). Đã chạy một phiên ngắn với Gemini Live thật từ máy này: câu tiếng Việt tổng hợp bằng giọng hệ thống đi qua `/live` cho bản dịch tiếng Anh dạng giọng nói kèm transcript hai phía; chưa kiểm mic/loa trên trình duyệt hoặc thiết bị thật.

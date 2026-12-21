@@ -1,5 +1,36 @@
 # CHANGELOG — M4
 
+## 2026-12-21 - Dịch và tạo bản thu bằng Trợ lý TTS
+
+- Trợ lý dùng một ngôn ngữ giao tiếp riêng trên web và app. Ngôn ngữ của bản dịch và bản thu lấy từ yêu cầu bằng lời.
+- Sửa thông báo khi web hoặc app gặp backend Live cũ còn yêu cầu hai ngôn ngữ. Đã tái hiện lỗi với tiếng Việt và kiểm tra lại sau khi khởi động lại backend qua cả WebSocket trực tiếp và proxy web. Đạt 59 ca backend local, 12 ca Live dùng chung và 3 ca Live web. Lần kiểm tra này không gọi Gemini thật.
+- Khi cần tạo bản thu, trợ lý hỏi thông tin còn thiếu về nội dung, ngôn ngữ đọc, giọng và sắc thái. WebSocket local gọi luồng TTS qua router và gửi trạng thái bản thu về màn Live.
+- Đạt 59 ca local, 158 ca web, 128 ca app và TypeScript web/app. Ca tích hợp WebSocket xác minh lựa chọn giọng, sắc thái, phản hồi thiếu thông tin và chống gửi trùng với Gemini và kết quả TTS mô phỏng.
+
+## 2026-12-21 - Trợ lý TTS
+
+- Dùng tên Trợ lý TTS trên web, app và trong hướng dẫn tự giới thiệu của phiên trợ lý. Giữ nguyên dịch vụ Gemini Live và chế độ phiên dịch.
+- Kiểm tra cục bộ đạt 26 ca Python trong `test_live.py`, 3 ca web trong `live.test.mjs`, 10 ca app trong `live-shared.test.ts` và TypeScript trên cả hai. Chưa gọi Gemini thật.
+
+## 2026-12-21 - Gọn màn hình Live
+
+- Bỏ dòng mô tả và biểu tượng đám mây dưới nút bắt đầu ở cả hai chế độ trên web và app. Giữ cảnh báo lỗi và nút thử lại.
+- Kiểm tra cục bộ đạt 3 ca web với `node --test tests/live.test.mjs`, 10 ca app với `node --import tsx --test tests/live-shared.test.ts` và `tsc --noEmit` trên cả hai. Chưa kiểm trên điện thoại thật.
+
+## 2026-12-21 - Live: phiên dịch và trợ lý giọng nói local (Gemini Live)
+
+- Thêm ngăn **Live** trên web (thanh bên và Tổng quan → Công cụ) và màn **Công cụ → Live** (`/live`) trên app: chọn chế độ Phiên dịch / Trợ lý, cặp ngôn ngữ (đổi được ngôn ngữ đích giữa phiên), giọng Gemini Live, ô ngữ cảnh cho phiên (600 ký tự) và lời thoại hai phía có bản chụp từng phần. Ghi chú gửi giọng nói trực tuyến tới Gemini Live hiển thị ngay trên phiên.
+- Frontend dùng chung `frontend/shared/live.ts` (ngôn ngữ/giọng, kiểm cài đặt, DTO sự kiện, ghép lời thoại), `live-session.ts` (WebSocket, nối lại khi Gemini làm mới phiên với lịch sử đã chốt, mic tạm tắt khi app vào nền, dọn micro/âm thanh) và `live-pcm.ts` (lọc/tăng âm micro, chuẩn hóa âm lượng trả lời, WAV, base64 thuần JS). Web và Expo web dùng `shared/live-web-audio.ts` (AudioWorklet 16 kHz, phát 24 kHz, ngắt lời); app native dùng `expo-audio` `AudioStream` + WAV tạm (`lib/live-audio-native.ts`); app.json đổi mô tả quyền micro. Vite proxy `/api` bật `ws: true`.
+- Backend local thêm relay WebSocket `GET /live` (`deployment/local/runtime/live.py`, `websocket.py`), cấu hình `GEMINI_LIVE_ENABLED`, `GEMINI_LIVE_MODEL=gemini-3.8-live`, `GEMINI_LIVE_DAILY_MINUTES=20`, dependency `websockets==15.0.1`. Hướng dẫn hệ thống chia hai chế độ, giữ ngữ cảnh, tên riêng/số trong bộ từ vựng nhận dạng, và xử lý lệnh bằng lời (nhắc lại, chậm hơn, ngắn gọn hơn…). `.env.local` được thêm đúng ba biến Live (bật), giữ nguyên key/cấu hình khác; chưa đổi stack AWS.
+- **Kiểm tra thực tế:** một phiên ngắn qua `/live` tới Gemini Live thật trả `ready` (model `gemini-3.8-live`); câu tiếng Việt tổng hợp bằng giọng hệ thống macOS (`Linh`) được relay gửi vào và trả về 4,37 giây PCM 24 kHz cùng transcript `Xin chào, hôm qua tôi đã giao hai kiện hàng cho khách ở Hà Nội.` → `Hello, yesterday I delivered two packages to a customer in Hanoi.` (khoảng 12 giây hạn mức phiên đã dùng).
+- `locally tested`: M1 45 (bỏ qua 14), M2 115 (bằng `.venv` có `lameenc`; python hệ thống thiếu gói này), M3 67, M5 184, local 58 (gồm 26 ca Live, có test upgrade `/live` thật), web 158, app 127; build web, typecheck/lint app và `npx expo export` iOS/Android đạt. Chưa kiểm mic/loa trên trình duyệt thật hoặc thiết bị native, chưa deploy AWS/Terraform/SAM hay mở Live qua CloudFront; chưa commit/push.
+
+## 2026-12-20 - Sửa thanh phát phụ trên iPhone
+
+- Thanh phát trong `NativeTabs.BottomAccessory` dùng đúng khung và lớp kính của iOS; bỏ viên kính lồng bên trong gây tràn chiều cao xuống thanh tab. Chế độ inline chỉ giữ điều khiển phát/dừng, trạng thái âm thanh tiếp tục dùng chung PlaybackProvider. Android/web và thanh phát của chương giữ khung kính riêng.
+- Đã đối chiếu trên iPhone qua iPhone Mirroring: thanh nhỏ tách khỏi tab, mở trình phát lớn và quay lại giữ đúng bản thu/thời gian. App dùng API Sydney hiện có và phát lại MP3 đã có, không tạo lượt tổng hợp mới. Chưa kiểm xoay ngang/VoiceOver hoặc Android vật lý trong đợt này.
+- TypeScript, ESLint, 117 kiểm thử app và Expo export iOS/Android đạt. Không đổi API, secret, backend hoặc triển khai AWS; chưa commit/push.
+
 ## 2026-12-20 - Triển khai Sydney và kính mobile theo SeamNest
 
 - Nghiệm thu cuối trên stack `tts-sydney` đạt UPDATE_COMPLETE. Các cờ tính năng hiện có được bật. Gemini văn bản dùng `gemini-3.5-flash-lite`, Gemini TTS giữ model riêng. Chính tả Việt/Anh, dịch Gemini/Azure, OCR và bốn nguồn tạo giọng đều có kết quả API thật.

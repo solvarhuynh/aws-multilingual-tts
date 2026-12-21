@@ -25,6 +25,7 @@ const icons = {
   previous: ['backward.end.fill', 'play-skip-back'], forward: ['forward.end.fill', 'play-skip-forward'],
   repeat: ['repeat', 'repeat'], clock: ['clock', 'time-outline'], copy: ['doc.on.doc', 'copy-outline'],
   megaphone: ['megaphone.fill', 'megaphone'], globe: ['globe', 'globe-outline'], stop: ['stop.fill', 'stop'],
+  muted: ['speaker.slash.fill', 'volume-mute-outline'], cloud: ['icloud.fill', 'cloud-outline'],
 } as const;
 export type IconName = keyof typeof icons;
 export function Icon({ name, size = 22, color }: { name: IconName; size?: number; color?: string }) {

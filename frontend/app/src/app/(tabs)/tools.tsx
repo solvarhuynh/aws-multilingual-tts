@@ -17,6 +17,12 @@ export default function Tools() {
       <View style={{ flex: 1 }}><Label size={19} weight="600">{tool.title}</Label></View>
       <Icon name="next" size={17} color={colors.secondary} />
     </Pressable>)}
+    <Pressable accessibilityRole="button" onPress={() => router.push('/live')}
+      style={[styles.tool, { backgroundColor: colors.surface }]}>
+      <View style={[styles.art, { backgroundColor: colors.blueSoft }]}><Icon name="mic" color={colors.blue} size={27} /></View>
+      <View style={{ flex: 1 }}><Label size={19} weight="600">Live</Label><Label size={13} muted>Phiên dịch và trò chuyện bằng giọng nói trực tiếp</Label></View>
+      <Icon name="next" size={17} color={colors.secondary} />
+    </Pressable>
     <Pressable accessibilityRole="button" onPress={() => router.push('/audiobooks')}
       style={[styles.tool, { backgroundColor: colors.surface }]}>
       <View style={[styles.art, { backgroundColor: colors.blueSoft }]}><Icon name="book" color={colors.blue} size={27} /></View>

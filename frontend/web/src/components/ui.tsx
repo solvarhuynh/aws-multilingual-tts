@@ -25,6 +25,7 @@ import ChevronDown from "framework7-icons/react/esm/ChevronDown.js";
 import ChevronRight from "framework7-icons/react/esm/ChevronRight.js";
 import Clock from "framework7-icons/react/esm/Clock.js";
 import DocText from "framework7-icons/react/esm/DocText.js";
+import DotRadiowavesLeftRight from "framework7-icons/react/esm/DotRadiowavesLeftRight.js";
 import DocOnDoc from "framework7-icons/react/esm/DocOnDoc.js";
 import ExclamationmarkTriangleFill from "framework7-icons/react/esm/ExclamationmarkTriangleFill.js";
 import ForwardEndFill from "framework7-icons/react/esm/ForwardEndFill.js";
@@ -53,6 +54,7 @@ import CloudFill from "framework7-icons/react/esm/CloudFill.js";
 const icons: Record<string, typeof Waveform> = {
   dashboard: SquareGrid2x2Fill,
   translate: TextBubbleFill,
+  live: DotRadiowavesLeftRight,
   book: BookFill,
   camera: Camera,
   wave: Waveform,

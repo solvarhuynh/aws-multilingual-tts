@@ -229,7 +229,7 @@ OCR vẫn có thể sai dấu, dấu câu, thứ tự cột, bảng phức tạp
 
 Đã thử OCR ảnh tiếng Việt/Anh, PDF chữ/PDF scan, DOCX 18.000 từ và WebView bundle/iframe bằng Chrome local. Build/export Android/iOS không thay thử WebView trên điện thoại thật. Giấy phép Tesseract/VietOCR/Paddle (Apache-2.0), ONNX Runtime/ppu (MIT) nằm trong `web/public/licenses/` và `app/licenses/`.
 
-Icon Framework7 Icons và Glisse trên web dùng MIT; thông báo trong web/public/licenses. Kính app dùng expo-glass-effect khi iOS hỗ trợ, BlurView dự phòng; phần tab tham khảo expo-glass-tabs có giấy phép ở app/licenses. Đây là giao diện tùy biến, không phải UITabBar gốc.
+Icon Framework7 Icons và Glisse trên web dùng MIT; thông báo trong web/public/licenses. Kính app dùng expo-glass-effect khi iOS hỗ trợ, BlurView dự phòng; phần tab tham khảo expo-glass-tabs có giấy phép ở app/licenses. iOS dùng NativeTabs và lớp kính của hệ thống. Thanh phát phụ dùng BottomAccessory, không lồng thêm khung kính; chế độ thu gọn giữ nút phát/dừng. Android và web dùng thanh điều hướng tùy biến.
 
 ### Giọng đọc có cảm xúc
 

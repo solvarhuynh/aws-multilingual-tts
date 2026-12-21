@@ -23,7 +23,7 @@
       [
         "expo-audio",
         {
-          "microphonePermission": "Cho phép dùng micro để thu mẫu giọng cho VieNeu."
+          "microphonePermission": "Cho phép dùng micro để thu mẫu giọng và mở phiên Live."
         }
       ],
       "expo-asset",

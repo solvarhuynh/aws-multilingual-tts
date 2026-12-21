@@ -7,6 +7,7 @@ export default defineConfig(({ mode }) => {
     "/api": {
       target: env.LOCAL_API_TARGET || "http://127.0.0.1:8000",
       changeOrigin: true,
+      ws: true,
       rewrite: (path: string) => path.replace(/^\/api(?=\/|$)/, ""),
     },
   };

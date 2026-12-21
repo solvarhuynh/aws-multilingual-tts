@@ -112,16 +112,16 @@ function usePlaybackState() {
       if (id === token.current) { speechLoadingRef.current = false; setSpeechLoading(false); }
     }
   }, [setNotice]);
-  const start = useCallback((record: Recording) => {
+  const start = useCallback((record: Recording, autoplay = true) => {
     if (record.status !== 'DONE' || (!record.audioUrl && !record.local)) return false;
     finished.current = null;
     stop(); currentRef.current = record; setCurrent(record); setSpeechProgress(0);
     try {
       if (record.audioUrl) {
-        autoPlay.current = Platform.OS !== 'web';
+        autoPlay.current = autoplay && Platform.OS !== 'web';
         player.replace(record.audioUrl);
-        if (Platform.OS === 'web') player.play();
-      } else void speak(record).catch(() => setNotice('Không phát được giọng đọc trên máy.'));
+        if (autoplay && Platform.OS === 'web') player.play();
+      } else if (autoplay) void speak(record).catch(() => setNotice('Không phát được giọng đọc trên máy.'));
       return true;
     } catch {
       autoPlay.current = false;
@@ -129,6 +129,10 @@ function usePlaybackState() {
       return false;
     }
   }, [player, speak, stop, setNotice]);
+  const prepare = useCallback((record: Recording) => {
+    queueRef.current = [];
+    return start(record, false);
+  }, [start]);
   const play = useCallback(async (record: Recording) => {
     if (record.status !== 'DONE') {
       setNotice(record.status === 'FAILED' ? 'Bản thu lỗi. Bạn có thể dùng lại nội dung để tạo mới.' : 'Bản thu đang được xử lý.');
@@ -221,7 +225,7 @@ function usePlaybackState() {
       shareLock.current = false; setSharing(false);
     }
   };
-  return { current, playing: current?.audioUrl ? status.playing : speaking, play, playQueue, toggle, stop, clear, seek, skip, repeat, setRepeat, share, sharing,
+  return { current, playing: current?.audioUrl ? status.playing : speaking, play, prepare, playQueue, toggle, stop, clear, seek, skip, repeat, setRepeat, share, sharing,
     position: current?.audioUrl ? status.currentTime : speechProgress * duration(current?.text ?? '', current?.speed),
     total: current?.audioUrl ? status.duration : duration(current?.text ?? '', current?.speed),
     canSeek: !!current?.audioUrl && status.isLoaded, loading: current?.audioUrl ? !status.error && (!status.isLoaded || status.isBuffering) : speechLoading };

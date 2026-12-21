@@ -14,6 +14,11 @@ const routes = [
   ['library', 'Bản thu', 'rectangle.stack.fill'],
 ] as const;
 
+function NativePlaybackBar() {
+  const placement = NativeTabs.BottomAccessory.usePlacement();
+  return <PlaybackBar nativeAccessory inline={placement === 'inline'} />;
+}
+
 export default function TabLayout() {
   const { colors, reducedMotion, isDark } = useStudio();
   const { current } = usePlayback();
@@ -31,7 +36,7 @@ export default function TabLayout() {
       <NativeTabs.Trigger.Icon sf={icon} />
       <NativeTabs.Trigger.Label>{label}</NativeTabs.Trigger.Label>
     </NativeTabs.Trigger>)}
-    {current && <NativeTabs.BottomAccessory><PlaybackBar /></NativeTabs.BottomAccessory>}
+    {current && <NativeTabs.BottomAccessory><NativePlaybackBar /></NativeTabs.BottomAccessory>}
   </NativeTabs>;
   return <BlurScene><Tabs tabBar={props => <TabBar {...props} />} screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.bg }, animation: reducedMotion ? 'none' : 'fade' }}>
     <Tabs.Screen name="index" options={{ title: 'Trang chủ' }} />

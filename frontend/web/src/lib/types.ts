@@ -1,5 +1,5 @@
 export type Page =
-  "dashboard" | "studio" | "translation" | "audiobooks" | "voices" | "library" | "settings" | "help";
+  "dashboard" | "studio" | "translation" | "live" | "audiobooks" | "voices" | "library" | "settings" | "help";
 export type JobStatus = "PENDING" | "PROCESSING" | "DONE" | "FAILED";
 export interface Voice {
   description?: string;

@@ -31,7 +31,7 @@ test("Ứng dụng: điều hướng, sidebar, loading và modal", async (suite)
   try {
     await act(async () => { env.root.render(React.createElement(App)); await settle(); });
     await suite.test("các màn hình render và giữ tên sản phẩm trên tab", async () => {
-      for (const [route, title] of [["dashboard", "Tổng quan"], ["studio", "Tạo giọng đọc"], ["translation", "Dịch và đọc"],
+      for (const [route, title] of [["dashboard", "Tổng quan"], ["studio", "Tạo giọng đọc"], ["translation", "Dịch và đọc"], ["live", "Live"],
         ["audiobooks", "Audio Truyện"], ["voices", "Chọn giọng đọc"], ["library", "Bản thu đã lưu"]]) {
         await click(env.mount.querySelector(`.sidebar a[href="#${route}"]`));
         assert.equal(env.mount.querySelector("h1").textContent, title);
@@ -293,7 +293,7 @@ test("Ứng dụng: điều hướng, sidebar, loading và modal", async (suite)
       assert.ok(drawer.querySelector('.sidebar-glass'));
       assert.ok(drawer.querySelector('.nav-selection'));
       assert.equal(drawer.querySelector('.product-name').textContent, 'TTS Studio');
-      assert.equal(drawer.querySelectorAll('a').length, 8);
+      assert.equal(drawer.querySelectorAll('a').length, 9);
       assert.equal(drawer.querySelectorAll('.nav-item.active').length, 1);
       assert.ok(drawer.querySelector('.sidebar-bottom a[href="#settings"]'));
       assert.equal(drawer.querySelector('.mobile-nav'), null);
