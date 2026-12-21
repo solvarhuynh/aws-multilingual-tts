@@ -8,6 +8,10 @@ Parameters:
   CloudFrontPrefixList:
     Type: String
     AllowedPattern: 'pl-[0-9a-f]+'
+  CloudFrontServiceGroup:
+    Type: String
+    Default: ''
+    AllowedPattern: '^(|sg-[0-9a-f]+)$'
   Ami:
     Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
     Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-arm64
@@ -31,6 +35,8 @@ Parameters:
     MinValue: 1
     MaxValue: 600
     Default: 20
+Conditions:
+  UseServiceGroup: !Not [!Equals [!Ref CloudFrontServiceGroup, '']]
 Resources:
   RelaySecurityGroup:
     Type: AWS::EC2::SecurityGroup
@@ -38,10 +44,16 @@ Resources:
       GroupDescription: Inbound Live only from CloudFront
       VpcId: !Ref VpcId
       SecurityGroupIngress:
-        - SourcePrefixListId: !Ref CloudFrontPrefixList
-          IpProtocol: tcp
-          FromPort: 8080
-          ToPort: 8080
+        - !If
+          - UseServiceGroup
+          - SourceSecurityGroupId: !Ref CloudFrontServiceGroup
+            IpProtocol: tcp
+            FromPort: 8080
+            ToPort: 8080
+          - SourcePrefixListId: !Ref CloudFrontPrefixList
+            IpProtocol: tcp
+            FromPort: 8080
+            ToPort: 8080
       SecurityGroupEgress:
         - CidrIp: 0.0.0.0/0
           IpProtocol: tcp

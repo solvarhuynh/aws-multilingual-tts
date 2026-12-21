@@ -232,7 +232,7 @@ Web và app mở `wss://<WebDomain>/live`. CloudFront chuyển WebSocket qua VPC
 
 ### Triển khai
 
-Chạy bằng tài khoản Sydney đã cấu hình Gemini TTS và Gemini SecureString. Chọn subnet thuộc VPC có Internet Gateway, còn địa chỉ riêng cho VPC Origin và có đường HTTPS ra Gemini và AWS. Relay dùng một EC2 Graviton `t4g.micro`, gp3 8 GiB và IPv4 ra Internet. Security group chỉ nhận cổng 8080 từ prefix list CloudFront, không mở SSH. Kiểm tra credit AWS trước khi để relay chạy liên tục. Key lấy từ Parameter Store theo instance role khi mở phiên. Trình duyệt gửi mã trong gói mở WebSocket sau khi TLS được thiết lập.
+Chạy bằng tài khoản Sydney đã cấu hình Gemini TTS và Gemini SecureString. Chọn subnet thuộc VPC có Internet Gateway, còn địa chỉ riêng cho VPC Origin và có đường HTTPS ra Gemini và AWS. Relay dùng một EC2 Graviton `t4g.micro`, gp3 8 GiB và IPv4 ra Internet. Cổng 8080 chỉ nhận kết nối từ CloudFront. Lần đầu dùng prefix list, các lần cập nhật sau dùng security group do CloudFront tạo trong VPC. SSH luôn đóng. Kiểm tra credit AWS trước khi để relay chạy liên tục. Key lấy từ Parameter Store theo instance role khi mở phiên. Trình duyệt gửi mã trong gói mở WebSocket sau khi TLS được thiết lập.
 
 ```bash
 export TTS_SYDNEY_ACCOUNT=TAI_KHOAN_SYDNEY

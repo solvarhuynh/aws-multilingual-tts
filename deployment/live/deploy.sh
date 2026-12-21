@@ -27,6 +27,10 @@ vpc=$(aws ec2 describe-subnets --subnet-ids "$subnet" --query 'Subnets[0].VpcId'
 prefix=$(aws ec2 describe-managed-prefix-lists --filters Name=prefix-list-name,Values=com.amazonaws.global.cloudfront.origin-facing \
   --query 'PrefixLists[0].PrefixListId' --output text)
 
+service_group=$(aws ec2 describe-security-groups --filters Name=vpc-id,Values="$vpc" \
+  Name=group-name,Values=CloudFront-VPCOrigins-Service-SG --query 'SecurityGroups[0].GroupId' --output text)
+if [[ $service_group == None ]]; then service_group=""; fi
+
 mkdir -p "$work/source/deployment/local/runtime" "$work/source/deployment/live"
 cp deployment/local/runtime/{live,live_speech,websocket}.py "$work/source/deployment/local/runtime/"
 cp deployment/live/server.py "$work/source/deployment/live/"
@@ -40,7 +44,7 @@ aws s3 cp "$work/live.tar.gz" "s3://$artifact_bucket/$release" --only-show-error
 aws cloudformation deploy --stack-name "$live_stack" --template-file deployment/live/template.yaml \
   --capabilities CAPABILITY_IAM --no-fail-on-empty-changeset \
   --parameter-overrides SubnetId="$subnet" VpcId="$vpc" CloudFrontPrefixList="$prefix" \
-    ArtifactBucket="$artifact_bucket" ArtifactKey="$release" WebDomain="$web_domain" HttpApi="$http_api" \
+    CloudFrontServiceGroup="$service_group" ArtifactBucket="$artifact_bucket" ArtifactKey="$release" WebDomain="$web_domain" HttpApi="$http_api" \
     GeminiParameter="$gemini_parameter" LiveDailyMinutes="${TTS_LIVE_DAILY_MINUTES:-20}"
 aws cloudformation describe-stacks --stack-name "$live_stack" \
   --query 'Stacks[0].Outputs[].[OutputKey,OutputValue]' --output table
