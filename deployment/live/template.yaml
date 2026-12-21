@@ -1,0 +1,183 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Sydney Gemini Live relay behind a CloudFront VPC origin
+Parameters:
+  SubnetId:
+    Type: AWS::EC2::Subnet::Id
+  VpcId:
+    Type: AWS::EC2::VPC::Id
+  CloudFrontPrefixList:
+    Type: String
+    AllowedPattern: 'pl-[0-9a-f]+'
+  Ami:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-arm64
+  ArtifactBucket:
+    Type: String
+    AllowedPattern: '[a-z0-9.-]+'
+  ArtifactKey:
+    Type: String
+    AllowedPattern: 'live/releases/[a-f0-9]{64}\.tar\.gz'
+  GeminiParameter:
+    Type: String
+    AllowedPattern: '/tts/sydney/[A-Za-z0-9/_-]+'
+  WebDomain:
+    Type: String
+    AllowedPattern: '[a-z0-9]+\.cloudfront\.net'
+  HttpApi:
+    Type: String
+    AllowedPattern: 'https://[a-z0-9]+\.execute-api\.ap-southeast-2\.amazonaws\.com'
+  LiveDailyMinutes:
+    Type: Number
+    MinValue: 1
+    MaxValue: 600
+    Default: 20
+Resources:
+  RelaySecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Inbound Live only from CloudFront
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - SourcePrefixListId: !Ref CloudFrontPrefixList
+          IpProtocol: tcp
+          FromPort: 8080
+          ToPort: 8080
+      SecurityGroupEgress:
+        - CidrIp: 0.0.0.0/0
+          IpProtocol: tcp
+          FromPort: 443
+          ToPort: 443
+  RelayRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: ec2.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: LiveRuntime
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource: !Sub 'arn:${AWS::Partition}:s3:::${ArtifactBucket}/live/releases/*'
+              - Effect: Allow
+                Action: ssm:GetParameter
+                Resource: !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${GeminiParameter}'
+  RelayProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles: [!Ref RelayRole]
+  Relay:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId: !Ref Ami
+      InstanceType: t4g.micro
+      CreditSpecification:
+        CPUCredits: standard
+      IamInstanceProfile: !Ref RelayProfile
+      MetadataOptions:
+        HttpTokens: required
+        HttpPutResponseHopLimit: 1
+      NetworkInterfaces:
+        - DeviceIndex: '0'
+          AssociatePublicIpAddress: true
+          SubnetId: !Ref SubnetId
+          GroupSet: [!GetAtt RelaySecurityGroup.GroupId]
+      BlockDeviceMappings:
+        - DeviceName: /dev/xvda
+          Ebs:
+            Encrypted: true
+            VolumeType: gp3
+            VolumeSize: 8
+            DeleteOnTermination: true
+      Tags:
+        - Key: Name
+          Value: tts-sydney-live
+      UserData:
+        Fn::Base64: !Sub |
+          #cloud-boothook
+          #!/bin/bash
+          set -eu
+          export AWS_DEFAULT_REGION=${AWS::Region} AWS_RETRY_MODE=standard AWS_MAX_ATTEMPTS=8
+          release=${ArtifactKey}
+          if [ -f /opt/tts-live/release ] && [ "$(cat /opt/tts-live/release)" = "$release" ]; then
+            systemctl start tts-live
+            exit 0
+          fi
+          dnf install -y python3.12 python3.12-pip tar gzip
+          id tts-live >/dev/null 2>&1 || useradd --system --no-create-home --shell /sbin/nologin tts-live
+          install -d -m 0755 /opt/tts-live
+          staging=$(mktemp -d /opt/tts-live/release.XXXXXX)
+          trap 'rm -rf "$staging"' EXIT
+          chmod 755 "$staging"
+          aws s3 cp 's3://${ArtifactBucket}/${ArtifactKey}' "$staging/source.tar.gz" --only-show-errors
+          name=$(basename "$release" .tar.gz)
+          printf '%s  %s\n' "$name" "$staging/source.tar.gz" | sha256sum -c -
+          tar -xzf "$staging/source.tar.gz" -C "$staging"
+          python3.12 -m venv "$staging/venv"
+          "$staging/venv/bin/pip" install --no-index --find-links "$staging/wheels" -r "$staging/requirements.txt"
+          cat > /etc/systemd/system/tts-live.service <<'UNIT'
+          [Unit]
+          Description=TTS Studio Gemini Live
+          After=network-online.target
+          Wants=network-online.target
+          [Service]
+          User=tts-live
+          Group=tts-live
+          WorkingDirectory=/opt/tts-live/current
+          Environment=AWS_DEFAULT_REGION=${AWS::Region}
+          Environment=WEB_DOMAIN=${WebDomain}
+          Environment=TTS_HTTP_API=${HttpApi}
+          Environment=GEMINI_PARAMETER=${GeminiParameter}
+          Environment=LIVE_DAILY_MINUTES=${LiveDailyMinutes}
+          ExecStart=/opt/tts-live/current/venv/bin/python -m deployment.live.server
+          Restart=on-failure
+          RestartSec=3
+          NoNewPrivileges=true
+          ProtectSystem=strict
+          ProtectHome=true
+          PrivateTmp=true
+          [Install]
+          WantedBy=multi-user.target
+          UNIT
+          previous=$(readlink /opt/tts-live/current || true)
+          ln -sfn "$staging" /opt/tts-live/current
+          systemctl daemon-reload
+          systemctl enable tts-live
+          systemctl restart tts-live
+          for attempt in $(seq 1 25); do
+            if curl -fsS http://127.0.0.1:8080/live; then
+              echo "$release" > /opt/tts-live/release
+              trap - EXIT
+              if [ -n "$previous" ] && [ "$previous" != "$staging" ]; then rm -rf "$previous"; fi
+              exit 0
+            fi
+            sleep 2
+          done
+          journalctl -u tts-live -n 20 --no-pager
+          if [ -n "$previous" ]; then
+            ln -sfn "$previous" /opt/tts-live/current
+            systemctl restart tts-live
+          fi
+          exit 1
+  VpcOrigin:
+    Type: AWS::CloudFront::VpcOrigin
+    Properties:
+      VpcOriginEndpointConfig:
+        Name: tts-sydney-live
+        Arn: !Sub 'arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/${Relay}'
+        HTTPPort: 8080
+        HTTPSPort: 443
+        OriginProtocolPolicy: http-only
+Outputs:
+  OriginId:
+    Value: !GetAtt VpcOrigin.Id
+  OriginDomain:
+    Value: !GetAtt Relay.PrivateDnsName
+  InstanceId:
+    Value: !Ref Relay

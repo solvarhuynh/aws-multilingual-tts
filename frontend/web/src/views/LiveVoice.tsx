@@ -108,6 +108,7 @@ export default function LiveVoice({ history = [], playingJobId, showRecording, p
       sessionRef.current = new LiveSession({
         preferences: prefsRef.current,
         endpoint: socketEndpoint,
+        accessCode: () => getDemoToken() ?? "",
         createAudio: createLiveAudio,
         onChange: (patch) => setSession((previous) => ({ ...previous, ...patch })),
         onTargetLanguage: (targetLang) => setPreferences((previous) => (previous.targetLang === targetLang ? previous : { ...previous, targetLang })),

@@ -478,20 +478,29 @@ class LiveUsage:
         self.daily_seconds = int(daily_minutes) * 60
         self.max_sessions = max_sessions
         self.used = 0.0
+        self.day = int(time.time() // 86400)
         self.active = {}
         self.lock = threading.Lock()
 
+    def _rollover(self):
+        day = int(time.time() // 86400)
+        if day != self.day:
+            self.day = day
+            self.used = 0.0
+
     def remaining(self):
         with self.lock:
+            self._rollover()
             return max(0, int(self.daily_seconds - self.used - sum(self.active.values())))
 
     def start(self, max_seconds=MAX_SESSION_SECONDS):
         with self.lock:
+            self._rollover()
             if len(self.active) >= self.max_sessions:
                 raise LiveError("LIVE_BUSY", "Đang có phiên Live khác chạy. Đóng phiên đó rồi thử lại.", retryable=True, status=429)
             free = self.daily_seconds - self.used - sum(self.active.values())
             if free < MIN_SESSION_SECONDS:
-                raise LiveError("LIVE_QUOTA", "Hôm nay đã dùng hết thời lượng Live local. Thử lại sau hoặc tăng hạn mức trong env backend.", status=429)
+                raise LiveError("LIVE_QUOTA", "Hôm nay đã dùng hết thời lượng Live. Hãy thử lại vào ngày mai.", status=429)
             budget = int(min(max_seconds, free))
             ticket = secrets.token_hex(6)
             self.active[ticket] = budget
@@ -499,6 +508,7 @@ class LiveUsage:
 
     def finish(self, ticket, elapsed):
         with self.lock:
+            self._rollover()
             budget = self.active.pop(ticket, 0)
             self.used += max(0.0, min(budget, elapsed))
 
@@ -741,7 +751,7 @@ def connect_upstream(keys, setup, *, connect=None, timeout=8):
         from websockets.sync.client import connect as websocket_connect
         connect = websocket_connect
     if not keys:
-        raise LiveError("LIVE_NOT_CONFIGURED", "Chưa có GEMINI_API_KEY trong env backend để dùng Live.", status=503)
+        raise LiveError("LIVE_NOT_CONFIGURED", "Máy chủ chưa cấu hình khóa Gemini cho Live.", status=503)
     last = None
     for key in keys:
         try:
@@ -810,23 +820,27 @@ def authorize(values, token, *, trusted_loopback=False, loopback=False):
     raise LiveError("LIVE_UNAUTHORIZED", "Cần mã truy cập hợp lệ để mở phiên Live.", status=401)
 
 
-def serve(runtime, ws, query, *, sock=None, connect=None, speech=None, log=None):
+def serve(runtime, ws, query, *, sock=None, connect=None, speech=None, log=None, authenticate=None):
     """Phục vụ một phiên /live sau khi đã nâng cấp WebSocket."""
-    values = runtime.values
-    usage = runtime.live_usage
     ticket = None
+    upstream = None
     try:
         if sock is not None:
             sock.settimeout(15)
         opcode, raw = ws.recv()
         if opcode != 1:
             raise LiveError("LIVE_BAD_REQUEST", "Gói mở phiên Live phải là văn bản JSON.")
-        config = parse_start(normalize_client_message(raw.decode("utf-8", "replace")))
+        message = normalize_client_message(raw.decode("utf-8", "replace"))
+        config = parse_start(message)
+        if authenticate:
+            runtime = authenticate(message)
+        values = runtime.values
+        usage = runtime.live_usage
         if sock is not None:
             sock.settimeout(None)
         keys = split_keys(values.get("GEMINI_API_KEY", ""))
         if not keys:
-            raise LiveError("LIVE_NOT_CONFIGURED", "Chưa có GEMINI_API_KEY trong env backend để dùng Live.", status=503)
+            raise LiveError("LIVE_NOT_CONFIGURED", "Máy chủ chưa cấu hình khóa Gemini cho Live.", status=503)
         ticket, budget = usage.start()
         model = values.get("GEMINI_LIVE_MODEL") or "gemini-3.8-live"
         upstream = connect_upstream(keys, live_setup(model, config), connect=connect)
@@ -854,6 +868,7 @@ def serve(runtime, ws, query, *, sock=None, connect=None, speech=None, log=None)
         relay_session(ws, upstream, config, budget_seconds=budget, usage_ticket=ticket, usage=usage,
                       create_tool=create_tool, job_result=job_result, log=log)
         ticket = None
+        upstream = None
     except LiveError as error:
         try:
             ws.send_text(json.dumps(error.event(), ensure_ascii=False))
@@ -863,8 +878,13 @@ def serve(runtime, ws, query, *, sock=None, connect=None, speech=None, log=None)
             ws.close(1008 if error.status in (400, 401, 503) else 1011, "")
         except Exception:  # noqa: BLE001
             pass
-        if ticket:
-            usage.finish(ticket, 0.0)
     except (WebSocketClosed, WebSocketError, OSError):
+        pass
+    finally:
+        if upstream is not None:
+            try:
+                upstream.close()
+            except Exception:
+                pass
         if ticket:
             usage.finish(ticket, 0.0)

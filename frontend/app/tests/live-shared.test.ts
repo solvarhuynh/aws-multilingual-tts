@@ -32,6 +32,7 @@ test('Trợ lý gửi một ngôn ngữ giao tiếp và giữ riêng cặp phiê
   assert.equal(message.lang, 'vi-VN');
   assert.equal(message.sourceLang, undefined);
   assert.equal(message.targetLang, undefined);
+  assert.equal(JSON.parse(liveStartMessage(changed, [], 'member-example')).token, 'member-example');
 });
 
 test('Lời thoại Live: bản chụp từng phần được thay, lượt người nói đứng trước, chốt không đổi nếu không cần', () => {
@@ -73,7 +74,7 @@ test('Ngữ cảnh mở lại phiên chỉ gồm lượt đã chốt và tối �
 test('URL WebSocket Live dựng từ proxy web hoặc API LAN và mã hóa mã truy cập', () => {
   assert.equal(liveSocketUrl('/api', 'abc', 'http://127.0.0.1:5173'), 'ws://127.0.0.1:5173/api/live?token=abc');
   assert.equal(liveSocketUrl('http://192.168.1.5:8000', ''), 'ws://192.168.1.5:8000/live');
-  assert.equal(liveSocketUrl('https://tts.example.com/api/', 'a b'), 'wss://tts.example.com/api/live?token=a%20b');
+  assert.equal(liveSocketUrl('https://tts.example.com/api/', 'a b'), 'wss://tts.example.com/api/live');
   assert.throws(() => liveSocketUrl('', ''));
 });
 

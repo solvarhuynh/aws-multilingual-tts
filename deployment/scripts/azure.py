@@ -478,10 +478,19 @@ def check_clone_model():
 def plan(daily_char_limit=None, *, gemini_ocr=None, ocr_model=None, ocr_daily_calls=None, gemini_parameter=None,
          gemini_tts=None, tts_daily_calls=None, gemini_typo=None, gemini_model=None,
          gemini_translation=None, gemini_emotion=None, voice_clone=None, voice_clone_model_prefix=None,
-         voice_clone_memory_mb=None, enable_aws_services=False):
+         voice_clone_memory_mb=None, enable_aws_services=False, enable_live=False):
     if enable_aws_services and not SYDNEY_ACCOUNT:
         raise ValueError("Chỉ bật các dịch vụ AWS mới cho tài khoản Sydney qua TTS_SYDNEY_ACCOUNT")
+    if enable_live and not SYDNEY_ACCOUNT:
+        raise ValueError("Live trên AWS chỉ triển khai cho Sydney")
     ocr = ocr_overrides(gemini_ocr, ocr_model, ocr_daily_calls, gemini_parameter)
+    if enable_live:
+        relay = aws("cloudformation", "describe-stacks", "--stack-name", "tts-sydney-live")["Stacks"][0]
+        outputs = {item["OutputKey"]: item["OutputValue"] for item in relay.get("Outputs", [])}
+        if not relay["StackStatus"] in {"CREATE_COMPLETE", "UPDATE_COMPLETE"} or not all(
+                outputs.get(key) for key in ("OriginId", "OriginDomain")):
+            raise ValueError("Stack tts-sydney-live chưa có VPC Origin sẵn sàng")
+        ocr.update(LiveOriginId=outputs["OriginId"], LiveOriginDomain=outputs["OriginDomain"])
     if gemini_translation is not None:
         ocr["GeminiTranslationEnabled"] = gemini_translation
     if gemini_emotion is not None:
@@ -641,6 +650,7 @@ def main():
                                             "check-vieneu-model", "plan", "apply", "status"))
     parser.add_argument("--region", default="eastasia", help="Vùng của resource Azure")
     parser.add_argument("--daily-char-limit", type=int, help="Chỉ dùng với plan; ghi đè quota TTS/ngày trong changeset, không tự apply")
+    parser.add_argument("--enable-live", action="store_true", help="Chỉ dùng với plan Sydney để nối VPC Origin của Live")
     parser.add_argument("--enable-aws-services", action="store_true",
                         help="Chỉ dùng với plan Sydney; bật API Gateway, Polly và DynamoDB")
     parser.add_argument("--gemini-ocr", choices=("true", "false"), help="Chỉ dùng với plan; bật/tắt đọc ảnh qua backend")
@@ -689,7 +699,8 @@ def main():
                  gemini_typo=args.gemini_typo, gemini_model=args.gemini_model,
                  gemini_translation=args.gemini_translation, gemini_emotion=args.gemini_emotion,
                  voice_clone=args.voice_clone, voice_clone_model_prefix=args.voice_clone_model_prefix,
-                 voice_clone_memory_mb=args.voice_clone_memory_mb, enable_aws_services=args.enable_aws_services)
+                 voice_clone_memory_mb=args.voice_clone_memory_mb, enable_aws_services=args.enable_aws_services,
+                 enable_live=args.enable_live)
         else:
             {"apply": apply, "status": status, "check-vieneu-model": check_clone_model}[args.action]()
     except urllib.error.HTTPError as error:

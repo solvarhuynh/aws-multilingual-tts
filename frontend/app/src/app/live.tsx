@@ -167,6 +167,7 @@ export default function Live() {
       sessionRef.current = new LiveSession({
         preferences: prefsRef.current,
         endpoint,
+        accessCode: () => tokenRef.current,
         createAudio: createLiveAudio,
         onChange: (patch) => setSession(previous => ({ ...previous, ...patch })),
         onTargetLanguage: (targetLang) => setPreferences(previous => previous.targetLang === targetLang ? previous : { ...previous, targetLang }),

@@ -19,7 +19,17 @@ Parameters:
     Type: String
     Default: ''
 
+  LiveOriginId:
+    Type: String
+    Default: ''
+  LiveOriginDomain:
+    Type: String
+    Default: ''
+
 Conditions:
+  HasLiveOrigin: !And
+    - !Not [!Equals [!Ref LiveOriginId, '']]
+    - !Not [!Equals [!Ref LiveOriginDomain, '']]
   UseHttpApi: !Not [!Equals [!Ref HttpApiEndpoint, '']]
 
 Mappings:
@@ -63,6 +73,20 @@ Resources:
         SigningBehavior: always
         SigningProtocol: sigv4
 
+  LiveRequestPolicy:
+    Type: AWS::CloudFront::OriginRequestPolicy
+    Condition: HasLiveOrigin
+    Properties:
+      OriginRequestPolicyConfig:
+        Name: !Sub 'tts-${Env}-live-websocket'
+        CookiesConfig:
+          CookieBehavior: none
+        QueryStringsConfig:
+          QueryStringBehavior: none
+        HeadersConfig:
+          HeaderBehavior: whitelist
+          Headers: [Origin, Sec-WebSocket-Key, Sec-WebSocket-Version, Sec-WebSocket-Protocol]
+
   Distribution:
     Type: AWS::CloudFront::Distribution
     Properties:
@@ -98,12 +122,30 @@ Resources:
                 OriginSSLProtocols: [TLSv1.2]
                 OriginReadTimeout: 35
             - !Ref AWS::NoValue
+          - !If
+            - HasLiveOrigin
+            - Id: live
+              DomainName: !Ref LiveOriginDomain
+              VpcOriginConfig:
+                VpcOriginId: !Ref LiveOriginId
+                OriginReadTimeout: 60
+                OriginKeepaliveTimeout: 5
+            - !Ref AWS::NoValue
         DefaultCacheBehavior:
           TargetOriginId: web
           ViewerProtocolPolicy: redirect-to-https
           Compress: true
           CachePolicyId: !FindInMap [CloudFrontPolicy, Ids, CachingOptimized]
         CacheBehaviors:
+          - !If
+            - HasLiveOrigin
+            - PathPattern: /live
+              TargetOriginId: live
+              ViewerProtocolPolicy: https-only
+              AllowedMethods: [GET, HEAD]
+              CachePolicyId: !FindInMap [CloudFrontPolicy, Ids, CachingDisabled]
+              OriginRequestPolicyId: !Ref LiveRequestPolicy
+            - !Ref AWS::NoValue
           - PathPattern: /audiobooks*
             TargetOriginId: !If [UseHttpApi, gateway, api]
             ViewerProtocolPolicy: https-only

@@ -29,6 +29,7 @@ export type LiveSessionOptions = {
   preferences: LivePreferences;
   /** URL WebSocket mới; gọi lại mỗi lần mở/nối lại để lấy token hiện tại. */
   endpoint: () => string;
+  accessCode?: () => string;
   createAudio: (callbacks: LiveSessionCallbacks) => LiveAudio;
   turns?: LiveTurn[];
   onChange: (patch: Partial<LiveSessionState>) => void;
@@ -209,7 +210,7 @@ export class LiveSession {
     ws.onopen = () => {
       if (session !== this.session) return;
       const history = this.reconnecting ? this.turns : [];
-      ws.send(liveStartMessage(this.prefs, history));
+      ws.send(liveStartMessage(this.prefs, history, this.options.accessCode?.()));
     };
     ws.onmessage = (message: MessageEvent) => {
       if (session !== this.session || typeof message.data !== "string") return;
@@ -221,7 +222,7 @@ export class LiveSession {
     ws.onerror = () => {
       if (session !== this.session || this.closing) return;
       if (this.phase === "connecting") {
-        this.fail("Không kết nối được tới máy chủ Live. Kiểm tra backend local đang chạy.");
+        this.fail("Không kết nối được tới máy chủ Live. Hãy kiểm tra kết nối rồi thử lại.");
       }
     };
     ws.onclose = () => {
@@ -231,7 +232,7 @@ export class LiveSession {
     try {
       await audio.start();
     } catch (error) {
-      if (session === this.session && this.phase === "connecting") {
+      if (session === this.session && this.phase !== "idle") {
         this.fail(error instanceof Error ? error.message : "Chưa mở được micro.");
       }
     }

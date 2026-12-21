@@ -23,6 +23,12 @@ Parameters:
     Default: 'false'
     AllowedValues: ['true', 'false']
     Description: Enable API Gateway, Amazon Polly and DynamoDB for the Sydney project
+  LiveOriginId:
+    Type: String
+    Default: ''
+  LiveOriginDomain:
+    Type: String
+    Default: ''
   AllowedOrigin:
     Type: String
     Default: '*'
@@ -422,6 +428,8 @@ Resources:
         RouterFunctionName: !GetAtt Api.Outputs.HttpRouterFunctionName
         RouterFunctionUrl: !GetAtt Api.Outputs.HttpRouterFunctionUrl
         HttpApiEndpoint: !GetAtt Api.Outputs.HttpApiEndpoint
+        LiveOriginId: !If [UseSydneyServices, !Ref LiveOriginId, '']
+        LiveOriginDomain: !If [UseSydneyServices, !Ref LiveOriginDomain, '']
 
 Outputs:
   HttpApiEndpoint:

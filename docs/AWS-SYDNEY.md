@@ -225,3 +225,21 @@ Stack `tts-sydney` ở `ap-southeast-2` đã cập nhật thành công. Các rou
 - Audio Truyện Polly đã tạo được MP3. Đã thử xóa dự án bằng DELETE có body qua API Gateway.
 - Kính mobile iOS dùng NativeTabs theo SeamNest. Bản mobile web trên CloudFront giữ thanh nổi và màu xanh HCMUTE. Đã kiểm bốn kích thước trình duyệt, sáng/tối. Thao tác native trên iPhone/Android thật cần nghiệm thu trên thiết bị.
 - Expo Go dùng chung dữ liệu AWS khi chạy `npm run dev -- --api-url https://d1j49z6vywke4u.cloudfront.net` từ gốc repo.
+
+## Trợ lý TTS và Phiên dịch Live
+
+Web và app mở `wss://<WebDomain>/live`. CloudFront chuyển WebSocket qua VPC Origin đến relay EC2. Relay gọi Gemini Live qua TLS và dùng mã truy cập của người mở phiên khi gọi HTTP API Sydney. Khi trợ lý cần tạo MP3, luồng Lambda chọn Gemini TTS, lưu âm thanh và metadata vào cùng S3/DynamoDB đang dùng. Bản thu xuất hiện trong lịch sử của mã đã gửi yêu cầu và được đưa vào trình phát chung. Mã chỉ đọc vẫn bị API từ chối tạo bản thu.
+
+### Triển khai
+
+Chạy bằng tài khoản Sydney đã cấu hình Gemini TTS và Gemini SecureString. Chọn subnet thuộc VPC có Internet Gateway, còn địa chỉ riêng cho VPC Origin và có đường HTTPS ra Gemini và AWS. Relay dùng một EC2 Graviton `t4g.micro`, gp3 8 GiB và IPv4 ra Internet. Security group chỉ nhận cổng 8080 từ prefix list CloudFront, không mở SSH. Kiểm tra credit AWS trước khi để relay chạy liên tục. Key lấy từ Parameter Store theo instance role khi mở phiên. Trình duyệt gửi mã trong gói mở WebSocket sau khi TLS được thiết lập.
+
+```bash
+export TTS_SYDNEY_ACCOUNT=TAI_KHOAN_SYDNEY
+bash deployment/live/deploy.sh SUBNET_ID
+python3 deployment/scripts/azure.py plan --enable-aws-services --enable-live
+python3 deployment/scripts/azure.py apply
+bash deployment/scripts/sandbox.sh web
+```
+
+Lệnh đầu tạo hoặc cập nhật stack `tts-sydney-live` và đưa bản relay lên S3 riêng cho gói triển khai. Lệnh `plan` nối VPC Origin vào CloudFront hiện có. Chờ CloudFront hoàn tất cập nhật trước khi mở Live. Mở web Sydney hoặc chạy app bằng `npm run dev -- --api-url https://<WebDomain>`. Truy cập `https://<WebDomain>/live` qua HTTP trả tình trạng relay. Phiên WebSocket còn cần mã hợp lệ và Gemini Live hoạt động. Relay dùng tối đa hai phiên đồng thời, tối đa 10 phút mỗi phiên và mặc định 20 phút mỗi ngày UTC, tính trong bộ nhớ tiến trình. Khởi động lại relay sẽ đặt lại giới hạn Live; giới hạn tạo MP3 vẫn do backend TTS quản lý.

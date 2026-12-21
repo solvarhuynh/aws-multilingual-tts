@@ -177,9 +177,10 @@ export function liveHistoryTurns(turns: LiveTurn[], limit = MAX_LIVE_HISTORY): {
     .map((item) => ({ role: item.role, text: item.text.trim().slice(0, MAX_LIVE_HISTORY_CHARS) }));
 }
 
-export function liveStartMessage(preferences: LivePreferences, turns: LiveTurn[]): string {
+export function liveStartMessage(preferences: LivePreferences, turns: LiveTurn[], token?: string): string {
   return JSON.stringify({
     type: "start",
+    ...(token ? { token } : {}),
     mode: preferences.mode,
     ...(preferences.mode === "assistant"
       ? { lang: preferences.assistantLang }
@@ -199,9 +200,9 @@ export function liveSocketUrl(apiBase: string, token: string, origin = ""): stri
   const raw = absolute.replace(/\/+$/, "");
   const match = /^(https?|wss?):\/\/([^/?#]+)(\/[^?#]*)?$/i.exec(raw);
   if (!match) throw new Error("URL máy chủ không hợp lệ.");
-  const scheme = /^wss?$/i.test(match[1]) || match[1].toLowerCase() === "https" ? "wss" : "ws";
+  const scheme = /^(https|wss)$/i.test(match[1]) ? "wss" : "ws";
   const path = `${(match[3] ?? "").replace(/\/+$/, "")}/live`;
-  const query = token ? `?token=${encodeURIComponent(token)}` : "";
+  const query = token && scheme === "ws" ? `?token=${encodeURIComponent(token)}` : "";
   return `${scheme}://${match[2]}${path}${query}`;
 }
 
