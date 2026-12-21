@@ -3,7 +3,7 @@ import test from 'node:test';
 import React, { act } from 'react';
 import { environment, settle } from './environment.mjs';
 
-test('Lỗi cảm xúc hướng dẫn tạo lần mới, không tự retry hoặc chuyển sắc thái', async () => {
+test('Chi tiết giọng của lượt đã lưu gọn theo từng thuộc tính và lỗi cảm xúc có cách xử lý rõ', async () => {
   const env = await environment();
   try {
     const { default: Progress } = await env.load('components/StoryRunProgress.tsx');
@@ -20,10 +20,83 @@ test('Lỗi cảm xúc hướng dẫn tạo lần mới, không tự retry hoặ
     });
     assert.match(env.mount.textContent, /Chưa nhận diện được cảm xúc bằng Gemini/);
     assert.match(env.mount.textContent, /rồi tạo lần mới/);
+    const details = env.mount.querySelector('.story-plan-details');
+    assert.equal(details.open, false);
+    assert.equal(details.querySelector('summary').textContent.trim(), 'Chi tiết');
+    assert.deepEqual([...details.querySelectorAll('dd')].map(item => item.textContent),
+      ['Tiếng Nhật', '1.1×', 'Tự động', '1.3×', 'Bản gốc']);
     assert.equal(env.mount.querySelector('[aria-label="Chọn lần tạo audio"]').getAttribute('role'), 'combobox');
     assert.equal(env.mount.querySelector('progress').value, 0);
     assert.equal([...env.mount.querySelectorAll('button')].some(button => /Thử lại đoạn/.test(button.textContent)), false);
     assert.equal(retried, 0);
+  } finally { await act(async () => env.root.unmount()); await env.close(); }
+});
+
+test('Audio Truyện xác nhận trước khi tạo lại cả chương bằng sắc thái Tự nhiên', async () => {
+  const env = await environment();
+  const { api } = await env.load('lib/api.ts');
+  const { storyBatchApi } = await env.load('lib/story-batch-api.ts');
+  const { default: StoryAudio } = await env.load('views/StoryAudio.tsx');
+  const { StoryPlaybackContext } = await env.load('hooks/StoryPlayback.tsx');
+  const chapter = { projectId: 'project', chapterId: 'chapter', sourceLang: 'vi-VN',
+    revision: 2, segmentCount: 2, textLength: 2000 };
+  const old = { planId: 'old', sourceChapterRevision: 2, provider: 'azure', voice: 'Nanami',
+    speed: 1.1, style: 'auto', styleIntensity: 1.3, language: 'ja-JP', textSource: 'approved_translation',
+    translationRevision: 'approved', translateTo: null, total: 2, totalChars: 2000, createdAt: '2026-11-14' };
+  const failed = { planId: 'old', status: 'NEEDS_ATTENTION', total: 2, done: 1, failed: 1, uncertain: 0,
+    queued: 0, claimed: 0, submitted: 0, processing: 0, blockedQuota: 0,
+    percentComplete: 50, quotaRemainingEstimate: 30000, items: [
+      { segmentId: 'failed-segment', index: 1, status: 'FAILED', errorCode: 'EMOTION_UNAVAILABLE', retryable: false },
+    ] };
+  const draft = { ...failed, planId: 'new', status: 'DRAFT', queued: 2, done: 0, failed: 0, items: [] };
+  const neutral = { ...old, planId: 'new', style: 'neutral', styleIntensity: 1 };
+  let approved = false, translationRevision = 'changed', newStatus = 'DRAFT';
+  const creates = [], starts = [];
+  api.voices = async () => [
+    { provider: 'azure', lang: 'vi-VN', voices: [{ id: 'HoaiMy', name: 'Hoài My' }] },
+    { provider: 'azure', lang: 'ja-JP', voices: [{ id: 'Nanami', name: 'Nanami' }] },
+  ];
+  storyBatchApi.plans = async () => ({ items: starts.length ? [old, neutral] : [old], quotaRemainingEstimate: 30000 });
+  storyBatchApi.chapterAudio = async () => ({ status: 'NOT_STARTED' });
+  storyBatchApi.progress = async (_chapter, id) => id === 'old' ? failed : { ...draft, status: newStatus };
+  storyBatchApi.create = async (_chapter, input) => { creates.push(input); return { ...neutral, translationRevision }; };
+  storyBatchApi.start = async (_chapter, id) => { starts.push(id); return { ...draft, status: 'RUNNING' }; };
+  storyBatchApi.retry = async () => { assert.fail('Không được gửi lại đoạn lỗi vĩnh viễn'); };
+  env.win.confirm = text => { assert.match(text, /cả chương \(2 đoạn\).*1 đoạn đã xong/); return approved; };
+  const button = label => [...env.mount.querySelectorAll('button')].find(item => item.textContent === label);
+  const click = async label => act(async () => { button(label).click(); await settle(); });
+  try {
+    await act(async () => {
+      env.root.render(React.createElement(StoryPlaybackContext.Provider,
+        { value: { currentId: null, playing: false } }, React.createElement(StoryAudio,
+          { chapter, targetLang: 'ja-JP', approvedRevision: 'approved', dirty: false })));
+      await settle();
+    });
+    assert.equal(env.mount.querySelector('.story-plan-identity strong').textContent, 'Nanami');
+    await click('Thử lại với giọng tự nhiên');
+    assert.deepEqual(creates, []);
+    assert.deepEqual(starts, []);
+    approved = true;
+    await click('Thử lại với giọng tự nhiên');
+    assert.deepEqual(starts, []);
+    assert.match(env.mount.querySelector('[role="alert"]').textContent, /bản dịch đã thay đổi/);
+    translationRevision = 'approved';
+    await click('Thử lại với giọng tự nhiên');
+    assert.deepEqual(creates[1], { provider: 'azure', voice: 'Nanami', speed: 1.1, style: 'neutral', styleIntensity: 1,
+      textSource: 'approved_translation', translateTo: null });
+    assert.deepEqual(starts, ['new']);
+
+    newStatus = 'COMPLETED';
+    await act(async () => { env.root.render(null); await settle(); });
+    await act(async () => {
+      env.root.render(React.createElement(StoryPlaybackContext.Provider,
+        { value: { currentId: null, playing: false } }, React.createElement(StoryAudio,
+          { chapter, targetLang: 'ja-JP', approvedRevision: 'approved', dirty: false })));
+      await settle();
+    });
+    await click('Thử lại với giọng tự nhiên');
+    assert.deepEqual(starts, ['new']);
+    assert.equal(creates.length, 3);
   } finally { await act(async () => env.root.unmount()); await env.close(); }
 });
 
@@ -132,7 +205,7 @@ test('Audio Truyện báo rõ quota Gemini, cho thử lại chủ động và gi
     assert.match(env.mount.textContent, /1Lỗi/);
     assert.match(env.mount.textContent, /1Chưa rõ/);
     assert.match(env.mount.textContent, /Gemini đang giới hạn lượt hoặc hết quota/);
-    assert.match(env.mount.textContent, /Thử lại đoạn này/);
+    assert.equal([...env.mount.querySelectorAll('button')].find(item => item.textContent === 'Thử lại đoạn này').disabled, true);
     assert.equal([...env.mount.querySelectorAll('button')].find(item => item.textContent === 'Tạo giọng kể').disabled, true);
   } finally { await act(async () => { env.root.unmount(); }); await env.close(); }
 });
@@ -188,7 +261,7 @@ test('Audio Truyện gửi Pause, Resume và Retry từng đoạn tới backend'
   } finally { await act(async () => { env.root.unmount(); }); await env.close(); }
 });
 
-test('truyện nguồn tiếng Trung chọn giọng Việt và gửi yêu cầu dịch trước khi đọc', async () => {
+test('Audio Truyện chọn bản gốc để dịch hoặc bản dịch đã duyệt để đọc ngay', async () => {
   const env = await environment();
   const { api } = await env.load('lib/api.ts');
   const { storyBatchApi } = await env.load('lib/story-batch-api.ts');
@@ -206,27 +279,35 @@ test('truyện nguồn tiếng Trung chọn giọng Việt và gửi yêu cầu 
       { id: 'ExpressiveVoice', name: 'Giọng biểu cảm', styles: ['cheerful'] }] },
   ];
   storyBatchApi.plans = async () => ({ items: [], quotaRemainingEstimate: 30000 });
-  let input;
-  storyBatchApi.create = async (_chapter, value) => { input = value; return { planId: 'c'.repeat(32),
-    sourceChapterRevision: chapter.revision, translateTo: value.translateTo,
+  const inputs = [];
+  storyBatchApi.create = async (_chapter, value) => { inputs.push(value); return { planId: 'c'.repeat(32),
+    sourceChapterRevision: chapter.revision, translateTo: value.translateTo, language: value.translateTo || 'vi-VN',
     provider: 'azure', voice: value.voice, speed: value.speed, style: 'neutral', styleIntensity: 1,
     total: 1, totalChars: 100, createdAt: '2026-11-14' }; };
   storyBatchApi.progress = async () => ({ status: 'DRAFT', total: 1, totalChars: 100, quotaRemainingEstimate: 30000, done: 0, items: [] });
   storyBatchApi.start = async () => ({ status: 'RUNNING', total: 1, totalChars: 100,
     quotaRemainingEstimate: 30000, done: 0, items: [] });
-  env.win.confirm = () => true;
+  env.win.confirm = () => false;
+  const generate = () => [...env.mount.querySelectorAll('button')].find(item => item.textContent === 'Tạo giọng kể');
   try {
     await act(async () => { env.root.render(React.createElement(StoryAudio,
-      { chapter, targetLang: 'vi-VN', dirty: false })); await settle(); });
+      { chapter, targetLang: 'vi-VN', approvedRevision: 'approved', dirty: false })); await settle(); });
     assert.equal(env.mount.querySelector('[aria-label="Ngôn ngữ đọc"]').value, 'cmn-CN');
     await act(async () => { const select = env.mount.querySelector('[aria-label="Ngôn ngữ đọc"]');
       select.value = 'vi-VN'; select.dispatchEvent(new env.win.Event('change', { bubbles: true })); await settle(); });
     assert.match(env.mount.textContent, /Tiếng Trung giản thể → Tiếng Việt/);
-    await act(async () => {
-      [...env.mount.querySelectorAll('button')].find(item => item.textContent === 'Tạo giọng kể').click();
-      await settle();
-    });
-    assert.equal(input.voice, 'ExpressiveVoice');
-    assert.equal(input.translateTo, 'vi-VN');
+    await act(async () => { generate().click(); await settle(); });
+    assert.equal(inputs[0].voice, 'ExpressiveVoice');
+    assert.equal(inputs[0].translateTo, 'vi-VN');
+    assert.equal(inputs[0].textSource, 'original');
+    const approved = env.mount.querySelector('button[aria-label="Bản dịch đã duyệt"]');
+    await act(async () => { approved.click(); await settle(); });
+    assert.equal(approved.getAttribute('aria-pressed'), 'true');
+    assert.equal(inputs.length, 1);
+    assert.equal(env.mount.querySelector('[aria-label="Ngôn ngữ đọc"]'), null);
+    await act(async () => { generate().click(); await settle(); });
+    assert.equal(inputs[1].voice, 'ExpressiveVoice');
+    assert.equal(inputs[1].translateTo, null);
+    assert.equal(inputs[1].textSource, 'approved_translation');
   } finally { await act(async () => env.root.unmount()); await env.close(); }
 });

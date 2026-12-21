@@ -1,5 +1,11 @@
 # CHANGELOG — M4
 
+## Audio Truyện — chọn văn bản và thử lại trên web
+
+- Dùng ô chọn Bản gốc / Bản dịch khi chương có bản dịch đã duyệt. Chi tiết lượt tạo hiển thị theo từng thuộc tính, lấy giọng và ngôn ngữ từ lần tạo đã lưu.
+- Đặt nút thử lại cạnh đoạn lỗi. Lỗi nhận diện cảm xúc của Azure tự động có thể tạo một lượt cho cả chương bằng sắc thái Tự nhiên sau khi xác nhận. Tùy chọn này dùng nguồn, giọng, tốc độ và văn bản đã lưu, kiểm tra phiên bản bản dịch và mở lại lượt tương ứng nếu đã có. Đoạn có kết quả chưa xác định phải được đối soát trước.
+- Kiểm local: 169/169 ca web, build Vite và Expo web đạt. Chromium với dữ liệu mô phỏng kiểm thao tác bàn phím, hủy thử lại và bố cục sáng 1440 px, tối 320 px. Vite có cảnh báo kích thước chunk trên 500 kB. Chưa triển khai lên CloudFront.
+
 ## 2026-12-21 - Dịch và tạo bản thu bằng Trợ lý TTS
 
 - Trợ lý dùng một ngôn ngữ giao tiếp riêng trên web và app. Ngôn ngữ của bản dịch và bản thu lấy từ yêu cầu bằng lời.

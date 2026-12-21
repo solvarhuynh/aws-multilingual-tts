@@ -10,9 +10,12 @@ import StoryAudioSettings, { voiceName } from '../components/StoryAudioSettings'
 import { chapterRecording, storyListeningQueue, storyQueuePages } from '../../../shared/story-playback';
 import { useStoryPlayback } from '../hooks/StoryPlayback';
 import { Icon } from '../components/ui';
-import PreferenceSwitch from '../components/PreferenceSwitch';
 
 const message = (error: unknown) => error instanceof Error ? error.message : 'Chưa hoàn tất thao tác.';
+const canRestartChapter = (progress: StoryProgress) =>
+  ['FAILED', 'NEEDS_ATTENTION', 'BLOCKED_QUOTA', 'PAUSED'].includes(progress.status) &&
+  progress.recoveryReason !== 'PLAN_STALE' && progress.failed > 0 && progress.uncertain === 0 &&
+  progress.claimed + progress.submitted + progress.processing === 0;
 
 export default function StoryAudio({ chapter, dirty, targetLang, approvedRevision }: {
   chapter: StoryChapter; dirty: boolean; targetLang?: string; approvedRevision?: string;
@@ -33,7 +36,8 @@ export default function StoryAudio({ chapter, dirty, targetLang, approvedRevisio
   const [intensity, setIntensity] = useState(1);
   const [readLang, setReadLang] = useState(chapter.sourceLang);
   const [useApproved, setUseApproved] = useState(false);
-  const outputLang = useApproved && approvedRevision ? targetLang || chapter.sourceLang : readLang;
+  const translated = Boolean(useApproved && approvedRevision);
+  const outputLang = translated ? targetLang || chapter.sourceLang : readLang;
   const options = storyProviders(catalog, outputLang);
   const provider = options.includes(preferredProvider) ? preferredProvider : options[0] ?? 'azure';
   const [cursor, setCursor] = useState<string>();
@@ -117,10 +121,12 @@ export default function StoryAudio({ chapter, dirty, targetLang, approvedRevisio
   }
 
   async function selectPlan(id: string) {
-    const chosen = plans.find(item => item.planId === id) ?? null;
-    setPlan(chosen); setCursor(undefined);
-    setProgress(chosen ? await storyBatchApi.progress(chapter, id) : null);
-    setChapterAudio(chosen ? await storyBatchApi.chapterAudio(chapter, id) : null);
+    const chosen = plans.find(item => item.planId === id);
+    if (!chosen) return;
+    const [saved, audio] = await Promise.all([
+      storyBatchApi.progress(chapter, id), storyBatchApi.chapterAudio(chapter, id),
+    ]);
+    setPlan(chosen); setProgress(saved); setCursor(undefined); setChapterAudio(audio);
   }
 
   async function control(action: 'pause' | 'resume', segmentId?: string) {
@@ -131,24 +137,39 @@ export default function StoryAudio({ chapter, dirty, targetLang, approvedRevisio
     setProgress(next); setQuota(next.quotaRemainingEstimate); setCursor(undefined);
   }
 
-  async function createAndStart() {
-    const translated = !!approvedRevision && useApproved;
-    const translateTo = translated || outputLang === chapter.sourceLang ? null : outputLang;
-    const input: PlanInput = { provider, voice, speed, style, styleIntensity: intensity, translateTo,
-      textSource: translated ? 'approved_translation' : 'original' };
+  async function createAndStart(input: PlanInput, recoveryOf?: StoryPlan) {
     const created = await storyBatchApi.create(chapter, input);
-    setPlan(created); setChapterAudio(null); setCursor(undefined);
+    if (recoveryOf && (created.sourceChapterRevision !== recoveryOf.sourceChapterRevision ||
+        (input.textSource === 'approved_translation' && created.translationRevision !== recoveryOf.translationRevision))) {
+      throw new Error('Nội dung chương hoặc bản dịch đã thay đổi. Tải lại chương trước khi tạo audio.');
+    }
     const draft = await storyBatchApi.progress(chapter, created.planId);
+    const audio = draft.status === 'DRAFT' ? null : await storyBatchApi.chapterAudio(chapter, created.planId);
+    setPlan(created); setChapterAudio(audio); setCursor(undefined);
     setProgress(draft); setQuota(draft.quotaRemainingEstimate);
+    setPlans(items => [created, ...items.filter(item => item.planId !== created.planId)]);
+    if (draft.status !== 'DRAFT') return;
+
     const estimate = created.provider === 'gemini'
       ? `\nƯớc tính ${created.providerCallsEstimate ?? 0} lượt Gemini TTS; còn khoảng ${draft.providerCallsRemainingEstimate ?? 'không rõ'} lượt hôm nay.` : '';
-    if (!window.confirm(`Tạo ${created.total} bản thu bằng ${created.provider}?${estimate}`)) {
-      setPlans((items) => [created, ...items.filter(item => item.planId !== created.planId)]);
-      return;
-    }
+    if (!recoveryOf && !window.confirm(`Tạo ${created.total} bản thu bằng ${providerName(created.provider)}?${estimate}`)) return;
     const next = await storyBatchApi.start(chapter, created.planId);
     setProgress(next); setQuota(next.quotaRemainingEstimate);
     const list = await storyBatchApi.plans(chapter); setPlans(list.items);
+  }
+
+  async function retryNaturally(failedPlan: StoryPlan) {
+    const latest = await storyBatchApi.progress(chapter, failedPlan.planId);
+    if (!canRestartChapter(latest)) {
+      setProgress(latest); setQuota(latest.quotaRemainingEstimate); setCursor(undefined);
+      return;
+    }
+    const finished = latest.done ? ` ${latest.done} đoạn đã xong vẫn còn ở lượt cũ và sẽ được đọc lại trong lượt mới.` : '';
+    if (!window.confirm(`Tạo lượt audio mới cho cả chương (${latest.total} đoạn) với sắc thái Tự nhiên?${finished}`)) return;
+    await createAndStart({
+      provider: failedPlan.provider, voice: failedPlan.voice, speed: failedPlan.speed, style: 'neutral', styleIntensity: 1,
+      textSource: failedPlan.textSource || 'original', translateTo: failedPlan.translateTo ?? null,
+    }, failedPlan);
   }
 
   async function buildChapterAudio() {
@@ -161,26 +182,40 @@ export default function StoryAudio({ chapter, dirty, targetLang, approvedRevisio
   }
 
   const language = catalog.find(item => item.provider === provider && item.lang === outputLang);
+  const input: PlanInput = { provider, voice, speed, style, styleIntensity: intensity,
+    translateTo: translated || outputLang === chapter.sourceLang ? null : outputLang,
+    textSource: translated ? 'approved_translation' : 'original' };
   const samePlan = !!plan && plan.sourceChapterRevision === chapter.revision && plan.provider === provider &&
     plan.voice === voice && plan.speed === speed && plan.style === style && plan.styleIntensity === intensity &&
-    (plan.translateTo || null) === (useApproved && approvedRevision ? null : outputLang === chapter.sourceLang ? null : outputLang) &&
-    (plan.textSource || 'original') === (useApproved && approvedRevision ? 'approved_translation' : 'original') &&
+    (plan.translateTo || null) === input.translateTo && (plan.textSource || 'original') === input.textSource &&
     (plan.textSource !== 'approved_translation' || plan.translationRevision === approvedRevision);
+  const savedLang = plan && (plan.translateTo || plan.language);
+  const savedVoice = catalog.find(item => item.provider === plan?.provider && item.lang === savedLang)
+    ?.voices.find(item => item.id === plan?.voice);
+  const canRetry = ready && !dirty && !!plan && !!progress && !progress.uncertain &&
+    progress.status !== 'STALE' && progress.status !== 'UNCERTAIN' && progress.recoveryReason !== 'PLAN_STALE' &&
+    (plan.textSource === 'approved_translation' || plan.sourceChapterRevision === chapter.revision);
+  const canRetryNaturally = canRetry && plan.provider === 'azure' && plan.style === 'auto' &&
+    plan.sourceChapterRevision === chapter.revision && canRestartChapter(progress) &&
+    (plan.textSource !== 'approved_translation' || (!!approvedRevision && plan.translationRevision === approvedRevision));
+  const sourceLocked = busy || ['RUNNING', 'PAUSING'].includes(progress?.status || '');
   const canGenerate = ready && !busy && !dirty && !progress?.uncertain && !!voice && !!chapter.segmentCount &&
     !['RUNNING', 'PAUSING', 'UNCERTAIN'].includes(progress?.status || '') &&
     Number.isFinite(speed) && speed >= 0.7 && speed <= 1.2 &&
     !(samePlan && !!progress && progress.status !== 'DRAFT');
   const setup = <div className="story-generation">
       {dirty && <p className="story-hint">Lưu nội dung chương trước khi tạo audio.</p>}
-      {approvedRevision && <div className="story-audio-source"><span>Đọc bản dịch đã duyệt</span>
-        <PreferenceSwitch label="Đọc bản dịch đã duyệt" checked={useApproved} onChange={setUseApproved}
-          disabled={busy || ['RUNNING', 'PAUSING'].includes(progress?.status || '')} /></div>}
+      {approvedRevision && <div className="story-audio-source" role="group" aria-label="Nội dung đọc">
+        <button type="button" aria-pressed={!translated} disabled={sourceLocked} onClick={() => setUseApproved(false)}>Bản gốc</button>
+        <button type="button" aria-label="Bản dịch đã duyệt" aria-pressed={translated} disabled={sourceLocked}
+          onClick={() => setUseApproved(true)}>Bản dịch</button>
+      </div>}
       {plan?.textSource === 'approved_translation' && approvedRevision && plan.translationRevision !== approvedRevision &&
         <p className="story-hint">Bản dịch đã duyệt mới hơn kế hoạch audio này. Tạo kế hoạch mới để đọc bản mới.</p>}
       <details className="story-voice-options"><summary><Icon name="mic" size={18} />
         <span>{language?.voices.find(item => item.id === voice)?.name || voice || 'Chọn giọng kể'}</span>
         <small>{providerName(provider)} · {speed}×</small><Icon name="chevron" size={16} /></summary>
-      {targetLang && targetLang !== chapter.sourceLang && !useApproved && <label className="story-read-language">Ngôn ngữ đọc
+      {targetLang && targetLang !== chapter.sourceLang && !translated && <label className="story-read-language">Ngôn ngữ đọc
         <select aria-label="Ngôn ngữ đọc" value={readLang} disabled={busy} onChange={event => setReadLang(event.target.value)}>
           {[chapter.sourceLang, targetLang].map(code => <option key={code} value={code}>{languageNames[code] || code}</option>)}
         </select></label>}
@@ -191,7 +226,7 @@ export default function StoryAudio({ chapter, dirty, targetLang, approvedRevisio
       <div className="story-audio-summary"><span>{chapter.segmentCount} đoạn</span>
         <span>{chapter.textLength.toLocaleString('vi-VN')} ký tự</span>
         {quota !== null && <span>Còn {quota.toLocaleString('vi-VN')} ký tự hôm nay</span>}</div>
-      <button type="button" className="primary-button" disabled={!canGenerate} onClick={() => void run(createAndStart)}>
+      <button type="button" className="primary-button" disabled={!canGenerate} onClick={() => void run(() => createAndStart(input))}>
         <Icon name="wave" size={18} />{busy ? 'Đang chuẩn bị…' : 'Tạo giọng kể'}
       </button>
   </div>;
@@ -205,7 +240,7 @@ export default function StoryAudio({ chapter, dirty, targetLang, approvedRevisio
       {!ready && !error && <p role="status" className="story-hint">Đang tải chương…</p>}
       {!progress?.done && setup}
       {plan && progress && <StoryRunProgress plan={plan} progress={progress} plans={plans}
-        chapterNumber={chapter.chapterNumber} voiceLabel={voiceName(undefined, plan.voice, '', outputLang)}
+        voiceLabel={savedVoice ? voiceName(savedVoice.name, plan.voice, savedVoice.gender, savedLang || '') : plan.voice}
         busy={busy} hasCursor={!!cursor} currentId={playback.currentId} playing={playback.playing}
         onPlay={index => void run(async () => {
           const first = await storyBatchApi.progress(chapter, plan.planId);
@@ -216,7 +251,8 @@ export default function StoryAudio({ chapter, dirty, targetLang, approvedRevisio
         })}
         onPause={() => void run(() => control('pause'))}
         onResume={() => void run(() => control('resume'))}
-        onRetry={id => void run(() => control('resume', id))}
+        onRetry={canRetry ? id => void run(() => control('resume', id)) : undefined}
+        onRetryNaturally={canRetryNaturally ? () => void run(() => retryNaturally(plan)) : undefined}
         onSelectPlan={id => void run(() => selectPlan(id))}
         onNext={() => void run(async () => {
           const next = await storyBatchApi.progress(chapter, plan.planId, progress.nextCursor!);

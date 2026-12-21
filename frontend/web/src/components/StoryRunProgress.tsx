@@ -24,13 +24,19 @@ const recoveryName: Record<string, string> = {
 };
 const planDate = (value: string) => new Intl.DateTimeFormat('vi-VN',
   { dateStyle: 'short', timeStyle: 'short' }).format(new Date(value));
+const emotionError: Record<string, string> = {
+  EMOTION_UNAVAILABLE: 'Chưa nhận diện được cảm xúc bằng Gemini.',
+  EMOTION_NOT_CONFIGURED: 'Máy chủ chưa bật nhận diện cảm xúc.',
+  EMOTION_QUOTA: 'Đã hết lượt nhận diện cảm xúc hôm nay.',
+};
 
 export default function StoryRunProgress({ plan, progress, plans, voiceLabel, busy, hasCursor,
-  onSelectPlan, onNext, onTop, currentId, playing, onPlay, onPause, onResume, onRetry }: {
-  plan: StoryPlan; progress: StoryProgress; plans: StoryPlan[]; chapterNumber: number; voiceLabel: string;
+  onSelectPlan, onNext, onTop, currentId, playing, onPlay, onPause, onResume, onRetry, onRetryNaturally }: {
+  plan: StoryPlan; progress: StoryProgress; plans: StoryPlan[]; voiceLabel: string;
   busy: boolean; hasCursor: boolean; onSelectPlan: (id: string) => void; onNext: () => void; onTop: () => void;
   currentId: string | null; playing: boolean; onPlay: (index: number) => void;
-  onPause: () => void; onResume: () => void; onRetry: (segmentId: string) => void;
+  onPause: () => void; onResume: () => void; onRetry?: (segmentId: string) => void;
+  onRetryNaturally?: () => void;
 }) {
   const [now, setNow] = useState(Date.now);
   const shownPercent = confirmedProgress(progress.percentComplete);
@@ -46,12 +52,25 @@ export default function StoryRunProgress({ plan, progress, plans, voiceLabel, bu
     ['Giới hạn', progress.blockedQuota || 0], ['Chưa rõ', progress.uncertain || 0],
   ] as const;
   const providerQuotaFailed = progress.items.some(item => item.errorCode === 'GEMINI_TTS_QUOTA');
+  const spokenLang = plan.translateTo || plan.language;
+  const naturalRetryItem = onRetryNaturally && progress.items.find(item =>
+    item.status === 'FAILED' && !item.retryable && item.errorCode && emotionError[item.errorCode]);
   return <div className="story-run-panel">
-    <div className="story-plan-brief"><strong>{plan.total} đoạn · {plan.totalChars.toLocaleString('vi-VN')} ký tự</strong>
-      <span>{providerName(plan.provider)} · {voiceLabel}</span>
-      <details className="story-plan-details"><summary>Chi tiết giọng và bản dịch</summary>
-        <p>{plan.translateTo ? `${languageNames[plan.language] || plan.language} → ${languageNames[plan.translateTo] || plan.translateTo}`
-          : languageNames[plan.language] || plan.language} · tốc độ {plan.speed}× · {expressionName(plan.style)} · cường độ {plan.styleIntensity}×</p>
+    <div className="story-plan-brief">
+      <div className="story-plan-identity">
+        <strong>{voiceLabel}</strong>
+        <span>{providerName(plan.provider)} · {plan.total} đoạn · {plan.totalChars.toLocaleString('vi-VN')} ký tự</span>
+      </div>
+      <details className="story-plan-details"><summary>Chi tiết <Icon name="chevron" size={14} /></summary>
+        <dl>
+          <div><dt>Ngôn ngữ</dt><dd>{languageNames[spokenLang] || spokenLang}</dd></div>
+          <div><dt>Tốc độ</dt><dd>{plan.speed}×</dd></div>
+          <div><dt>Sắc thái</dt><dd>{plan.style === 'auto' ? 'Tự động' : expressionName(plan.style)}</dd></div>
+          {plan.style !== 'neutral' && plan.styleIntensity !== 1 &&
+            <div><dt>Cường độ</dt><dd>{plan.styleIntensity}×</dd></div>}
+          <div><dt>Nội dung đọc</dt><dd>{plan.textSource === 'approved_translation' ? 'Bản dịch đã duyệt'
+            : plan.translateTo ? `Dịch từ ${languageNames[plan.language] || plan.language}` : 'Bản gốc'}</dd></div>
+        </dl>
       </details>
     </div>
     {plan.provider === 'gemini' && <div className="story-estimates">
@@ -84,17 +103,24 @@ export default function StoryRunProgress({ plan, progress, plans, voiceLabel, bu
           aria-pressed={currentId === item.jobId && playing} onClick={() => onPlay(item.index)}>
           <Icon name={currentId === item.jobId && playing ? 'pause' : 'play'} size={17} />
           {currentId === item.jobId && playing ? 'Đang phát' : 'Nghe'}</button>}
-        {item.status === 'FAILED' && !item.retryable && <div className="story-item-error">
-          <p>{itemError(item.errorCode)}</p>
+        {item.status === 'FAILED' && <div className="story-item-error">
+          <div className="story-item-error-row">
+            <div>
+              <p>{item === naturalRetryItem && item.errorCode ? emotionError[item.errorCode] : itemError(item.errorCode)}</p>
+              {item.retryable && <small>Lần thử {item.attemptCount || 1}/{progress.maxAttempts || 3}
+                {(item.nextRetryAt || 0) * 1000 > now
+                  ? ` · thử lại sau ${planDate(new Date(item.nextRetryAt! * 1000).toISOString())}` : ''}</small>}
+            </div>
+            {item.retryable && <button type="button" className="story-retry-button"
+              disabled={busy || !onRetry || (item.nextRetryAt || 0) * 1000 > now ||
+                (item.attemptCount || 0) >= (progress.maxAttempts || 3)}
+              onClick={() => onRetry?.(item.segmentId)}><Icon name="reset" size={15} />Thử lại đoạn này</button>}
+            {item === naturalRetryItem && <button type="button" className="story-retry-button" disabled={busy}
+              onClick={onRetryNaturally}><Icon name="reset" size={15} />Thử lại với giọng tự nhiên</button>}
+          </div>
           {item.errorCode?.startsWith('EMOTION_') && <details><summary>Chi tiết kỹ thuật</summary><code>{item.errorCode}</code></details>}
         </div>}
         {item.status === 'UNCERTAIN' && <small>Cần đối soát trạng thái trước khi gửi lại.</small>}
-        {item.status === 'FAILED' && item.retryable && <div>
-          <small>{itemError(item.errorCode)} · lần thử {item.attemptCount || 1}/{progress.maxAttempts || 3}
-            {item.nextRetryAt ? ` · thử lại sau ${planDate(new Date(item.nextRetryAt * 1000).toISOString())}` : ''}</small>
-          <button type="button" disabled={busy || (item.nextRetryAt || 0) * 1000 > now ||
-            (item.attemptCount || 0) >= (progress.maxAttempts || 3)} onClick={() => onRetry(item.segmentId)}>Thử lại đoạn này</button>
-        </div>}
       </li>)}</ol>
     {(progress.nextCursor || hasCursor) && <div className="story-audio-pagination">
       {progress.nextCursor && <button type="button" disabled={busy} onClick={onNext}>Xem đoạn tiếp</button>}
