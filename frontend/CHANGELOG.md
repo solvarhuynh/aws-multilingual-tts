@@ -1,5 +1,11 @@
 # CHANGELOG — M4
 
+## 2026-12-21 - Trợ lý TTS trên AWS Sydney
+
+- Khung lời thoại của Trợ lý TTS dùng hai phía hội thoại. Bản thu từ Gemini TTS được gửi tới trình phát chung trên web và app. Phiên dịch giữ bố cục riêng.
+- Nối `/live` qua CloudFront VPC Origin. Dịch vụ EC2 khởi động sau cloud-init và kiểm tra HTTP nội bộ trước khi xác nhận bản cài. CloudFront đã chuyển được WebSocket tới relay và relay từ chối phiên thiếu mã truy cập.
+- Kiểm cục bộ đạt 30 ca Live, 169 ca web và 136 ca app. Build Vite, Expo web và Expo export iOS/Android đạt. Kiểm bố cục desktop và mobile web bằng Chromium với WebSocket mô phỏng.
+
 ## Audio Truyện — khung đối chiếu bản dịch trên web
 
 - Ô Bản gốc dùng cùng nền, viền, bo góc và khoảng đệm với ô Bản dịch. Văn bản gốc dài cuộn trong khung, còn bản dịch giữ thao tác chỉnh sửa.

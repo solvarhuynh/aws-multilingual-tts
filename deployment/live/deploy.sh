@@ -37,7 +37,7 @@ cp deployment/live/server.py "$work/source/deployment/live/"
 cp deployment/live/requirements.txt "$work/source/"
 "${TTS_PYTHON:-python3}" -m pip download --only-binary=:all: --platform manylinux2014_aarch64 \
   --implementation cp --python-version 3.12 --abi cp312 --dest "$work/source/wheels" -r deployment/live/requirements.txt
-tar -czf "$work/live.tar.gz" -C "$work/source" .
+COPYFILE_DISABLE=1 tar --no-xattrs -czf "$work/live.tar.gz" -C "$work/source" .
 fingerprint=$(shasum -a 256 "$work/live.tar.gz" | cut -d ' ' -f1)
 release="live/releases/$fingerprint.tar.gz"
 aws s3 cp "$work/live.tar.gz" "s3://$artifact_bucket/$release" --only-show-errors

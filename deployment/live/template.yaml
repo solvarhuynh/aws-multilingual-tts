@@ -115,13 +115,18 @@ Resources:
           #cloud-boothook
           #!/bin/bash
           set -eu
+          cat > /usr/local/sbin/tts-live-bootstrap <<'BOOTSTRAP'
+          #!/bin/bash
+          set -eu
+          exec >> /dev/console 2>&1
+          trap 'echo "TTS Live bootstrap failed at line $LINENO"' ERR
           export AWS_DEFAULT_REGION=${AWS::Region} AWS_RETRY_MODE=standard AWS_MAX_ATTEMPTS=8
           release=${ArtifactKey}
           if [ -f /opt/tts-live/release ] && [ "$(cat /opt/tts-live/release)" = "$release" ]; then
             systemctl start tts-live
             exit 0
           fi
-          dnf install -y python3.12 python3.12-pip tar gzip
+          timeout 180 dnf install -y --setopt=timeout=15 --setopt=retries=2 python3.12 python3.12-pip tar gzip
           id tts-live >/dev/null 2>&1 || useradd --system --no-create-home --shell /sbin/nologin tts-live
           install -d -m 0755 /opt/tts-live
           staging=$(mktemp -d /opt/tts-live/release.XXXXXX)
@@ -148,6 +153,7 @@ Resources:
           Environment=GEMINI_PARAMETER=${GeminiParameter}
           Environment=LIVE_DAILY_MINUTES=${LiveDailyMinutes}
           ExecStart=/opt/tts-live/current/venv/bin/python -m deployment.live.server
+          StandardError=journal+console
           Restart=on-failure
           RestartSec=3
           NoNewPrivileges=true
@@ -163,8 +169,9 @@ Resources:
           systemctl enable tts-live
           systemctl restart tts-live
           for attempt in $(seq 1 25); do
-            if curl -fsS http://127.0.0.1:8080/live; then
+            if curl -fs --max-time 2 http://127.0.0.1:8080/live >/dev/null; then
               echo "$release" > /opt/tts-live/release
+              echo 'TTS Live bootstrap ready'
               trap - EXIT
               if [ -n "$previous" ] && [ "$previous" != "$staging" ]; then rm -rf "$previous"; fi
               exit 0
@@ -177,6 +184,11 @@ Resources:
             systemctl restart tts-live
           fi
           exit 1
+          BOOTSTRAP
+          chmod 0700 /usr/local/sbin/tts-live-bootstrap
+          # A boot hook runs before systemd finishes its startup dependencies.
+          systemd-run --quiet --no-block --unit=tts-live-bootstrap \
+            --property=After=cloud-final.service /usr/local/sbin/tts-live-bootstrap
   VpcOrigin:
     Type: AWS::CloudFront::VpcOrigin
     Properties:

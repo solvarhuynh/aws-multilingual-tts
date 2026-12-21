@@ -10,6 +10,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 import boto3
+from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError
 from websockets.exceptions import ConnectionClosed
 from websockets.sync.server import serve as listen
@@ -82,17 +83,22 @@ def authenticate(start, *, url, usage, read_key, model):
     if not isinstance(token, str) or not token or len(token) > 256 or any(not 33 <= ord(char) <= 126 for char in token):
         raise live.LiveError("LIVE_UNAUTHORIZED", "Nhập mã truy cập trong Cài đặt rồi thử lại.", status=401)
     session = SydneySession(url, token, usage, {"GEMINI_LIVE_MODEL": model})
+    step = "catalog"
     try:
         status, catalog = session.call_api("GET", "/voices")
         if status in (401, 403):
             raise live.LiveError("LIVE_UNAUTHORIZED", "Mã truy cập chưa hợp lệ. Kiểm tra lại trong Cài đặt.", status=401)
         if status != 200 or not isinstance(catalog, dict):
+            LOG.warning("Live catalog returned HTTP %s", status)
             raise ValueError("Voice catalog unavailable")
+        step = "parameter-store"
         session.values["GEMINI_API_KEY"] = read_key()
         return session
     except (URLError, ValueError, OSError, BotoCoreError, ClientError) as error:
-        LOG.warning("Live startup failed (%s)", type(error).__name__)
-        raise live.LiveError("LIVE_UNAVAILABLE", "Chưa kết nối được dịch vụ Live. Hãy thử lại.", status=503) from None
+        code = error.response.get("Error", {}).get("Code") if isinstance(error, ClientError) else type(error).__name__
+        LOG.warning("Live startup failed at %s (%s)", step, code)
+        raise live.LiveError("LIVE_UNAVAILABLE", "Chưa kết nối được dịch vụ Live. Hãy thử lại.",
+                             retryable=True, status=503) from None
 
 
 def main():
@@ -100,7 +106,8 @@ def main():
     url = os.environ["TTS_HTTP_API"].rstrip("/")
     if not re.fullmatch(r"https://[a-z0-9]+\.execute-api\.ap-southeast-2\.amazonaws\.com", url):
         raise ValueError("Invalid Sydney HTTP API base")
-    ssm = boto3.client("ssm", region_name="ap-southeast-2")
+    ssm = boto3.client("ssm", region_name="ap-southeast-2", config=Config(
+        connect_timeout=4, read_timeout=6, retries={"total_max_attempts": 2}))
     usage = live.LiveUsage(int(os.environ.get("LIVE_DAILY_MINUTES", "20")))
     slots = threading.BoundedSemaphore(4)
 
