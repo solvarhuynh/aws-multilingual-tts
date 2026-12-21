@@ -1,5 +1,5 @@
 <div align="center">
-  <h1><img src="frontend/tts-readme-banner.svg" alt="AWS Multilingual TTS" width="100%" /></h1>
+  <h1><img src="data/access/tts-readme-banner.svg" alt="AWS Multilingual TTS" width="100%" /></h1>
 
   <p>TTS Studio · Đồ án Điện toán đám mây · Nhóm 04 · HCMUTE</p>
 
@@ -25,8 +25,8 @@ TTS Studio là ứng dụng web và iOS/Android để chuyển văn bản hoặc
 ## Giao diện
 
 <p align="center">
-  <a href="docs/assets/tts-studio-overview.webp">
-    <img src="docs/assets/tts-studio-overview.webp" alt="Màn hình Tổng quan của TTS Studio với lối vào Tạo giọng đọc, Dịch và đọc, Live, Chọn giọng đọc và Audio Truyện" width="100%" />
+  <a href="data/access/tts-studio-overview.webp">
+    <img src="data/access/tts-studio-overview.webp" alt="Màn hình Tổng quan của TTS Studio với lối vào Tạo giọng đọc, Dịch và đọc, Live, Chọn giọng đọc và Audio Truyện" width="100%" />
   </a>
 </p>
 
@@ -48,8 +48,8 @@ TTS Studio là ứng dụng web và iOS/Android để chuyển văn bản hoặc
 Ở môi trường Sydney, CloudFront phục vụ giao diện web từ S3 và chuyển các yêu cầu API đến API Gateway. Luồng tạo bản thu chạy bất đồng bộ. Sau khi tiếp nhận yêu cầu, API trả HTTP `202` kèm mã job. Web hoặc app đọc trạng thái cho đến khi nhận được link phát có thời hạn.
 
 <p align="center">
-  <a href="docs/assets/aws-sydney-architecture.svg">
-    <img src="docs/assets/aws-sydney-architecture.svg" alt="Luồng tạo và lưu MP3 trên AWS Sydney qua CloudFront, API Gateway, Lambda, DynamoDB và S3. Luồng Live qua CloudFront, EC2 Relay và Gemini Live." width="100%" />
+  <a href="data/access/aws-sydney-architecture.svg">
+    <img src="data/access/aws-sydney-architecture.svg" alt="Luồng tạo và lưu MP3 trên AWS Sydney qua CloudFront, API Gateway, Lambda, DynamoDB và S3. Luồng Live qua CloudFront, EC2 Relay và Gemini Live." width="100%" />
   </a>
 </p>
 
@@ -132,6 +132,7 @@ deployment/
   live/               Hạ tầng relay cho Live
   local/              Launcher, runtime local và kiểm thử
 docs/                 Kiến trúc, hợp đồng API, triển khai và báo cáo
+data/access/          Banner, ảnh giao diện và sơ đồ dùng trong README
 ```
 
 ## Kiểm thử và tài liệu
