@@ -1,9 +1,7 @@
 <div align="center">
-  <img src="frontend/web/public/brand/hcmute.png" alt="HCMUTE" height="64" />
+  <h1><img src="frontend/tts-readme-banner.svg" alt="AWS Multilingual TTS" width="100%" /></h1>
 
-  <h1>AWS Multilingual TTS</h1>
-
-  <p>TTS Studio · Đồ án Điện toán đám mây · Nhóm 04</p>
+  <p>TTS Studio · Đồ án Điện toán đám mây · Nhóm 04 · HCMUTE</p>
 
   <p>
     <img src="https://img.shields.io/badge/Web-React%2019-61DAFB?logo=react&amp;logoColor=20232A" alt="React 19" />
@@ -13,6 +11,7 @@
   </p>
 
   <p>
+    <a href="#giao-diện">Giao diện</a> ·
     <a href="#tính-năng">Tính năng</a> ·
     <a href="#kiến-trúc-aws">Kiến trúc AWS</a> ·
     <a href="#chạy-local">Chạy local</a> ·
@@ -22,6 +21,14 @@
 </div>
 
 TTS Studio là ứng dụng web và iOS/Android để chuyển văn bản hoặc tài liệu thành bản thu MP3. Người dùng có thể chọn giọng, nghe mẫu, duyệt bản dịch trước khi đọc và phát hoặc tải bản thu từ lịch sử. Hệ thống dùng kiến trúc serverless trên AWS cho luồng tạo và lưu bản thu.
+
+## Giao diện
+
+<p align="center">
+  <a href="docs/assets/tts-studio-overview.webp">
+    <img src="docs/assets/tts-studio-overview.webp" alt="Màn hình Tổng quan của TTS Studio với lối vào Tạo giọng đọc, Dịch và đọc, Live, Chọn giọng đọc và Audio Truyện" width="100%" />
+  </a>
+</p>
 
 ## Tính năng
 
@@ -40,21 +47,11 @@ TTS Studio là ứng dụng web và iOS/Android để chuyển văn bản hoặc
 
 Ở môi trường Sydney, CloudFront phục vụ giao diện web từ S3 và chuyển các yêu cầu API đến API Gateway. Luồng tạo bản thu chạy bất đồng bộ. Sau khi tiếp nhận yêu cầu, API trả HTTP `202` kèm mã job. Web hoặc app đọc trạng thái cho đến khi nhận được link phát có thời hạn.
 
-```mermaid
-flowchart TD
-    Client["Web / App"] --> CloudFront["CloudFront"]
-    CloudFront --> Web["S3 · Tệp web"]
-    CloudFront --> Api["API Gateway · HTTP API"]
-    Api --> Router["Lambda · Router"]
-    Router --> Submit["Lambda · Tiếp nhận job"]
-    Submit -->|Lambda Event| Worker["Lambda · Tạo giọng"]
-    Router --> History["Lambda · Trạng thái và lịch sử"]
-    Submit --> Jobs["DynamoDB · Metadata job"]
-    Worker --> Jobs
-    History --> Jobs
-    Worker --> Voices["Polly / Azure Speech / Gemini TTS / VieNeu"]
-    Worker --> Audio["S3 · MP3 riêng tư"]
-```
+<p align="center">
+  <a href="docs/assets/aws-sydney-architecture.svg">
+    <img src="docs/assets/aws-sydney-architecture.svg" alt="Luồng tạo và lưu MP3 trên AWS Sydney qua CloudFront, API Gateway, Lambda, DynamoDB và S3. Luồng Live qua CloudFront, EC2 Relay và Gemini Live." width="100%" />
+  </a>
+</p>
 
 Sơ đồ biểu diễn luồng tạo bản thu mới. Metadata của các job cũ vẫn có thể được đọc từ S3. Phiên Live đi theo đường riêng từ CloudFront qua WebSocket đến relay EC2 và Gemini Live. Yêu cầu tạo MP3 từ Trợ lý TTS quay về luồng API trong sơ đồ. [Kiến trúc hệ thống](docs/ARCHITECTURE.md) · [Triển khai Live trên Sydney](docs/AWS-SYDNEY.md#trợ-lý-tts-và-phiên-dịch-live)
 
