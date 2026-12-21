@@ -1,5 +1,12 @@
 # CHANGELOG — M5
 
+## Tách model và thời gian chờ sửa chính tả
+
+- Bỏ giới hạn gọi Gemini cứng 5 giây. Chính tả có model `gemini-3.1-flash-lite` với `thinking_level=minimal` và timeout riêng mặc định 12 giây. Web/app chờ tối đa 20 giây, cho bỏ qua và giữ khả năng kiểm lại khi nhận `skipped`.
+- Bổ sung thời gian đọc SSM, ghi bộ đếm S3, gọi Gemini và kiểm tra đề xuất vào log. Giới hạn retry của SDK cho hai thao tác AWS trong luồng chính tả và tách hết hạn mức ứng dụng khỏi lỗi bộ đếm. `e2e-typo` yêu cầu bản sửa đúng cho cả hai mẫu trong 20 giây, báo lỗi khi nhận `skipped`, sai nội dung hoặc phản hồi từ cache.
+- Qua router và Submit local với SSM/S3 mô phỏng, Gemini thật trả `checked` và sửa đúng hai mẫu. Trong lượt so sánh ở timeout 12 giây, `gemini-3.1-flash-lite` sửa đúng tiếng Việt sau 1.610 ms (Gemini 937 ms). Tiếng Anh có một lượt `GEMINI_TIMEOUT` sau 12.141 ms, lần thử lại sửa đúng sau 844 ms (Gemini 813 ms). `gemini-3.6-flash` hết thời gian ở cả hai mẫu trong cùng lượt so sánh. Lượt kiểm trước đó ghi nhận một phản hồi `GEMINI_BUSY` cho mẫu tiếng Việt. Số lượt thử chưa đủ để ước lượng tỷ lệ lỗi hoặc độ trễ điển hình. Nghiệm thu Sydney còn chờ triển khai Change Set và chạy `e2e-typo` theo [hướng dẫn](../../docs/AWS-SYDNEY.md#cập-nhật-riêng-gemini-sửa-chính-tả).
+- `python -m unittest discover -s` đạt 192 ca Submit, 117 ca worker/deployment, 45 ca router và 67 ca runtime local theo các thư mục test tương ứng. `npm --prefix frontend/web run test:ui` đạt 169 ca. `npm --prefix frontend/app test` đạt 137 ca. Web build, Expo web export, app typecheck và `cfn-lint` trên hai template đã sửa đều đạt.
+
 ## Giới hạn thời gian và phạm vi gợi ý chính tả
 
 - Áp ngân sách 5 giây riêng cho lần kiểm Gemini typo. Giữ nguyên ngân sách của dịch, OCR và tác vụ khác. Bỏ các gợi ý chỉ đổi hoa/thường, dấu câu hoặc khoảng trắng. Giữ offset UTF-16 và lỗi đánh máy thực chất trong đoạn Việt–Anh.

@@ -1,5 +1,8 @@
+// Budget for Gemini plus the Sydney API, SSM and quota round-trips.
+export const CORRECTION_WAIT_MS = 20_000;
+
 /** Bỏ chờ một kết quả AI; phản hồi muộn không được dùng để tạo job. */
-export function skippableCorrection<T>(call: (signal: AbortSignal) => Promise<T>, waitMs = 6500) {
+export function skippableCorrection<T>(call: (signal: AbortSignal) => Promise<T>, waitMs = CORRECTION_WAIT_MS) {
   const controller = new AbortController();
   let resolveSkip!: (value: null) => void;
   const skipped = new Promise<null>(resolve => { resolveSkip = resolve; });

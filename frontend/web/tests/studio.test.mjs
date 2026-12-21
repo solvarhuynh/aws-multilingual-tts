@@ -153,6 +153,11 @@ test("Luồng tạo giọng và dữ liệu đến không đúng thứ tự", as
       assert.equal(submitted[0].text, "toi muon nghe");
       assert.equal(studio.review, null);
       assert.match(notices.at(-1), /Chưa kiểm tra được/);
+      api.correct = async (text) => { checked.push(text); return correction(text); };
+      await act(async () => { await studio.generate(); });
+      assert.equal(checked.length, 2);
+      assert.equal(studio.review?.correction.correctedText, 'tôi muốn nghe');
+      assert.equal(submitted.length, 1);
     });
     await suite.test("sửa văn bản làm mất hiệu lực đề xuất cũ", async () => {
       await mount(); api.correct = async (text) => correction(text);

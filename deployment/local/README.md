@@ -111,13 +111,14 @@ Chỉ khi muốn thử Gemini, bổ sung các dòng sau vào env **backend**, kh
 
 ```dotenv
 GEMINI_API_KEY=KEY_GEMINI_1,KEY_GEMINI_2
+GEMINI_TYPO_MODEL=gemini-3.1-flash-lite
+GEMINI_TYPO_TIMEOUT_SECONDS=12
 GEMINI_MODEL=MA_MODEL_TAI_KHOAN_HO_TRO
 GEMINI_TYPO_ENABLED=false
-GEMINI_TIMEOUT_SECONDS=8
 GEMINI_TRANSLATION_ENABLED=true
 ```
 
-Mã model phải là ID Gemini thực được key hỗ trợ; không dùng nguyên placeholder. Source M5 có mặc định model trong SAM nhưng chưa được nghiệm thu live. `GEMINI_TYPO_ENABLED=true` bật API sửa lỗi; người dùng còn phải bật **Kiểm tra chính tả bằng AI** trong màn Tạo giọng đọc nếu muốn gọi API đó. `GEMINI_TIMEOUT_SECONDS` nhận 1–8 giây; hết giờ giữ bản gốc. Khởi động lại `npm run dev` sau khi sửa env. Runtime dùng lại handler/counter M5 và mock SSM; không cần chạy thêm bridge/cổng thứ tư. Gemini và Azure đều dùng quota thật khi người dùng chủ động gọi chức năng tương ứng.
+`GEMINI_TYPO_ENABLED=true` bật API sửa lỗi. Trong màn Tạo giọng đọc, bật **Kiểm tra chính tả bằng AI** để dùng API. Chính tả dùng `GEMINI_TYPO_MODEL` và `GEMINI_TYPO_TIMEOUT_SECONDS` (1–14 giây). Runtime vẫn chấp nhận file env cũ có `GEMINI_TIMEOUT_SECONDS` và bỏ qua trường này. `GEMINI_MODEL` phục vụ dịch Gemini và phân tích sắc thái, cần thay placeholder bằng model được key hỗ trợ nếu bật các chức năng đó. Khởi động lại `npm run dev` sau khi sửa env. Runtime dùng handler và bộ đếm của Lambda với SSM/S3 mô phỏng. Lượt gọi provider chủ động vẫn dùng quota thật.
 
 **Cấu hình local:** `GEMINI_API_KEY` nhận một key hoặc tối đa năm key, phân cách bằng dấu phẩy, ví dụ `GEMINI_API_KEY=KEY_1,KEY_2`. Khi Gemini trả HTTP 429, runtime local thử key kế tiếp theo thứ tự đã nhập; key đơn vẫn chạy như trước. Chỉ xoay khi provider đã từ chối request bằng 429; lỗi xác thực, model, mạng hoặc timeout không tự chuyển key. Nhiều key cùng Google Cloud project thường dùng chung quota. Khởi động lại `npm run dev` sau khi sửa env. Lambda dùng chung `tts_common.gemini_rotation`. Trên AWS lưu danh sách trong SSM bằng `configure-gemini` sau khi cập nhật code Lambda. Giữ key kín, không đặt trong frontend hoặc commit `.env.local`.
 
@@ -259,7 +260,7 @@ GEMINI_OCR_MODEL=gemini-3.5-flash-lite
 OCR_DAILY_CALL_LIMIT=100
 ```
 
-Không thay `GEMINI_MODEL` của typo/dịch/cảm xúc. OCR không cần bật ba cờ tính năng đó và không đổi Azure Speech/Translator. Mặc định file mẫu tắt OCR để không gọi provider ngoài ý muốn. Key thật không được commit hoặc đưa vào `VITE_*`/`EXPO_PUBLIC_*`. Không cần key/resource OCR khác.
+OCR dùng model và cờ riêng. File mẫu tắt OCR. Key thật chỉ cấu hình ở backend và được dùng chung với các tính năng Gemini đã bật.
 
 Ctrl+C tiến trình dev rồi chạy `npm run dev` từ gốc repo. Web tự kết nối. Expo Go trên điện thoại dùng lại mã đã lưu trong Cài đặt. Chọn **Gemini · Trực tuyến** ở trang soạn thảo → nhập/chụp ảnh → **Kiểm tra tài liệu** → đối chiếu dấu, tên riêng, số, sửa nếu cần → **Dùng nội dung**. PDF có lớp chữ không gọi Gemini; trang scan gửi từng trang. Thử ảnh rõ trước, rồi bảng/ảnh nghiêng; không thể khôi phục chắc chắn chữ đã mất nét.
 

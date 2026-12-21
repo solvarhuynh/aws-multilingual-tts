@@ -141,5 +141,5 @@ echo 'Mã demo: chạy riêng bash deployment/scripts/sandbox.sh ma rồi nhập
 echo 'Trên web: thử sửa typo → chọn bản gốc/bản sửa → tạo MP3; dịch tài liệu → duyệt bản dịch → tạo MP3; xem Stats/Lịch sử.'
 echo 'Lượt kiểm này bỏ qua AI. Khi đã bật sửa chính tả và cấu hình key, chạy bash deployment/scripts/sandbox.sh e2e-typo.'
 aws lambda get-function-configuration --function-name "tts-submit-$DEPLOY_ENV" \
-  --query 'Environment.Variables.{Typo:GEMINI_TYPO_ENABLED,Translation:GEMINI_TRANSLATION_ENABLED,Model:GEMINI_MODEL}' \
+  --query 'Environment.Variables.{Typo:GEMINI_TYPO_ENABLED,TypoModel:GEMINI_TYPO_MODEL,TypoTimeout:GEMINI_TYPO_TIMEOUT_SECONDS,Translation:GEMINI_TRANSLATION_ENABLED,TextModel:GEMINI_MODEL}' \
   --output table

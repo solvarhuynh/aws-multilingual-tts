@@ -476,7 +476,7 @@ def check_clone_model():
 
 
 def plan(daily_char_limit=None, *, gemini_ocr=None, ocr_model=None, ocr_daily_calls=None, gemini_parameter=None,
-         gemini_tts=None, tts_daily_calls=None, gemini_typo=None, gemini_model=None,
+         gemini_tts=None, tts_daily_calls=None, gemini_typo=None, typo_model=None, typo_timeout_seconds=None, gemini_model=None,
          gemini_translation=None, gemini_emotion=None, voice_clone=None, voice_clone_model_prefix=None,
          voice_clone_memory_mb=None, enable_aws_services=False, enable_live=False):
     if enable_aws_services and not SYDNEY_ACCOUNT:
@@ -499,6 +499,14 @@ def plan(daily_char_limit=None, *, gemini_ocr=None, ocr_model=None, ocr_daily_ca
         if gemini_typo not in {"true", "false"}:
             raise ValueError("--gemini-typo phải là true hoặc false")
         ocr["GeminiTypoEnabled"] = gemini_typo
+    if typo_model is not None:
+        if not re.fullmatch(r"gemini-[A-Za-z0-9._-]{1,60}", typo_model):
+            raise ValueError("Model Gemini dành cho chính tả không hợp lệ")
+        ocr["GeminiTypoModel"] = typo_model
+    if typo_timeout_seconds is not None:
+        if type(typo_timeout_seconds) is not int or not 1 <= typo_timeout_seconds <= 14:
+            raise ValueError("Timeout Gemini dành cho chính tả từ 1 đến 14 giây")
+        ocr["GeminiTypoTimeoutSeconds"] = str(typo_timeout_seconds)
     if gemini_model is not None:
         if not re.fullmatch(r"gemini-[A-Za-z0-9._-]{1,60}", gemini_model):
             raise ValueError("Model Gemini không hợp lệ")
@@ -659,7 +667,9 @@ def main():
     parser.add_argument("--gemini-parameter", help="Đường dẫn SSM chứa key Gemini đã lưu, không phải API key")
     parser.add_argument("--gemini-tts", choices=("true", "false"), help="Chỉ dùng với plan; bật/tắt Gemini tạo giọng")
     parser.add_argument("--gemini-typo", choices=("true", "false"), help="Chỉ dùng với plan; bật/tắt gợi ý sửa chính tả")
-    parser.add_argument("--gemini-model", help="Model Gemini cho sửa chính tả và các tính năng văn bản")
+    parser.add_argument("--typo-model", help="Chỉ dùng với plan; model Gemini dành riêng cho sửa chính tả")
+    parser.add_argument("--typo-timeout-seconds", type=int, help="Chỉ dùng với plan; thời gian gọi Gemini chính tả từ 1 đến 14 giây")
+    parser.add_argument("--gemini-model", help="Model Gemini dùng chung cho dịch và nhận diện sắc thái")
     parser.add_argument("--gemini-translation", choices=("true", "false"), help="Chỉ dùng với plan; bật/tắt API dịch Gemini")
     parser.add_argument("--gemini-emotion", choices=("true", "false"), help="Chỉ dùng với plan; bật/tắt nhận diện sắc thái")
     parser.add_argument("--tts-daily-calls", type=int, help="Hạn mức request Gemini TTS/ngày, gồm từng đoạn và retry")
@@ -671,7 +681,8 @@ def main():
         parser.error("--daily-char-limit chỉ dùng với plan")
     if args.action != "plan" and (args.enable_aws_services or any(value is not None for value in (
         args.gemini_ocr, args.ocr_model, args.ocr_daily_calls, args.gemini_parameter, args.gemini_tts, args.tts_daily_calls,
-        args.gemini_typo, args.gemini_model, args.gemini_translation, args.gemini_emotion, args.voice_clone,
+        args.gemini_typo, args.typo_model, args.typo_timeout_seconds, args.gemini_model,
+        args.gemini_translation, args.gemini_emotion, args.voice_clone,
         args.voice_clone_model_prefix, args.voice_clone_memory_mb,
     ))):
         parser.error("Các tùy chọn tính năng chỉ dùng với plan")
@@ -696,7 +707,8 @@ def main():
             plan(args.daily_char_limit, gemini_ocr=args.gemini_ocr, ocr_model=args.ocr_model,
                  ocr_daily_calls=args.ocr_daily_calls, gemini_parameter=args.gemini_parameter,
                  gemini_tts=args.gemini_tts, tts_daily_calls=args.tts_daily_calls,
-                 gemini_typo=args.gemini_typo, gemini_model=args.gemini_model,
+                 gemini_typo=args.gemini_typo, typo_model=args.typo_model,
+                 typo_timeout_seconds=args.typo_timeout_seconds, gemini_model=args.gemini_model,
                  gemini_translation=args.gemini_translation, gemini_emotion=args.gemini_emotion,
                  voice_clone=args.voice_clone, voice_clone_model_prefix=args.voice_clone_model_prefix,
                  voice_clone_memory_mb=args.voice_clone_memory_mb, enable_aws_services=args.enable_aws_services,

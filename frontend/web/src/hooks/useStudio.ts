@@ -480,7 +480,7 @@ export function useEditor(
         let correction: TextCorrection | null = null;
 
         try { correction = await waiting.result; }
-        catch { checkedTexts.current.add(correctionKey); correctionMessage = correctionFailureNotice(); }
+        catch { correctionMessage = correctionFailureNotice(); }
         finally {
           correctionWait.current = null;
           ttsTiming('correction_api', correctionStarted, language?.provider ?? '', correction?.status ?? 'SKIPPED');
@@ -488,7 +488,7 @@ export function useEditor(
         if (!mounted.current || currentRevision !== revision.current) return;
         setChecking(false);
         if (waiting.timedOut) correctionMessage = correctionFailureNotice('GEMINI_TIMEOUT');
-        if (correction?.status === 'skipped') { checkedTexts.current.add(correctionKey); correctionMessage = correctionFailureNotice(correction.reason); }
+        if (correction?.status === 'skipped') correctionMessage = correctionFailureNotice(correction.reason);
         if (correction?.status === "checked" && correction.hasTypos && correction.correctedText !== input.text) {
           const pending = { input, correction, documentText: text, partIndex: index, partLimit, approvalKey };
           reviewRef.current = pending;

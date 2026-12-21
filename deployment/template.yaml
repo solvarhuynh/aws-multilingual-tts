@@ -112,6 +112,15 @@ Parameters:
     Type: String
     Default: 'false'
     AllowedValues: ['true', 'false']
+  GeminiTypoModel:
+    Type: String
+    Default: gemini-3.1-flash-lite
+    AllowedPattern: 'gemini-[A-Za-z0-9._-]{1,60}'
+  GeminiTypoTimeoutSeconds:
+    Type: Number
+    Default: 12
+    MinValue: 1
+    MaxValue: 14
   GeminiTtsEnabled:
     Type: String
     Default: 'false'
@@ -389,7 +398,8 @@ Resources:
         GeminiOcrModel: !Ref GeminiOcrModel
         OcrDailyCallLimit: !Ref OcrDailyCallLimit
         GeminiTypoEnabled: !Ref GeminiTypoEnabled
-        GeminiTimeoutSeconds: 20
+        GeminiTypoModel: !Ref GeminiTypoModel
+        GeminiTypoTimeoutSeconds: !Ref GeminiTypoTimeoutSeconds
         GeminiTtsEnabled: !Ref GeminiTtsEnabled
         GeminiTtsModel: !Ref GeminiTtsModel
         GeminiTtsDailyCallLimit: !Ref GeminiTtsDailyCallLimit

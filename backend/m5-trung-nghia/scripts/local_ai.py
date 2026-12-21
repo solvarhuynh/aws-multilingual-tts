@@ -24,6 +24,9 @@ MAX_REQUEST_BYTES = 16 * 1024
 
 
 class LocalAiHandler(BaseHTTPRequestHandler):
+    typo_model = correction.DEFAULT_TYPO_MODEL
+    typo_timeout = correction.DEFAULT_TYPO_TIMEOUT_SECONDS
+
     def log_message(self, *_args):
         pass
 
@@ -87,13 +90,14 @@ class LocalAiHandler(BaseHTTPRequestHandler):
         payload = {"status": "skipped", "language": lang, "hasTypos": False,
                    "originalText": text, "correctedText": text, "changes": []}
         try:
-            cfg = {"model": self.model, "timeout": 8, "maxChanges": 12}
+            cfg = {"model": self.typo_model, "timeout": self.typo_timeout}
             result = correction._provider(text, lang, cfg, self.key)
             corrected, changes = correction.reviewable_suggestion(text, result, 12)
             payload.update(status="checked", hasTypos=bool(changes),
                            correctedText=corrected, changes=changes)
         except Exception as error:
-            self._log_provider_error(error)
+            payload["reason"] = correction.typo_failure(error)["code"]
+            print(f"Gemini chính tả: {payload['reason']}", flush=True)
         self._respond(200, payload)
 
     def _translate(self, body):
@@ -128,15 +132,21 @@ class LocalAiHandler(BaseHTTPRequestHandler):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--model", default="gemini-3.6-flash")
+    parser.add_argument("--model", default="gemini-3.6-flash", help="Model dịch Gemini")
+    parser.add_argument("--typo-model", default=correction.DEFAULT_TYPO_MODEL)
+    parser.add_argument("--typo-timeout-seconds", type=int, default=correction.DEFAULT_TYPO_TIMEOUT_SECONDS)
     parser.add_argument("--port", type=int, default=8765)
     args = parser.parse_args()
-    if not correction.MODEL_NAME.fullmatch(args.model) or not 1024 <= args.port <= 65535:
+    if not all(correction.MODEL_NAME.fullmatch(model) for model in (args.model, args.typo_model)) or not 1024 <= args.port <= 65535:
         parser.error("Model hoặc cổng không hợp lệ")
+    if not 1 <= args.typo_timeout_seconds <= correction.MAX_TYPO_TIMEOUT_SECONDS:
+        parser.error(f"Timeout chính tả từ 1 đến {correction.MAX_TYPO_TIMEOUT_SECONDS} giây")
     LocalAiHandler.key = getpass.getpass("Gemini API key: ").strip()
     if not LocalAiHandler.key:
         parser.error("Cần API key để chạy local")
     LocalAiHandler.model = args.model
+    LocalAiHandler.typo_model = args.typo_model
+    LocalAiHandler.typo_timeout = args.typo_timeout_seconds
     server = ThreadingHTTPServer(("127.0.0.1", args.port), LocalAiHandler)
     print(f"Local Gemini {args.model}: http://127.0.0.1:{args.port} (Ctrl+C để dừng)", flush=True)
     try:

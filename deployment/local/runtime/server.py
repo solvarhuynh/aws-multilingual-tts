@@ -77,11 +77,14 @@ def settings(path=ENV_FILE, *, host=None, public_url=None):
     # Old local env files may retain settings for the removed character feature.
     for name in ('GEMINI_STORY_ENABLED', 'GEMINI_STORY_MODEL', 'STORY_DAILY_CALL_LIMIT'):
         values.pop(name, None)
+    values.pop('GEMINI_TIMEOUT_SECONDS', None)
     result = {
         'LOCAL_HOST': '127.0.0.1', 'LOCAL_PORT': '8000', 'LOCAL_PUBLIC_URL': '',
         'AZURE_SPEECH_KEY': '', 'AZURE_SPEECH_REGION': 'eastasia',
         'AZURE_TRANSLATOR_KEY': '', 'AZURE_TRANSLATOR_REGION': 'global',
-        'GEMINI_API_KEY': '', 'GEMINI_MODEL': '', 'GEMINI_TYPO_ENABLED': 'false', 'GEMINI_TIMEOUT_SECONDS': '20', 'GEMINI_TRANSLATION_ENABLED': 'false', 'GEMINI_EMOTION_ENABLED': 'false',
+        'GEMINI_API_KEY': '', 'GEMINI_MODEL': '', 'GEMINI_TYPO_ENABLED': 'false',
+        'GEMINI_TYPO_MODEL': 'gemini-3.1-flash-lite', 'GEMINI_TYPO_TIMEOUT_SECONDS': '12',
+        'GEMINI_TRANSLATION_ENABLED': 'false', 'GEMINI_EMOTION_ENABLED': 'false',
         'GEMINI_OCR_ENABLED': 'false', 'GEMINI_OCR_MODEL': 'gemini-3.5-flash-lite', 'OCR_DAILY_CALL_LIMIT': '100',
         'GEMINI_TTS_ENABLED': 'false', 'GEMINI_TTS_MODEL': 'gemini-3.8-flash-tts', 'GEMINI_TTS_DAILY_CALL_LIMIT': '100',
         'GEMINI_LIVE_ENABLED': 'false', 'GEMINI_LIVE_MODEL': 'gemini-3.8-live', 'GEMINI_LIVE_DAILY_MINUTES': '20',
@@ -113,8 +116,9 @@ def settings(path=ENV_FILE, *, host=None, public_url=None):
             if not path.is_dir():
                 raise ValueError(f'{name} cần trỏ tới thư mục VieNeu đã tải trong repo.')
             result[name] = str(path.resolve())
-    if not result['GEMINI_TIMEOUT_SECONDS'].isdigit() or not 1 <= int(result['GEMINI_TIMEOUT_SECONDS']) <= 22:
-        raise ValueError('GEMINI_TIMEOUT_SECONDS từ 1 đến 22 giây.')
+    typo_timeout = result['GEMINI_TYPO_TIMEOUT_SECONDS']
+    if not re.fullmatch(r'[0-9]{1,2}', typo_timeout) or not 1 <= int(typo_timeout) <= 14:
+        raise ValueError('GEMINI_TYPO_TIMEOUT_SECONDS từ 1 đến 14 giây.')
     if result['GEMINI_TTS_ENABLED'] == 'true' and (not result['GEMINI_API_KEY'] or result['GEMINI_TTS_MODEL'] != 'gemini-3.8-flash-tts'):
         raise ValueError('Gemini TTS cần GEMINI_API_KEY và GEMINI_TTS_MODEL=gemini-3.8-flash-tts.')
     if not result['GEMINI_TTS_DAILY_CALL_LIMIT'].isdigit() or not 1 <= int(result['GEMINI_TTS_DAILY_CALL_LIMIT']) <= 10000:
@@ -135,7 +139,10 @@ def settings(path=ENV_FILE, *, host=None, public_url=None):
         raise ValueError('Đọc tài liệu bằng Gemini cần GEMINI_API_KEY và GEMINI_OCR_MODEL ở backend.')
     if not result['OCR_DAILY_CALL_LIMIT'].isdigit() or not 1 <= int(result['OCR_DAILY_CALL_LIMIT']) <= 10000:
         raise ValueError('OCR_DAILY_CALL_LIMIT từ 1 đến 10000.')
-    if any(result[name] == 'true' for name in gemini_flags):
+    if result['GEMINI_TYPO_ENABLED'] == 'true':
+        if not result['GEMINI_API_KEY'] or not re.fullmatch(r'gemini-[A-Za-z0-9._-]{1,60}', result['GEMINI_TYPO_MODEL']):
+            raise ValueError('Bật chính tả cần GEMINI_API_KEY và GEMINI_TYPO_MODEL hợp lệ ở backend.')
+    if any(result[name] == 'true' for name in ('GEMINI_TRANSLATION_ENABLED', 'GEMINI_EMOTION_ENABLED')):
         if not result['GEMINI_API_KEY'] or not re.fullmatch(r'gemini-[A-Za-z0-9._-]{1,60}', result['GEMINI_MODEL']):
             raise ValueError('Bật Gemini cần GEMINI_API_KEY và GEMINI_MODEL hợp lệ ở backend; Azure vẫn dùng key riêng.')
     for name in ['LOCAL_PORT', 'MAX_CHARS', 'DAILY_CHAR_LIMIT', 'STORY_MAX_ACTIVE', 'STORY_TRANSLATION_DAILY_CHARS']:
@@ -239,7 +246,8 @@ class Runtime:
             'TRANSLATOR_API_PARAMETER_NAME': '/local/azure-translator' if self.values['AZURE_TRANSLATOR_KEY'] else '',
             'STORY_TRANSLATION_DAILY_CHARS': self.values['STORY_TRANSLATION_DAILY_CHARS'],
             'GEMINI_TYPO_ENABLED': self.values['GEMINI_TYPO_ENABLED'],
-            'GEMINI_TIMEOUT_SECONDS': self.values['GEMINI_TIMEOUT_SECONDS'],
+            'GEMINI_TYPO_MODEL': self.values['GEMINI_TYPO_MODEL'],
+            'GEMINI_TYPO_TIMEOUT_SECONDS': self.values['GEMINI_TYPO_TIMEOUT_SECONDS'],
             'GEMINI_EMOTION_ENABLED': self.values['GEMINI_EMOTION_ENABLED'],
             'GEMINI_OCR_ENABLED': self.values['GEMINI_OCR_ENABLED'],
             'GEMINI_OCR_MODEL': self.values['GEMINI_OCR_MODEL'],
@@ -303,6 +311,8 @@ class Runtime:
             self.router.HISTORY_FUNCTION_NAME: load_module('local_history', 'backend/m3-trung-duc/history/app.py').handler,
             self.router.STATS_FUNCTION_NAME: load_module('local_stats', 'backend/m5-trung-nghia/stats/app.py').handler,
         }
+        import correction
+        self.replace(correction, '_typo_quota_client', lambda: self.s3)
         self.router.set_lambda_invoker(lambda name, event: self.handlers[name](event, LocalContext()))
         self.executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix='tts-local')
         self.stack.callback(self.executor.shutdown, wait=True)

@@ -249,7 +249,7 @@ def _correct(event):
     try:
         corrected, changes = correction.suggest(text, lang, cfg)
     except Exception as error:
-        failure = correction.provider_failure(error)
+        failure = correction.typo_failure(error)
         log_json(module="M5", operation="correct", status="SKIPPED", errorCode=failure["code"],
                  durationMs=int((time.monotonic() - started) * 1000),
                  **({"providerStatus": failure["httpStatus"]} if "httpStatus" in failure else {}))

@@ -50,6 +50,7 @@ class LocalBridgeTest(unittest.TestCase):
         self.assertEqual((status, body["status"], body["hasTypos"]), (200, "checked", True))
         self.assertEqual(body["correctedText"], suggestion["correctedText"])
         provider.assert_called_once()
+        self.assertEqual(provider.call_args.args[2], {"model": "gemini-3.1-flash-lite", "timeout": 12})
 
     def test_local_bridge_rejects_other_origins_and_non_json_posts(self):
         handler = self.handler()

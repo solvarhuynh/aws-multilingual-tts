@@ -51,14 +51,15 @@ Root SAM đã nối Parameters/Outputs cho các Lambda. Tên parameter là cấu
 | TTS_API_PARAMETER_NAME | Reference parameter secret provider nếu cơ chế được duyệt, M2 | Worker |
 | GEMINI_API_PARAMETER_NAME | Reference secret MR nếu được duyệt, M5 | Submit |
 | DEMO_TOKEN | Token demo truyền vào router qua root SAM parameter `DemoToken`, M1 | Router |
-| GEMINI_MODEL | Mặc định `gemini-3.6-flash`; key cần quyền dùng model, M5/M1 | Submit MR |
+| GEMINI_MODEL | Model cho dịch Gemini và phân tích sắc thái, mặc định `gemini-3.6-flash` | Backend |
 | GEMINI_TRANSLATION_ENABLED | Mặc định false; bật dịch khi đã kiểm key/quota, M5 | Submit MR |
 | GEMINI_TRANSLATION_TIMEOUT_SECONDS | Mặc định 20 giây; tối đa 30 giây | Submit MR |
 | TRANSLATION_DAILY_CALL_LIMIT | Mặc định 100 lần/ngày, counter S3 riêng `translation-usage/` | Submit MR |
-| GEMINI_TIMEOUT_SECONDS | Mặc định 8 giây, tối đa 8 giây; cần kiểm với model thật | Submit M5 |
+| GEMINI_TYPO_MODEL | Model riêng cho chính tả, mặc định `gemini-3.1-flash-lite` với `thinking_level=minimal` | Submit M5 |
+| GEMINI_TYPO_TIMEOUT_SECONDS | Mặc định 12 giây, cấu hình từ 1 đến 14 giây | Submit M5 |
 | TYPO_CHECK_MAX_CHARS | Mặc định 1000 ký tự, tối đa cấu hình 5000 | Submit M5 |
 | GEMINI_TYPO_ENABLED | Mặc định false; chỉ bật sau khi có key/model và nghiệm thu Sandbox | Submit M5 |
-| TYPO_MAX_CHANGES | Tối đa 5 thay đổi/lần theo cấu hình M5 | Submit M5 |
+| TYPO_MAX_CHANGES | Mặc định tối đa 12 thay đổi/lần | Submit M5 |
 | TYPO_DAILY_CALL_LIMIT | Tối đa 100 lần gọi Gemini/ngày, counter S3 riêng `typo-usage/` | Submit M5 |
 | STATS_SCAN_MAX_JOBS | Mặc định 200 object job/scope/lần; vượt cap trả 503 | Stats M5 |
 | MAX_CHARS | 10000; root `MaxChars` truyền cùng giá trị cho submit/worker/catalog; frontend không vượt giới hạn server | M2/M5 |
@@ -124,6 +125,8 @@ Sau reserve/job write hoặc Invoke mà không biết chắc kết quả, keyed 
 
 Ở màn Tạo giọng đọc, tùy chọn **Kiểm tra chính tả bằng AI** mặc định tắt: bấm tạo giọng đi thẳng tới `/synthesize`. Khi bật, web/app gọi `/text/correct` một lần cho nội dung chưa duyệt trong phiên; có đề xuất thì người dùng chọn gốc, bản sửa hoặc tự chỉnh trước `/synthesize`. Có thể bỏ qua request đang chờ để dùng bản gốc; phản hồi muộn bị bỏ. Màn Dịch và đọc vẫn kiểm tra văn bản đích sau khi duyệt bản dịch. Endpoint không tạo job/MP3 và không gọi khi gõ.
 
+Web/app chờ tối đa 20 giây. Backend trừ thời gian đọc SSM và ghi hạn mức khỏi ngân sách 18 giây trước khi cấp timeout gọi Gemini. Riêng chính tả, client AWS dùng một lần thử ở tầng SDK cho mỗi thao tác SSM/S3. Bộ đếm chỉ thử lại khi xung đột ghi và còn ngân sách. Key được cache 60 giây trong tiến trình Lambda. Chỉ HTTP 429 được phép thử key kế tiếp khi còn thời gian và hạn mức. Mỗi lần thử phải giữ một lượt từ `typo-usage/`. Kết quả `skipped` giữ bản gốc và lần thử lại vẫn có thể kiểm tra cùng nội dung.
+
 ~~~json
 {"text":"Xin chàoo","lang":"vi-VN"}
 ~~~
@@ -132,7 +135,7 @@ Sau reserve/job write hoặc Invoke mà không biết chắc kết quả, keyed 
 {"status":"checked","language":"vi-VN","hasTypos":true,"originalText":"Xin chàoo","correctedText":"Xin chào","changes":[{"from":"chàoo","to":"chào","start":4,"end":8}]}
 ~~~
 
-start bao gồm và end không bao gồm, tính theo UTF-16 code units trong correctedText (chuỗi đã sửa), không Python code point; cần test emoji/ký tự ngoài BMP. Với tiếng Việt, Gemini xem toàn câu để đề xuất sửa Telex, dấu, chữ lặp và viết hoa. Model chỉ trả `correctedText`; backend tự tính diff/offset, chỉ giữ những sửa gần với từ gốc và giới hạn theo cấu hình (mặc định 12), không dùng offset model tự khai. Punctuation cuối câu đơn giản có thể được giữ; thay đổi rộng hoặc không an toàn được loại. Người dùng luôn duyệt đề xuất trước khi tạo giọng. `checked` với `hasTypos=false` chỉ nghĩa là model không đưa ra gợi ý, không chứng minh văn bản chắc chắn đúng. `skipped` có thể kèm `reason` (mã lỗi Gemini hoặc cấu hình/ngôn ngữ không khả dụng), không được hiển thị như “không có lỗi”.
+`start` bao gồm và `end` không bao gồm, tính theo UTF-16 code units trong `correctedText`. Với tiếng Việt, Gemini xét toàn câu để đề xuất sửa Telex, dấu và chữ lặp. Model chỉ trả `correctedText`. Backend tự tính diff/offset, bỏ các thay đổi chỉ liên quan đến hoa/thường, khoảng trắng hoặc dấu câu, và kiểm tra độ an toàn trước khi hiển thị. Người dùng duyệt đề xuất trước khi tạo giọng. `checked` với `hasTypos=false` nghĩa là model không đưa ra gợi ý. `skipped` có thể kèm `reason` để phân biệt lỗi cấu hình, SSM, bộ đếm S3, provider hoặc đầu ra không hợp lệ.
 
 Mặc định tắt, thiếu key, timeout/provider lỗi, kết quả không chắc hoặc language không hỗ trợ → skipped, nguyên text, changes rỗng. Văn bản quá giới hạn trả 400 TEXT_TOO_LONG. lang auto/thiếu và chưa nhận diện đáng tin cậy → language "und", không giả vi-VN. Không dùng Comprehend baseline. Khi bật, backend kiểm JSON, thay đổi từng từ và UTF-16 offsets trước khi trả. Bản code mới chỉ được kiểm local bằng mock.
 
@@ -144,7 +147,7 @@ Transport/auth/input JSON hỏng vẫn trả 4xx theo contract; fail-open không
 
 ### POST /text/translate — dịch theo ngữ cảnh, tách khỏi TTS
 
-Request gồm `text` không rỗng tối đa 2.000 ký tự UTF-16, `sourceLang`, `targetLang` khác nhau và `context` tùy chọn tối đa 600 ký tự từ phần trước. Response `200` gồm `sourceLang`, `targetLang`, `translatedText` không rỗng (tối đa 6.000 ký tự). Sai input trả `400`; chưa bật trả `503 FEATURE_NOT_ENABLED`; Gemini lỗi, output sai hoặc hết quota riêng trả `503 TRANSLATION_UNAVAILABLE`. Không tạo job, không trừ quota TTS, không tự gọi Azure. Gemini typo và dịch cùng dùng tên SSM parameter/model `gemini-3.6-flash` mặc định, nhưng có cờ bật và counter S3 riêng; request đặt `store=false`.
+Request gồm `text` không rỗng tối đa 2.000 ký tự UTF-16, `sourceLang`, `targetLang` khác nhau và `context` tùy chọn tối đa 600 ký tự từ phần trước. Response `200` gồm `sourceLang`, `targetLang`, `translatedText` không rỗng (tối đa 6.000 ký tự). Sai input trả `400`; chưa bật trả `503 FEATURE_NOT_ENABLED`; Gemini lỗi, output sai hoặc hết quota riêng trả `503 TRANSLATION_UNAVAILABLE`. Không tạo job, không trừ quota TTS, không tự gọi Azure. Dịch dùng chung tham số SSM với chính tả, có model mặc định `gemini-3.6-flash`, cờ bật và bộ đếm S3 riêng. Request đặt `store=false`.
 
 Màn **Dịch và đọc** trên web và app cho duyệt sửa chính tả bản gốc qua `POST /text/correct` khi bật, sau đó gọi `POST /text/preview-translation` để xem bản dịch Azure. Người dùng chỉnh/xác nhận rồi mới gọi `/synthesize` với `lang=targetLang`, `translateTo=null`. Worker không dịch lần hai. API `/text/translate` và logic chia đoạn Gemini vẫn giữ nhưng không được giao diện này gọi. `/synthesize translateTo` tiếp tục hỗ trợ client cũ. Mỗi phần tài liệu được duyệt riêng; preview đã lấy được giữ trong phiên để tiếp tục mà không gọi lại Azure. Bản dịch chưa có manifest bền vững sau reload. Xử lý OCR độc lập với dịch.
 

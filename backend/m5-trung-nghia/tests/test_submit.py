@@ -53,6 +53,7 @@ class FlowTestCase(unittest.TestCase):
         self.synthesize = mock.Mock(return_value=MP3)
         for patcher in (
             mock.patch.object(aws, "s3", return_value=self.s3),
+            mock.patch.object(submit.correction, "_typo_quota_client", return_value=self.s3),
             mock.patch.object(aws, "lambda_client", return_value=self.lambda_client),
             mock.patch.object(config, "JOBS_BUCKET", "jobs"),
             mock.patch.object(config, "JOBS_PREFIX", "jobs/"),

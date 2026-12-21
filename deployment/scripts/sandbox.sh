@@ -48,12 +48,15 @@ step_http() {
 import hashlib
 import json
 import os
+import re
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
 
 base, token = "https://" + os.environ["DOMAIN"], os.environ["TOKEN"]
+correction_wait_seconds = 20
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, *args, **kwargs):
         return None
@@ -73,28 +76,43 @@ for method, path, body, access, expected in checks:
     if data:
         headers.update({"Content-Type": "application/json", "x-amz-content-sha256": hashlib.sha256(data).hexdigest()})
     request = urllib.request.Request(base + path, data=data, headers=headers, method=method)
+    started = time.monotonic()
+    details = []
     try:
-        with opener.open(request, timeout=30) as response:
+        with opener.open(request, timeout=correction_wait_seconds if path == "/text/correct" else 30) as response:
             status = response.status
             if path != "/" and (int(response.headers.get("Age", 0)) > 0 or "Hit" in response.headers.get("X-Cache", "")):
                 status = "CACHED_API"
-            if path == "/text/correct":
+            if path == "/text/correct" and status == 200:
                 result = json.load(response)
                 expected_text = {"vi-VN": "Xin chào mọi người.", "en-US": "Hello everyone."}
-                if result.get("status") != "checked":
+                if result.get("status") == "skipped":
                     status = "GEMINI_SKIPPED"
-                elif not result.get("changes") or result.get("correctedText") != expected_text[body["lang"]]:
+                    reason = result.get("reason")
+                    if isinstance(reason, str) and re.fullmatch(r"(?:GEMINI|FEATURE|UNSUPPORTED)_[A-Z_]{1,36}", reason):
+                        details.append("reason=" + reason)
+                elif (result.get("status") != "checked" or result.get("hasTypos") is not True
+                      or result.get("originalText") != body["text"] or result.get("language") != body["lang"]
+                      or not isinstance(result.get("changes"), list) or not result["changes"]
+                      or result.get("correctedText") != expected_text[body["lang"]]):
                     status = "CORRECTION_MISMATCH"
     except urllib.error.HTTPError as error:
         status = error.code
         error.close()
     except (ValueError, AttributeError):
         status = "INVALID_RESPONSE"
-    except (urllib.error.URLError, TimeoutError, OSError):
+    except TimeoutError:
+        status = "CLIENT_TIMEOUT"
+    except OSError:
         status = "NETWORK_ERROR"
+    elapsed = time.monotonic() - started
+    if path == "/text/correct":
+        if status == 200 and elapsed >= correction_wait_seconds:
+            status = "CLIENT_TIMEOUT"
+        details.append(f"durationMs={round(elapsed * 1000)}")
     ok = status == expected
     failed = failed or not ok
-    print("PASS" if ok else "FAIL", method, path, (body or {}).get("lang", ""), status, "expected=" + str(expected))
+    print("PASS" if ok else "FAIL", method, path, (body or {}).get("lang", ""), status, "expected=" + str(expected), *details)
 
 if not failed and os.environ["TTS_SMOKE_CHECK_AUDIO"] == "1":
     step = "/history"

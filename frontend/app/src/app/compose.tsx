@@ -219,12 +219,12 @@ function ComposeBody({ keyboard }: { keyboard: { visible: boolean; height: numbe
       const correctionStarted = ttsNow();
       let correction: Correction | null = null;
       try { correction = await waiting.result; }
-      catch { checkedTexts.current.add(correctionKey); if (id === token.current) setNotice(correctionFailureNotice()); }
+      catch { if (id === token.current) setNotice(correctionFailureNotice()); }
       finally { correctionWait.current = null; if (id === token.current) setChecking(false); ttsTiming('correction_api', correctionStarted, voiceLanguage?.provider ?? '', correction?.status ?? 'SKIPPED'); }
       if (id !== token.current) return;
       if (draftRef.current !== draft) { finish(); return; }
       if (waiting.timedOut) setNotice(correctionFailureNotice('GEMINI_TIMEOUT'));
-      if (correction?.status === 'skipped') { checkedTexts.current.add(correctionKey); setNotice(correctionFailureNotice(correction.reason)); }
+      if (correction?.status === 'skipped') setNotice(correctionFailureNotice(correction.reason));
       if (correction?.status === 'checked' && correction.hasTypos && correction.correctedText !== input.text) {
         pendingInput.current = { input, document: draft, index, limit: partLimit, approvalKey: key };
         setReview(correction); setStage(''); return;

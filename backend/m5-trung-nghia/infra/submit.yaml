@@ -77,6 +77,15 @@ Parameters:
     Type: String
     Default: 'false'
     AllowedValues: ['true', 'false']
+  GeminiTypoModel:
+    Type: String
+    Default: gemini-3.1-flash-lite
+    AllowedPattern: 'gemini-[A-Za-z0-9._-]{1,60}'
+  GeminiTypoTimeoutSeconds:
+    Type: Number
+    Default: 12
+    MinValue: 1
+    MaxValue: 14
   GeminiTtsEnabled:
     Type: String
     Default: 'false'
@@ -132,11 +141,6 @@ Parameters:
     Default: 100
     MinValue: 1
     MaxValue: 10000
-  GeminiTimeoutSeconds:
-    Type: Number
-    Default: 20
-    MinValue: 1
-    MaxValue: 22
   TypoCheckMaxChars:
     Type: Number
     Default: 1000
@@ -201,6 +205,8 @@ Resources:
           GEMINI_OCR_MODEL: !Ref GeminiOcrModel
           OCR_DAILY_CALL_LIMIT: !Ref OcrDailyCallLimit
           GEMINI_TYPO_ENABLED: !Ref GeminiTypoEnabled
+          GEMINI_TYPO_MODEL: !Ref GeminiTypoModel
+          GEMINI_TYPO_TIMEOUT_SECONDS: !Ref GeminiTypoTimeoutSeconds
           GEMINI_TTS_ENABLED: !Ref GeminiTtsEnabled
           GEMINI_TTS_MODEL: !Ref GeminiTtsModel
           GEMINI_TTS_DAILY_CALL_LIMIT: !Ref GeminiTtsDailyCallLimit
@@ -212,7 +218,6 @@ Resources:
           GEMINI_TRANSLATION_TIMEOUT_SECONDS: !Ref GeminiTranslationTimeoutSeconds
           TRANSLATION_DAILY_CALL_LIMIT: !Ref TranslationDailyCallLimit
           STORY_TRANSLATION_DAILY_CHARS: !Ref StoryTranslationDailyChars
-          GEMINI_TIMEOUT_SECONDS: !Ref GeminiTimeoutSeconds
           TYPO_CHECK_MAX_CHARS: !Ref TypoCheckMaxChars
           TYPO_MAX_CHANGES: !Ref TypoMaxChanges
           TYPO_DAILY_CALL_LIMIT: !Ref TypoDailyCallLimit

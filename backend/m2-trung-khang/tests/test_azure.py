@@ -253,6 +253,7 @@ class AzureRegistryTest(unittest.TestCase):
                         {"ParameterKey": "DemoToken", "ParameterValue": "****"},
                         {"ParameterKey": "MemberAccess", "ParameterValue": "****"},
                         {"ParameterKey": "GeminiEmotionEnabled", "ParameterValue": "true"},
+                        {"ParameterKey": "GeminiModel", "ParameterValue": "gemini-shared"},
                         {"ParameterKey": "AllowedOrigin", "ParameterValue": "https://old.example"},
                         {"ParameterKey": "DailyCharLimit", "ParameterValue": "6000"},
                         {"ParameterKey": "TtsApiParameterName", "ParameterValue": "/old"},
@@ -272,7 +273,8 @@ class AzureRegistryTest(unittest.TestCase):
                     mock.patch.object(setup, "registry_matches", return_value=b"registry"), mock.patch.object(setup, "aws", side_effect=fake_aws):
                 setup.plan()
                 setup.plan(daily_char_limit=200000)
-                setup.plan(gemini_typo='true', gemini_parameter='/tts/dev/gemini', gemini_model='gemini-test')
+                setup.plan(gemini_typo='true', gemini_parameter='/tts/dev/gemini',
+                           typo_model='gemini-test', typo_timeout_seconds=13)
             creation = next(options["payload"] for args, options in calls if args[:2] == ("cloudformation", "create-change-set"))
             parameters = {p["ParameterKey"]: p for p in creation["Parameters"]}
             self.assertTrue(parameters["DemoToken"]["UsePreviousValue"])
@@ -288,7 +290,9 @@ class AzureRegistryTest(unittest.TestCase):
             typo = {p["ParameterKey"]: p for p in plans[-1]["Parameters"]}
             self.assertEqual(typo["GeminiTypoEnabled"]["ParameterValue"], "true")
             self.assertEqual(typo["GeminiApiParameterName"]["ParameterValue"], "/tts/dev/gemini")
-            self.assertEqual(typo["GeminiModel"]["ParameterValue"], "gemini-test")
+            self.assertEqual(typo["GeminiTypoModel"]["ParameterValue"], "gemini-test")
+            self.assertEqual(typo["GeminiTypoTimeoutSeconds"]["ParameterValue"], "13")
+            self.assertTrue(typo["GeminiModel"]["UsePreviousValue"])
             self.assertEqual(parameters["TtsProvider"]["ParameterValue"], "azure")
             self.assertEqual(parameters["TtsApiParameterName"]["ParameterValue"], setup.PARAMETER)
             self.assertFalse(any(args[:2] == ("cloudformation", "execute-change-set") for args, _ in calls))

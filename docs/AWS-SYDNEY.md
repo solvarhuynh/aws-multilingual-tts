@@ -99,10 +99,53 @@ Nếu thiếu cấu hình, dùng `configure --region eastasia` và `configure-tr
 python3 deployment/scripts/azure.py plan --enable-aws-services --voice-clone false \
   --gemini-parameter /tts/sydney/gemini --gemini-typo true --gemini-translation true \
   --gemini-emotion true --gemini-ocr true --gemini-tts true \
+  --typo-model gemini-3.1-flash-lite --typo-timeout-seconds 12 \
   --gemini-model gemini-3.6-flash --ocr-model gemini-3.5-flash-lite
 ```
 
 Đây là phương án thay cho lệnh plan tối thiểu dưới đây. Khi tắt VieNeu, template tạm bỏ VoiceCloneLayer và bỏ qua model. Nếu stack đang bật VieNeu, cần xem tác động tắt trước khi áp dụng. Artifact có tiền tố releases/ theo mã băm nguồn. Tạo plan mới nếu thay đổi source. Sau khi duyệt, chạy apply và web như bên dưới. Không chạy lại plan tối thiểu trước apply.
+
+### Cập nhật riêng Gemini sửa chính tả
+
+Dùng checkout chứa bản sửa sau khi đã xác minh tài khoản Sydney theo mục 2. Nếu thiếu state/catalog Azure hoặc khác với stack hiện hành, chạy `python3 deployment/scripts/azure.py restore-azure`. Lệnh này khôi phục cấu hình từ stack và dùng key Speech có sẵn để tải catalog. Nếu CloudShell có tệp `.tts-translator.json`, đối chiếu vùng và tên tham số Translator trong tệp với stack trước khi lập plan vì script sẽ đọc tệp này. Bỏ `TTS_MEMBER_ACCESS` nếu cần giữ phân quyền trên stack.
+
+Đọc tên SSM đang cấu hình và kiểm có SecureString. Lệnh chỉ in tên và loại tham số.
+
+```bash
+tts_gemini_parameter=$(aws cloudformation describe-stacks --stack-name tts-sydney \
+  --query "Stacks[0].Parameters[?ParameterKey=='GeminiApiParameterName'].ParameterValue | [0]" --output text)
+if [[ "$tts_gemini_parameter" == /tts/sydney/* ]]; then
+  aws ssm get-parameter --name "$tts_gemini_parameter" --query 'Parameter.[Name,Type]' --output table
+fi
+```
+
+Nếu stack chưa có cấu hình Gemini, chạy `python3 deployment/scripts/azure.py configure-gemini`, nhập key qua prompt kín rồi thêm `--gemini-parameter /tts/sydney/gemini` vào lệnh `plan`. Nếu tham số đã được trỏ đúng nhưng key đã hết hiệu lực, cập nhật giá trị bằng prompt kín tại đúng tham số. `configure-gemini` ghi vào `/tts/sydney/gemini`. Khi thay key đang dùng, cache trong Lambda có thể giữ giá trị cũ đến 60 giây.
+
+```bash
+unset TTS_MEMBER_ACCESS
+python3 deployment/scripts/azure.py plan --gemini-typo true \
+  --typo-model gemini-3.1-flash-lite --typo-timeout-seconds 12
+```
+
+Kiểm tra Change Set của `tts-sydney` và nested stacks. Đối chiếu ba tham số chính tả, `DemoToken` và các cấu hình provider đang bật. Nếu `plan` báo không có thay đổi, bỏ qua `apply`.
+
+```bash
+python3 deployment/scripts/azure.py apply
+```
+
+```bash
+bash deployment/scripts/sandbox.sh web
+bash deployment/scripts/sandbox.sh e2e-typo
+```
+
+`e2e-typo` phải in `PASS POST /text/correct` cho cả `vi-VN` và `en-US`. Hai mẫu phải được sửa đúng trong giới hạn 20 giây của giao diện. Phản hồi `skipped`, sai nội dung hoặc từ cache đều làm lệnh thất bại. Kiểm thêm web và app với hai câu `Xin chàoo mọi người.` và `Helllo everyone.`. Trong màn Tạo giọng đọc, chọn ngôn ngữ tương ứng, bật kiểm tra chính tả, rồi xác minh màn duyệt hiện đề xuất trước khi tạo giọng. Kiểm nút bỏ qua bằng một câu mới.
+
+```bash
+aws logs tail /aws/lambda/tts-submit-sydney --since 15m \
+  --filter-pattern '{ ($.operation = "correct") || ($.operation = "gemini_correction_provider") }'
+```
+
+Đối chiếu `keyLookupMs`, `quotaMs`, `providerMs` và `reviewMs` để xác định bước chiếm thời gian. Nếu nhận `FEATURE_UNAVAILABLE`, kiểm tra cờ bật và cấu hình được truyền đến Submit. `GEMINI_KEY_UNAVAILABLE` hướng tới tên SSM, quyền đọc/giải mã hoặc định dạng danh sách key. `GEMINI_AUTH` liên quan đến key và quyền truy cập dự án Google. `GEMINI_MODEL` yêu cầu kiểm tra tên model và quyền dùng model đó. `GEMINI_QUOTA` là hạn mức Google, `GEMINI_DAILY_LIMIT` là hạn mức ứng dụng, còn `GEMINI_QUOTA_UNAVAILABLE` là lỗi trong bước lưu bộ đếm S3.
 
 ### Cập nhật backend trước
 

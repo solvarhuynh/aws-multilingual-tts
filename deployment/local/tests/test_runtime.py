@@ -87,7 +87,7 @@ class RuntimeTests(unittest.TestCase):
         import correction
         boto3.client('ssm', region_name='us-east-1').put_parameter(
             Name='/local/typo', Value='test-one,test-two', Type='SecureString')
-        with patch.dict(os.environ, GEMINI_TYPO_ENABLED='true', GEMINI_MODEL='gemini-test',
+        with patch.dict(os.environ, GEMINI_TYPO_ENABLED='true', GEMINI_TYPO_MODEL='gemini-test',
                         GEMINI_API_PARAMETER_NAME='/local/typo'), patch.object(correction, '_cached_name', None), \
                 patch.object(correction._opener, 'open') as provider:
             for lang, original, corrected in [('vi', 'Xin chàoo mọi người.', 'Xin chào mọi người.'),

@@ -52,7 +52,7 @@ class M5IntegrationTest(FlowTestCase):
     def test_correction_enabled_and_provider_failure_through_router(self):
         suggestion = {"correctedText": "Xin chào"}
         settings = {"GEMINI_TYPO_ENABLED": "true", "GEMINI_API_PARAMETER_NAME": "/tts/dev/gemini",
-                    "GEMINI_MODEL": "gemini-test"}
+                    "GEMINI_TYPO_MODEL": "gemini-test"}
         with mock.patch.dict(os.environ, settings), \
              mock.patch.object(submit.correction, "_read_key", return_value="fake-key"), \
              mock.patch.object(submit.correction, "_provider", return_value=suggestion) as provider:
