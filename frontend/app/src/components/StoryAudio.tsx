@@ -15,6 +15,7 @@ import { expressionOptions } from '../../../shared/expression';
 import type { ApprovedTranslation } from '../../../shared/story-translation';
 import type { StoryChapter, StoryChapterAudio, StoryPlan, StoryProgress } from '../../../shared/story';
 import { languageNames } from '../../../shared/languages';
+import { storyItemError as itemError } from '../../../shared/story-errors';
 
 export default function StoryAudio({ chapter, storyTitle, targetLang }: { chapter: StoryChapter; storyTitle: string; targetLang: string }) {
   const { colors, allLanguages } = useStudio(), playback = usePlayback();
@@ -65,8 +66,6 @@ export default function StoryAudio({ chapter, storyTitle, targetLang }: { chapte
   }, [progress, now]);
   const active = progress?.status === 'RUNNING' || progress?.status === 'PAUSING';
   const statuses: Record<string, string> = { DRAFT: 'Chờ xác nhận', RUNNING: 'Đang tạo audio', PAUSING: 'Đang dừng', PAUSED: 'Đã tạm dừng', COMPLETED: 'Hoàn tất', STALE: 'Nội dung đã thay đổi', BLOCKED_QUOTA: 'Đã hết hạn mức', NEEDS_ATTENTION: 'Cần kiểm tra' };
-  const itemError = (code?: string | null) => code === 'GEMINI_TTS_QUOTA'
-    ? 'Gemini đang giới hạn lượt hoặc hết quota. Thử lại sau, hoặc tạo kế hoạch mới bằng Azure Speech.' : code ?? 'Lỗi tạm thời';
   const providerQuotaFailed = progress?.items.some(item => item.errorCode === 'GEMINI_TTS_QUOTA') ?? false;
   const setup = <>
     <View style={{ gap: 18 }}><Label size={20} weight="600">Giọng kể</Label>

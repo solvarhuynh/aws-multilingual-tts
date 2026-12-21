@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from 'react-dom';
-import { unavailableVoiceSample, voiceSampleUrl } from '../../shared/voice-preview';
+import { geminiVoiceSampleHint, unavailableVoiceSample, VOICE_SAMPLE_MAX_SECONDS, voiceSampleUrl } from '../../shared/voice-preview';
 import { API_BASE, DEMO, getDemoToken, saveDemoToken } from "./lib/api";
 import AudioPlayer from "./components/AudioPlayer";
 import Sidebar from "./components/Sidebar";
@@ -230,6 +230,7 @@ export default function App({ visible = true }: { visible?: boolean }) {
     if (!audio) return;
     audio.onended = null;
     audio.onerror = null;
+    audio.ontimeupdate = null;
     audio.pause();
     audio.removeAttribute('src');
     audio.load();
@@ -254,6 +255,7 @@ export default function App({ visible = true }: { visible?: boolean }) {
     if (!url) { notify(unavailableVoiceSample, true); return; }
     player.current?.pause();
     const audio = new Audio(url);
+    audio.volume = preferences.volume;
     preview.current = audio;
     previewKeyRef.current = key;
     setPreviewKey(key);
@@ -265,6 +267,7 @@ export default function App({ visible = true }: { visible?: boolean }) {
     };
     audio.onended = () => finish(false);
     audio.onerror = () => finish(true);
+    audio.ontimeupdate = () => { if (audio.currentTime >= VOICE_SAMPLE_MAX_SECONDS) finish(false); };
     previewTimer.current = setTimeout(() => finish(true), 8000);
     try {
       await audio.play();
@@ -436,6 +439,7 @@ export default function App({ visible = true }: { visible?: boolean }) {
           {!cloning && page !== 'translation' && <Select label="Lọc ngôn ngữ giọng đọc" value={languageFilter} onValueChange={setLanguageFilter}
             options={[{ value: "all", label: "Tất cả ngôn ngữ" }, ...studio.languages.map((l) => ({ value: l.lang, label: languageNames[l.lang] || l.lang }))]} />}
         </div>
+        {!DEMO && studio.provider === 'gemini' && <p className="voice-preview-note">{geminiVoiceSampleHint}</p>}
         {cloning ? <VoiceCloneManager disabled={studio.busy} selected={studio.voice}
           onUse={id => selectVoice('vi-VN', id)} onChanged={studio.loadVoices}
           pausePlayback={() => player.current?.pause()} /> : studio.voiceError ? (

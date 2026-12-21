@@ -207,11 +207,13 @@ Sau khi bật trên Sydney, các changeset tiếp theo từ source mới giữ t
 - `cfn-lint` đạt cho root và các template con ở `ap-southeast-2` và `us-east-1`. Changeset được kiểm local bằng fixture có nested stack.
 - Các lượt kiểm local dùng dữ liệu mẫu. Checklist ở mục 4 là phần còn lại để xác nhận dịch vụ thực và thiết bị thật.
 
-## Xuất bản MP3 nghe thử giọng
+## Nghe thử giọng và xuất bản mẫu riêng
 
-Web và app đọc một câu mẫu ngắn từ `/voice-samples/v1/<provider>/<locale>/<voice>.mp3` qua CloudFront. Tệp nằm trong bucket web riêng tư, nằm ngoài gói Lambda và không đi kèm bản build Vite/Expo. Mỗi lần nghe tải clip đã xuất bản, không tạo job, không tăng lịch sử và không gọi nhà cung cấp TTS.
+Web và app phát clip có sẵn, tối đa 8 giây theo thời gian audio. Gemini dùng 30 mẫu WAV công khai của Google tại `https://www.gstatic.com/aistudio/voices/samples/<voice>.wav`; mẫu bằng tiếng Anh và được ghi rõ trên giao diện, độc lập với ngôn ngữ chọn khi tạo bản thu. Azure dùng danh sách 214 mẫu chính thức lấy từ [Microsoft Voice Gallery](https://speech.microsoft.com/portal/voicegallery), tại `https://ai.azure.com/speechassetscache/ttsvoice/Masterpieces/`. Tên tệp phân biệt chữ hoa/chữ thường, được lưu trong danh sách dùng chung cho web/app. Chỉ metadata đường dẫn được đóng gói trong frontend, không đưa WAV vào Lambda hoặc bản build. Các URL công khai này cần thiết bị truy cập được Google/Microsoft; không dùng key và không gửi văn bản người dùng.
 
-Trước khi chạy `sandbox.sh web`, xem danh sách bằng `python3 deployment/scripts/publish_voice_samples.py --polly`. Sau đó thêm `--publish` để tạo bảy mẫu Polly Standard còn thiếu. Có thể thêm `--voice azure/vi-VN/vi-VN-HoaiMyNeural` khi đã khôi phục catalog Azure. Mẫu Gemini được chọn riêng theo catalog và cần bộ mã hóa `lameenc` trong Python trên CloudShell. Mỗi clip tối đa 8 giây và 128 KiB. Các lần xuất bản lại dùng object hiện có, còn lúc nghe chỉ phát sinh yêu cầu đọc và phân phối dữ liệu. Nếu chưa xuất bản một giọng, giao diện báo mẫu chưa có hoặc không tải được. VieNeu dùng mẫu hồ sơ riêng tư đã có.
+Polly và các giọng Azure chưa có trong danh sách công khai tiếp tục đọc `/voice-samples/v1/<provider>/<locale>/<voice>.mp3` từ bucket web riêng tư qua CloudFront. Nếu thiếu mẫu Polly, xem danh sách bằng `python3 deployment/scripts/publish_voice_samples.py --polly`, sau đó thêm `--publish` để tạo các mẫu còn thiếu. Azure ngoài danh sách công khai dùng `--voice azure/<locale>/<voiceId>` khi đã khôi phục catalog. Script mặc định chỉ lập danh sách; `--publish` gọi TTS có thể tính phí và tải MP3 lên S3. Mỗi MP3 tối đa 8 giây và 128 KiB; chạy lại dùng object hiện có. Mẫu Gemini và Azure chính thức không cần bước xuất bản này. VieNeu dùng mẫu hồ sơ riêng tư đã có.
+
+Mỗi lần nghe thử chỉ tải clip, không tạo job, không tăng lịch sử và không gọi API tổng hợp giọng. Nếu mẫu Polly/Azure riêng chưa được xuất bản hoặc mạng không tải được mẫu, giao diện báo lỗi thay vì đổi nguồn giọng. Cập nhật mã frontend cần build và chạy `bash deployment/scripts/sandbox.sh web` để thay bản desktop/mobile trên CloudFront; sửa source local chưa cập nhật website đang chạy. Lệnh upload hiện tại giữ các mẫu MP3 đã có trong bucket web.
 
 ## Cập nhật đã kiểm ngày 20/12/2026
 

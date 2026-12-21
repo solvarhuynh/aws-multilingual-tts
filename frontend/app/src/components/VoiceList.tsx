@@ -1,5 +1,5 @@
 import { useIsFocused } from 'expo-router';
-import { unavailableVoiceSample, voiceSampleUrl } from '../../../shared/voice-preview';
+import { geminiVoiceSampleHint, unavailableVoiceSample, VOICE_SAMPLE_MAX_SECONDS, voiceSampleUrl } from '../../../shared/voice-preview';
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -43,15 +43,15 @@ export default function VoiceList({ onSelect, selected, onlyLanguage, showProvid
   }, [playing, stopSample]);
   useEffect(() => {
     if (!sampleKey) return;
-    const finished = sampleStatus.error || sampleStatus.didJustFinish;
+    const finished = sampleStatus.error || sampleStatus.didJustFinish || sampleStatus.currentTime >= VOICE_SAMPLE_MAX_SECONDS;
     if (!finished && sampleStatus.isLoaded) return;
     const timer = setTimeout(() => {
       stopSample();
       setSampleKey('');
-      if (!sampleStatus.didJustFinish) setError(unavailableVoiceSample);
+      if (sampleStatus.error || !finished) setError(unavailableVoiceSample);
     }, finished ? 0 : 8000);
     return () => clearTimeout(timer);
-  }, [sampleKey, sampleStatus.error, sampleStatus.didJustFinish, sampleStatus.isLoaded, stopSample]);
+  }, [sampleKey, sampleStatus.error, sampleStatus.didJustFinish, sampleStatus.currentTime, sampleStatus.isLoaded, stopSample]);
 
   function listen(key: string, lang: string, voice: string) {
     if (!focused || !active) return;
@@ -93,6 +93,7 @@ export default function VoiceList({ onSelect, selected, onlyLanguage, showProvid
           style={{ color: filter === item.id ? colors.bg : colors.secondary }}>{item.title}</Label></Pressable>)}
     </ScrollView>
     {DEMO && <Label muted size={12}>Nghe thử bằng giọng trên thiết bị.</Label>}
+    {!DEMO && provider === 'gemini' && <Label muted size={12}>{geminiVoiceSampleHint}</Label>}
     {loadingVoices && <View style={{ alignItems: 'center', gap: 12, padding: 24 }}><ActivityIndicator color={colors.blue} /><Label muted>Đang tải giọng đọc…</Label></View>}
     {!!voiceError && <><Empty icon="mic" title="Chưa tải được giọng đọc" detail={voiceError} /><Action onPress={() => void reloadVoices()}>Tải lại giọng đọc</Action></>}
     {!loadingVoices && !voiceError && filtered.length === 0 && <Empty icon="mic" title="Không tìm thấy giọng" detail={filter === 'saved' ? 'Chạm trái tim để lưu giọng.' : 'Thử tên hoặc ngôn ngữ khác.'} />}
