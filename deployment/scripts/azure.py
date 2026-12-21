@@ -364,14 +364,16 @@ def stage_runtime(stage, layer, bucket, prefix, files):
     install_linux(runtime, "-r", str(WORKER.parent / "scripts/voice_clone_requirements.txt"))
     install_linux(runtime, "--no-deps", "vieneu==3.8.4")
     archive = stage / "runtime.zip"
-    with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, compresslevel=3) as z:
+    runtime_bytes = 0
+    with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as z:
         for path in sorted(runtime.rglob("*")):
             if not path.is_file():
                 continue
-            if path.suffix == ".so":
+            runtime_bytes += path.stat().st_size
+            if re.search(r"\.so(?:\.|$)", path.name):
                 with path.open("rb") as stream:
                     header = stream.read(20)
-                if header[:5] != b"\x7fELF\x02" or header[18:20] != b"\x3e\x00":
+                if header[:6] != b"\x7fELF\x02\x01" or header[18:20] != b"\x3e\x00":
                     raise ValueError("Sai kiến trúc native VieNeu: " + path.name)
             info = zipfile.ZipInfo(path.relative_to(runtime).as_posix())
             info.compress_type = zipfile.ZIP_DEFLATED
@@ -382,8 +384,11 @@ def stage_runtime(stage, layer, bucket, prefix, files):
         for chunk in iter(lambda: stream.read(1024 * 1024), b""):
             digest.update(chunk)
     sha = digest.hexdigest()
-    aws("s3", "cp", str(archive), f"s3://{bucket}/{prefix}/runtime/{sha}.zip",
+    key = f"{prefix}/runtime/{sha}.zip"
+    archive_bytes = archive.stat().st_size
+    aws("s3", "cp", str(archive), f"s3://{bucket}/{key}", "--metadata", f"sha256={sha}",
         "--sse", "AES256", "--only-show-errors", parse_json=False)
+    print(f"VieNeu runtime S3: {archive_bytes:,} byte nén, {runtime_bytes:,} byte giải nén, SHA-256 {sha}")
     python = layer / "python"
     python.mkdir(parents=True)
     (python / "tts_vieneu_runtime.py").write_text(f"DIGEST = {sha!r}\nFILES = {files!r}\n")
@@ -403,8 +408,9 @@ def packaged_template(work, gemini_tts=False, voice_clone=None):
             layer = stage / "voice_clone_layer"
             stage_runtime(stage, layer, *voice_clone)
             roots.append(layer)
-        if sum(f.stat().st_size for root in roots
-               for f in root.rglob("*") if f.is_file()) >= 250 * 1024**2:
+        package_bytes = sum(f.stat().st_size for root in roots for f in root.rglob("*") if f.is_file())
+        print(f"Worker và các layer Lambda: {package_bytes:,} / {250 * 1024**2:,} byte giải nén")
+        if package_bytes > 250 * 1024**2:
             raise ValueError("Worker và các layer đạt giới hạn 250 MiB, chưa tạo changeset.")
         child = (ROOT / "backend/m2-trung-khang/infra/tts.yaml").read_text(encoding="utf-8")
         child = child.replace("CodeUri: ../synthesize", "CodeUri: " + json.dumps(str(target)))
@@ -436,19 +442,37 @@ def clone_model_ready(stack, prefix):
     if not bucket:
         raise ValueError("Chưa tìm thấy JobsBucketName; tạo stack cơ sở trước khi bật VieNeu")
     try:
-        response = aws("s3", "get_object", payload={"Bucket": bucket, "Key": f"{prefix.strip('/')}/_READY.json"})
-        ready = json.loads(response["Body"].read())
-        response["Body"].close()
-    except AwsError:
-        raise
-    except Exception:
-        raise ValueError("Chưa có model VieNeu hoàn chỉnh trong JobsBucket; tải model lên trước khi bật.") from None
+        response = aws("s3", "get_object", payload={"Bucket": bucket, "Key": f"{prefix}/_READY.json"})
+        with response["Body"] as stream:
+            raw = stream.read(64 * 1024 + 1)
+            if len(raw) > 64 * 1024:
+                raise ValueError("Manifest lớn hơn giới hạn")
+            ready = json.loads(raw)
+    except AwsError as error:
+        raise ValueError(f"Không đọc được {prefix}/_READY.json: AWS {error.code}.") from None
+    except (ValueError, UnicodeError):
+        raise ValueError("Manifest VieNeu không đọc được.") from None
     files = verify_manifest(ready, prefix)
     for item in files:
-        obj = aws("s3", "head_object", payload={"Bucket": bucket, "Key": item["key"]})
-        if obj["ContentLength"] != item["bytes"] or obj.get("Metadata", {}).get("sha256", item["sha256"]) != item["sha256"]:
+        try:
+            obj = aws("s3", "head_object", payload={"Bucket": bucket, "Key": item["key"]})
+        except AwsError as error:
+            raise ValueError(f"Không đọc được {item['key']}: AWS {error.code}.") from None
+        if obj["ContentLength"] != item["bytes"] or obj.get("Metadata", {}).get("sha256") != item["sha256"]:
             raise ValueError("Model S3 không khớp manifest: " + item["key"])
     return bucket, prefix, {f["key"]: f["sha256"] for f in files}
+
+
+def check_clone_model():
+    stack = current_stack()
+    if not stack:
+        raise ValueError("Chưa có stack để kiểm tra model VieNeu.")
+    prefix = next((p.get("ParameterValue") for p in stack.get("Parameters", [])
+                   if p["ParameterKey"] == "VoiceCloneModelPrefix"), None)
+    if not prefix:
+        raise ValueError("Stack chưa có tham số VoiceCloneModelPrefix.")
+    _, prefix, files = clone_model_ready(stack, model_prefix(prefix))
+    print(f"PASS {len(files)} tệp tại {prefix} khớp kích thước và metadata SHA-256 trong manifest.")
 
 
 def plan(daily_char_limit=None, *, gemini_ocr=None, ocr_model=None, ocr_daily_calls=None, gemini_parameter=None,
@@ -613,7 +637,8 @@ def status():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("action", choices=("sync-token", "configure", "restore-azure", "configure-translator", "configure-gemini", "plan", "apply", "status"))
+    parser.add_argument("action", choices=("sync-token", "configure", "restore-azure", "configure-translator", "configure-gemini",
+                                            "check-vieneu-model", "plan", "apply", "status"))
     parser.add_argument("--region", default="eastasia", help="Vùng của resource Azure")
     parser.add_argument("--daily-char-limit", type=int, help="Chỉ dùng với plan; ghi đè quota TTS/ngày trong changeset, không tự apply")
     parser.add_argument("--enable-aws-services", action="store_true",
@@ -666,7 +691,7 @@ def main():
                  voice_clone=args.voice_clone, voice_clone_model_prefix=args.voice_clone_model_prefix,
                  voice_clone_memory_mb=args.voice_clone_memory_mb, enable_aws_services=args.enable_aws_services)
         else:
-            {"apply": apply, "status": status}[args.action]()
+            {"apply": apply, "status": status, "check-vieneu-model": check_clone_model}[args.action]()
     except urllib.error.HTTPError as error:
         print(f"FAIL Azure HTTP {error.code}; kiểm tra key/vùng/quyền.", file=sys.stderr)
         raise SystemExit(1)

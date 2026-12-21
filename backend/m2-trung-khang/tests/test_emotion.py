@@ -80,6 +80,21 @@ class EmotionTest(unittest.TestCase):
             self.classify({"status": "completed", "steps": [{"type": "model_output", "content": [{"type": "text", "text": '{"style":"angry"}'}]}]})
         self.assertEqual(caught.exception.code, "EMOTION_UNAVAILABLE")
 
+    def test_auto_accepts_outputs_response(self):
+        self.assertEqual(self.classify({"status": "completed", "outputs": [
+            {"type": "text", "text": '{"style":"sad"}'}]}), "sad")
+
+    def test_outputs_still_require_complete_single_allowed_style(self):
+        for result in [
+            {"status": "in_progress", "outputs": [{"type": "text", "text": '{"style":"sad"}'}]},
+            {"status": "completed", "outputs": [{"type": "text", "text": '{"style":"angry"}'}]},
+            {"status": "completed", "outputs": [{"type": "text", "text": '{"style":"sad"}'}] * 2},
+            {"status": "completed", "steps": [], "outputs": [{"type": "text", "text": '{"style":"sad"}'}]},
+        ]:
+            with self.subTest(result=result), self.assertRaises(PermanentProviderError) as caught:
+                self.classify(result)
+            self.assertEqual(caught.exception.code, "EMOTION_UNAVAILABLE")
+
     def test_quota_denies_before_network(self):
         with self.assertRaises(PermanentProviderError) as caught:
             self.classify({}, reserve=False)

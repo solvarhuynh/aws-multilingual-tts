@@ -1,4 +1,6 @@
 import hashlib
+import io
+import json
 import os
 from pathlib import Path
 import shutil
@@ -10,7 +12,7 @@ import zipfile
 
 from deployment.scripts import azure
 from voice_clone_manifest import ARTIFACTS, CODEC_REVISION, VIE_REVISION, model_prefix, verify_manifest
-from voice_runtime import install
+from voice_runtime import cache_model_file, install
 
 
 class DeploymentTests(unittest.TestCase):
@@ -52,6 +54,44 @@ class DeploymentTests(unittest.TestCase):
                 verify_manifest(dict(ready, files=bad), prefix)
         with self.assertRaises(ValueError):
             verify_manifest(ready, "wrong")
+        for malformed in ([], dict(ready, files=[None, *files[1:]]), dict(ready, files=[dict(files[0], key=[]), *files[1:]])):
+            with self.assertRaises(ValueError):
+                verify_manifest(malformed, prefix)
+
+    def test_s3_model_preflight_rejects_missing_checksum_metadata(self):
+        prefix = "voice-clone/vieneu-3.8.4"
+        files = [{"key": f"{prefix}/{folder}/{name}", "sha256": sha or "a" * 64, "bytes": 1}
+                 for folder, items in ARTIFACTS.items() for name, sha in items.items()]
+        ready = dict(modelRevision=VIE_REVISION, codecRevision=CODEC_REVISION, files=files)
+        stack = {"Outputs": [{"OutputKey": "JobsBucketName", "OutputValue": "private-jobs"}]}
+        responses = [{"Body": io.BytesIO(json.dumps(ready).encode())}, {"ContentLength": 1}]
+        with patch.object(azure, "aws", side_effect=responses), self.assertRaisesRegex(ValueError, "không khớp manifest"):
+            azure.clone_model_ready(stack, prefix)
+
+    def test_partial_or_corrupt_model_is_not_promoted_to_cache(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "model.onnx"
+            expected = hashlib.sha256(b"valid").hexdigest()
+            client = Mock()
+            client.head_object.return_value = {"ContentLength": 5}
+
+            def incomplete(bucket, key, filename, **kwargs):
+                Path(filename).write_bytes(b"part")
+                raise OSError("network interrupted")
+
+            client.download_file.side_effect = incomplete
+            with self.assertRaises(OSError):
+                cache_model_file(client, "bucket", "key", path, expected)
+            self.assertEqual(list(path.parent.iterdir()), [])
+            client.download_file.side_effect = lambda bucket, key, filename, **kwargs: Path(filename).write_bytes(b"wrong")
+            with self.assertRaisesRegex(ValueError, "Checksum"):
+                cache_model_file(client, "bucket", "key", path, expected)
+            self.assertEqual(list(path.parent.iterdir()), [])
+            client.download_file.side_effect = lambda bucket, key, filename, **kwargs: Path(filename).write_bytes(b"valid")
+            for _ in range(2):
+                cache_model_file(client, "bucket", "key", path, expected)
+            self.assertEqual(path.read_bytes(), b"valid")
+            self.assertEqual(client.download_file.call_count, 3)
 
     def test_runtime_verified_before_load_and_cached(self):
         with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ), patch.object(sys, "path", sys.path.copy()):
@@ -60,7 +100,12 @@ class DeploymentTests(unittest.TestCase):
             with zipfile.ZipFile(archive, "w") as bundle:
                 bundle.writestr("module.py", "pass")
             client = Mock()
-            client.download_file.side_effect = lambda bucket, key, path: shutil.copyfile(archive, path)
+            client.head_object.return_value = {"ContentLength": archive.stat().st_size}
+            client.download_file.side_effect = lambda bucket, key, path, **kwargs: shutil.copyfile(archive, path)
+            with patch("voice_runtime.shutil.disk_usage", return_value=Mock(free=0)):
+                with self.assertRaises(OSError):
+                    install(client, "bucket", "prefix", "0" * 64, cache)
+                client.download_file.assert_not_called()
             with self.assertRaises(ValueError):
                 install(client, "bucket", "prefix", "0" * 64, cache)
             self.assertFalse(list(cache.glob("vieneu-*")))

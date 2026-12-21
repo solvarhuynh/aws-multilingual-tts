@@ -39,13 +39,17 @@ def model_prefix(value):
 def verify_manifest(ready, prefix):
     import re
     expected = {f"{prefix}/{folder}/{name}": sha for folder, files in ARTIFACTS.items() for name, sha in files.items()}
+    if not isinstance(ready, dict):
+        raise ValueError("Manifest VieNeu không hợp lệ.")
     files = ready.get("files")
     if (ready.get("modelRevision") != VIE_REVISION or ready.get("codecRevision") != CODEC_REVISION
             or not isinstance(files, list) or len(files) != len(expected)):
         raise ValueError("Sai revision hoặc thiếu tệp VieNeu.")
     for item in files:
+        if not isinstance(item, dict):
+            raise ValueError("Danh sách tệp VieNeu không hợp lệ.")
         key, sha, size = item.get("key"), item.get("sha256"), item.get("bytes")
-        if (key not in expected or not re.fullmatch("[a-f0-9]{64}", str(sha))
+        if (not isinstance(key, str) or key not in expected or not isinstance(sha, str) or not re.fullmatch("[a-f0-9]{64}", sha)
                 or expected.pop(key) not in ("", sha) or type(size) is not int or size < 1):
             raise ValueError("Danh sách tệp, kích thước hoặc checksum VieNeu không hợp lệ.")
     return files

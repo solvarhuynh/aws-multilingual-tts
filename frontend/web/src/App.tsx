@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from 'react-dom';
-import { previewNotice, voicePreview } from '../../shared/voice-preview';
-import { api, DEMO, getDemoToken, saveDemoToken } from "./lib/api";
+import { geminiVoiceSampleHint, unavailableVoiceSample, VOICE_SAMPLE_MAX_SECONDS, voiceSampleUrl } from '../../shared/voice-preview';
+import { API_BASE, DEMO, getDemoToken, saveDemoToken } from "./lib/api";
 import AudioPlayer from "./components/AudioPlayer";
 import Sidebar from "./components/Sidebar";
 import PageHeader from "./components/PageHeader";
@@ -218,24 +218,66 @@ export default function App({ visible = true }: { visible?: boolean }) {
     return () => desktop.removeEventListener("change", close);
   }, [dialog]);
 
-  const preview = useRef<AbortController | null>(null);
+  const preview = useRef<HTMLAudioElement | null>(null);
+  const previewTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const previewKeyRef = useRef('');
   const [previewKey, setPreviewKey] = useState('');
+  const stopPreview = useCallback(() => {
+    const audio = preview.current;
+    preview.current = null;
+    previewKeyRef.current = '';
+    if (previewTimer.current !== null) clearTimeout(previewTimer.current);
+    previewTimer.current = null;
+    if (!audio) return;
+    audio.onended = null;
+    audio.onerror = null;
+    audio.ontimeupdate = null;
+    audio.pause();
+    audio.removeAttribute('src');
+    audio.load();
+  }, []);
   useEffect(() => {
     setPreviewKey('');
-    return () => { preview.current?.abort(); preview.current = null; };
-  }, [page, studio.provider, dialog, visible]);
+    return stopPreview;
+  }, [page, studio.provider, dialog, visible, stopPreview]);
+  useEffect(() => {
+    if (!playingJobId) return;
+    stopPreview();
+    setPreviewKey('');
+  }, [playingJobId, stopPreview]);
 
-  async function listen(lang: string, voice: string) {
-    if (preview.current || !window.confirm(previewNotice)) return;
-    const request = preview.current = new AbortController();
-    setPreviewKey(`${lang}/${voice}`);
+  async function listen(provider: string, lang: string, voice: string) {
+    const key = `${provider}/${lang}/${voice}`;
+    const wasActive = previewKeyRef.current === key;
+    stopPreview();
+    setPreviewKey('');
+    if (wasActive) return;
+    const url = voiceSampleUrl(API_BASE, provider, lang, voice);
+    if (!url) { notify(unavailableVoiceSample, true); return; }
+    player.current?.pause();
+    const audio = new Audio(url);
+    audio.volume = preferences.volume;
+    preview.current = audio;
+    previewKeyRef.current = key;
+    setPreviewKey(key);
+    const finish = (failed: boolean) => {
+      if (preview.current !== audio) return;
+      stopPreview();
+      setPreviewKey('');
+      if (failed) notify(unavailableVoiceSample, true);
+    };
+    audio.onended = () => finish(false);
+    audio.onerror = () => finish(true);
+    audio.ontimeupdate = () => { if (audio.currentTime >= VOICE_SAMPLE_MAX_SECONDS) finish(false); };
+    previewTimer.current = setTimeout(() => finish(true), 8000);
     try {
-      const item = await voicePreview(api, { lang, voice, provider: studio.provider }, request.signal);
-      if (item && !request.signal.aborted) await playRecording(item);
-    } catch (error) {
-      if (!request.signal.aborted) notify(error instanceof Error ? error.message : 'Không thể nghe thử.', true);
-    } finally {
-      if (preview.current === request) { preview.current = null; setPreviewKey(''); }
+      await audio.play();
+      if (preview.current === audio && previewTimer.current !== null) {
+        clearTimeout(previewTimer.current);
+        previewTimer.current = null;
+      }
+    } catch {
+      finish(true);
     }
   }
 
@@ -398,6 +440,7 @@ export default function App({ visible = true }: { visible?: boolean }) {
           {!cloning && page !== 'translation' && <Select label="Lọc ngôn ngữ giọng đọc" value={languageFilter} onValueChange={setLanguageFilter}
             options={[{ value: "all", label: "Tất cả ngôn ngữ" }, ...studio.languages.map((l) => ({ value: l.lang, label: languageNames[l.lang] || l.lang }))]} />}
         </div>
+        {!DEMO && studio.provider === 'gemini' && <p className="voice-preview-note">{geminiVoiceSampleHint}</p>}
         {cloning ? <VoiceCloneManager disabled={studio.busy} selected={studio.voice}
           onUse={id => selectVoice('vi-VN', id)} onChanged={studio.loadVoices}
           pausePlayback={() => player.current?.pause()} /> : studio.voiceError ? (
@@ -439,9 +482,11 @@ export default function App({ visible = true }: { visible?: boolean }) {
                   <small>
                     {DEMO ? "Giọng minh họa" : providerLabel(v.provider)}
                   </small>
-                  {!DEMO && v.provider !== 'vieneu' && <Button className="secondary-button" disabled={studio.busy || !!previewKey}
-                    aria-label={`Nghe thử giọng ${v.name ?? v.id}`} onClick={() => void listen(v.lang, v.id)}>
-                    {previewKey === `${v.lang}/${v.id}` ? <Spinner /> : <Icon name="play" size={14} />} Nghe thử
+                  {!DEMO && voiceSampleUrl(API_BASE, v.provider, v.lang, v.id) && <Button className="secondary-button" disabled={studio.busy}
+                    aria-pressed={previewKey === `${v.provider}/${v.lang}/${v.id}`}
+                    aria-label={`${previewKey === `${v.provider}/${v.lang}/${v.id}` ? 'Dừng nghe thử' : 'Nghe thử'} giọng ${v.name ?? v.id}`}
+                    onClick={() => void listen(v.provider, v.lang, v.id)}>
+                    <Icon name={previewKey === `${v.provider}/${v.lang}/${v.id}` ? 'pause' : 'play'} size={14} /> {previewKey === `${v.provider}/${v.lang}/${v.id}` ? 'Dừng' : 'Nghe thử'}
                   </Button>}
                   <Button
                     className="secondary-button"

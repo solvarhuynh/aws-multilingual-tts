@@ -44,6 +44,32 @@ test("Ứng dụng: điều hướng, sidebar, loading và modal", async (suite)
       await click(env.mount.querySelector('[aria-label="Hướng dẫn"]'));
       assert.equal(env.mount.querySelector("h1").textContent, "Hướng dẫn sử dụng");
     });
+    await suite.test('Nghe thử phát MP3 tĩnh ngay và dừng khi rời danh sách, không tạo job', async () => {
+      const samples = [];
+      const before = globalThis.Audio;
+      const synthesize = api.synthesize;
+      let submits = 0;
+      api.synthesize = async () => { submits++; throw new Error('Nghe thử không cần submit'); };
+      globalThis.Audio = class {
+        constructor(url) { this.url = url; samples.push(this); }
+        async play() { this.started = true; }
+        pause() { this.stopped = true; }
+        removeAttribute() {}
+        load() {}
+      };
+      try {
+        await click(env.mount.querySelector('.sidebar a[href="#voices"]'));
+        await click(env.mount.querySelector('[aria-label="Nghe thử giọng Linh"]'));
+        assert.equal(samples[0].url, 'https://tts.test/voice-samples/v1/azure/vi-VN/Linh.mp3');
+        assert.equal(samples[0].started, true);
+        assert.equal(submits, 0);
+        await click(env.mount.querySelector('.sidebar a[href="#help"]'));
+        assert.equal(samples[0].stopped, true);
+      } finally {
+        globalThis.Audio = before;
+        api.synthesize = synthesize;
+      }
+    });
     await suite.test("Back và đổi hash phải qua kiểm tra rời trang, bấm trang hiện tại giữ trạng thái", async () => {
       const checks = [];
       const guard = event => { checks.push(location.hash); event.preventDefault(); };

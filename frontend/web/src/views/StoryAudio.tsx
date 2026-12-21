@@ -10,6 +10,7 @@ import StoryAudioSettings, { voiceName } from '../components/StoryAudioSettings'
 import { chapterRecording, storyListeningQueue, storyQueuePages } from '../../../shared/story-playback';
 import { useStoryPlayback } from '../hooks/StoryPlayback';
 import { Icon } from '../components/ui';
+import PreferenceSwitch from '../components/PreferenceSwitch';
 
 const message = (error: unknown) => error instanceof Error ? error.message : 'Chưa hoàn tất thao tác.';
 
@@ -171,8 +172,9 @@ export default function StoryAudio({ chapter, dirty, targetLang, approvedRevisio
     !(samePlan && !!progress && progress.status !== 'DRAFT');
   const setup = <div className="story-generation">
       {dirty && <p className="story-hint">Lưu nội dung chương trước khi tạo audio.</p>}
-      {approvedRevision && <label className="story-audio-source"><input type="checkbox" checked={useApproved}
-        onChange={event => setUseApproved(event.target.checked)} /> Đọc bản dịch đã duyệt</label>}
+      {approvedRevision && <div className="story-audio-source"><span>Đọc bản dịch đã duyệt</span>
+        <PreferenceSwitch label="Đọc bản dịch đã duyệt" checked={useApproved} onChange={setUseApproved}
+          disabled={busy || ['RUNNING', 'PAUSING'].includes(progress?.status || '')} /></div>}
       {plan?.textSource === 'approved_translation' && approvedRevision && plan.translationRevision !== approvedRevision &&
         <p className="story-hint">Bản dịch đã duyệt mới hơn kế hoạch audio này. Tạo kế hoạch mới để đọc bản mới.</p>}
       <details className="story-voice-options"><summary><Icon name="mic" size={18} />

@@ -18,9 +18,9 @@ Web hoặc app → CloudFront → API Gateway HTTP API → Lambda router
 | Điều phối | Submit giữ HTTP `202`, chạy worker bất đồng bộ và giữ giới hạn ký tự hiện có. Lịch sử và thống kê đọc chung hai nơi lưu. | M5 |
 | Phát và hosting | MP3 vẫn ở S3 private. API tạo URL có thời hạn khi đọc job. Web và app gửi `provider: "polly"` khi người dùng chọn Amazon Polly. | M4 |
 
-Polly có danh sách giọng theo engine và vùng. Bản này chọn Standard ở Sydney. Nguồn đọc Polly hỗ trợ tốc độ, dùng sắc thái tự nhiên. Audio Truyện cho chọn cả Polly khi catalog cung cấp giọng phù hợp. Xem [nghiệm thu và quyền từng thành viên](REPORT.md). [Giọng Standard và vùng hỗ trợ](https://docs.aws.amazon.com/polly/latest/dg/standard-voices.html) · [Giới hạn SynthesizeSpeech](https://docs.aws.amazon.com/polly/latest/APIReference/API_SynthesizeSpeech.html)
+Polly có danh sách giọng theo engine và vùng. Bản này chọn Standard ở Sydney. Nguồn đọc Polly hỗ trợ tốc độ, dùng sắc thái tự nhiên. Audio Truyện cho chọn cả Polly khi catalog cung cấp giọng phù hợp. Xem [nghiệm thu và quyền từng thành viên](VAN-DAP.md). [Giọng Standard và vùng hỗ trợ](https://docs.aws.amazon.com/polly/latest/dg/standard-voices.html) · [Giới hạn SynthesizeSpeech](https://docs.aws.amazon.com/polly/latest/APIReference/API_SynthesizeSpeech.html)
 
-CloudFront tiếp tục đưa dịch, OCR, thống kê, Audio Truyện và hồ sơ giọng qua Lambda Function URL có OAC. Azure Speech là nguồn mặc định. Các key Azure và Gemini vẫn đọc từ SSM phía backend. Bản cập nhật giữ mã demo và tham số nguồn giọng của stack hiện có. AWS Academy vẫn dùng cấu hình `us-east-1`, S3 JSON và role của Lab. `EnableAwsServices` mặc định `false`.
+Trên bản Sydney hiện tại, CloudFront đưa cả dịch, OCR, thống kê, Audio Truyện và hồ sơ giọng qua API Gateway HTTP API khi bật `EnableAwsServices`. Môi trường không bật cờ này giữ Lambda Function URL có OAC. Azure Speech là nguồn mặc định. Các key Azure và Gemini vẫn đọc từ SSM phía backend. Bản cập nhật giữ mã demo và tham số nguồn giọng của stack hiện có. AWS Academy vẫn dùng cấu hình `us-east-1`, S3 JSON và role của Lab. `EnableAwsServices` mặc định `false`.
 
 Bảng DynamoDB dùng on-demand và TTL `expiresAt`. Item có các cột trạng thái, provider, ngôn ngữ, giọng, số ký tự, khóa MP3 và `payload` riêng chứa nội dung job để worker xử lý. Cấu hình hiện tại giữ job/audio khoảng 30 ngày. API lọc job đã hết hạn trước khi DynamoDB hoặc S3 dọn dữ liệu. Các bộ đếm hạn mức, dữ liệu Audio Truyện, hồ sơ giọng và khóa idempotency vẫn ở S3. [DynamoDB TTL](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/TTL.html)
 
@@ -206,6 +206,14 @@ Sau khi bật trên Sydney, các changeset tiếp theo từ source mới giữ t
 - Web build thành công và đạt 150 test. App qua typecheck, lint, 112 test và Expo export iOS/Android. Phần giao diện chỉ đổi dữ liệu gửi khi chọn nguồn giọng. Bố cục đang chỉnh ở Figma được làm độc lập.
 - `cfn-lint` đạt cho root và các template con ở `ap-southeast-2` và `us-east-1`. Changeset được kiểm local bằng fixture có nested stack.
 - Các lượt kiểm local dùng dữ liệu mẫu. Checklist ở mục 4 là phần còn lại để xác nhận dịch vụ thực và thiết bị thật.
+
+## Nghe thử giọng và xuất bản mẫu riêng
+
+Web và app phát clip có sẵn, tối đa 8 giây theo thời gian audio. Gemini dùng 30 mẫu WAV công khai của Google tại `https://www.gstatic.com/aistudio/voices/samples/<voice>.wav`; mẫu bằng tiếng Anh và được ghi rõ trên giao diện, độc lập với ngôn ngữ chọn khi tạo bản thu. Azure dùng danh sách 214 mẫu chính thức lấy từ [Microsoft Voice Gallery](https://speech.microsoft.com/portal/voicegallery), tại `https://ai.azure.com/speechassetscache/ttsvoice/Masterpieces/`. Tên tệp phân biệt chữ hoa/chữ thường, được lưu trong danh sách dùng chung cho web/app. Chỉ metadata đường dẫn được đóng gói trong frontend, không đưa WAV vào Lambda hoặc bản build. Các URL công khai này cần thiết bị truy cập được Google/Microsoft; không dùng key và không gửi văn bản người dùng.
+
+Polly và các giọng Azure chưa có trong danh sách công khai tiếp tục đọc `/voice-samples/v1/<provider>/<locale>/<voice>.mp3` từ bucket web riêng tư qua CloudFront. Nếu thiếu mẫu Polly, xem danh sách bằng `python3 deployment/scripts/publish_voice_samples.py --polly`, sau đó thêm `--publish` để tạo các mẫu còn thiếu. Azure ngoài danh sách công khai dùng `--voice azure/<locale>/<voiceId>` khi đã khôi phục catalog. Script mặc định chỉ lập danh sách; `--publish` gọi TTS có thể tính phí và tải MP3 lên S3. Mỗi MP3 tối đa 8 giây và 128 KiB; chạy lại dùng object hiện có. Mẫu Gemini và Azure chính thức không cần bước xuất bản này. VieNeu dùng mẫu hồ sơ riêng tư đã có.
+
+Mỗi lần nghe thử chỉ tải clip, không tạo job, không tăng lịch sử và không gọi API tổng hợp giọng. Nếu mẫu Polly/Azure riêng chưa được xuất bản hoặc mạng không tải được mẫu, giao diện báo lỗi thay vì đổi nguồn giọng. Cập nhật mã frontend cần build và chạy `bash deployment/scripts/sandbox.sh web` để thay bản desktop/mobile trên CloudFront; sửa source local chưa cập nhật website đang chạy. Lệnh upload hiện tại giữ các mẫu MP3 đã có trong bucket web.
 
 ## Cập nhật đã kiểm ngày 20/12/2026
 

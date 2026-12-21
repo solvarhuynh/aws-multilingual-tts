@@ -2,6 +2,8 @@
 
 Web và Expo dùng chung API, catalog giọng và bản thu. Azure là nguồn mặc định. Gemini TTS có giọng, sắc thái và cường độ theo catalog máy chủ. Bản Sydney có thêm Amazon Polly Standard khi bật các dịch vụ đề bài. Nhập mã truy cập ở Cài đặt trên từng thiết bị. Key provider nằm ở backend. [Hướng dẫn Sydney](../docs/AWS-SYDNEY.md)
 
+Nghe thử phát clip có sẵn, tối đa 8 giây và không tạo job hoặc gọi API tổng hợp TTS. Gemini dùng mẫu chính thức bằng tiếng Anh của Google; Azure dùng danh sách mẫu Microsoft Voice Gallery. Polly và giọng Azure ngoài danh sách dùng MP3 đã xuất bản trên CloudFront. Chỉ đường dẫn được đóng gói trong frontend, không kèm WAV vào Lambda. Xem [cách hoạt động và xuất bản mẫu riêng](../docs/AWS-SYDNEY.md#nghe-thử-giọng-và-xuất-bản-mẫu-riêng).
+
 **Audio Truyện** quản lý dự án, chương, bản dịch đã duyệt và kế hoạch audio theo revision. Web/app dùng chung `shared/story-client.ts` cho CRUD, upload từng phần, CAS, backup, dịch và batch; không có bản sao backend trong frontend. Tạo MP3 vẫn đi qua Submit M5 → worker M2 → S3 M3. Xem [hợp đồng Audio Truyện](../docs/CONVENTIONS.md#audio-truyện-story-01a--project-chapter-segment-14112026).
 
 | Chức năng | Web | Expo iOS/Android |

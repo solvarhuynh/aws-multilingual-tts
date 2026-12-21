@@ -38,9 +38,14 @@ def detect_style(text, styles, timeout):
         if len(raw) > 8192:
             raise ValueError("Response too large")
         result = json.loads(raw)
-        blocks = [block.get("text") for step in result.get("steps", []) if step.get("type") == "model_output"
-                  for block in step.get("content", []) if block.get("type") == "text"]
-        if result.get("status") != "completed" or len(blocks) != 1:
+        steps = result.get("steps")
+        if steps is None and isinstance(result.get("outputs"), list):
+            steps = [{"type": "model_output", "content": result["outputs"]}]
+        if not isinstance(steps, list):
+            raise ValueError("Missing output steps")
+        blocks = [block.get("text") for step in steps if isinstance(step, dict) and step.get("type") == "model_output"
+                  for block in step.get("content", []) if isinstance(block, dict) and block.get("type") == "text"]
+        if result.get("status") != "completed" or len(blocks) != 1 or not isinstance(blocks[0], str):
             raise ValueError("Incomplete response")
         value = json.loads(blocks[0])
         if not isinstance(value, dict) or set(value) != {"style"} or value["style"] not in choices:

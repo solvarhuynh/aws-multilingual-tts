@@ -1,5 +1,17 @@
 # CHANGELOG — M2
 
+## Tương thích phản hồi Gemini nhận diện cảm xúc
+
+- Bộ đọc cảm xúc hỗ trợ cả steps/model_output và outputs như adapter Gemini văn bản hiện có. Trước đó phản hồi chỉ có outputs bị loại và báo EMOTION_UNAVAILABLE dù có một style hợp lệ.
+- Giữ kiểm tra trạng thái completed, đúng một khối văn bản JSON và style trong danh sách giọng hỗ trợ. Không bỏ qua phản hồi steps lỗi để nhận outputs, không tự chuyển trung tính hoặc tăng số lượt gọi.
+- Kiểm local bằng `.venv/Scripts/python.exe -m unittest discover -s backend/m2-trung-khang/tests`: 117/117 đạt, bao gồm phản hồi outputs hợp lệ, chưa hoàn tất, sai style và nhiều khối. Không gọi Gemini/AWS; chưa kết luận đây là nguyên nhân duy nhất của lỗi trên stack.
+
+## Kiểm tra artifact và runtime VieNeu trên Sydney
+
+- Preflight kiểm đủ 15 tệp, revision, kích thước và metadata SHA-256. Worker tải runtime/model qua tệp tạm, kiểm hash trước khi dùng, giới hạn lần tải lại và báo thiếu dung lượng `/tmp`. Kiểm PCM và frame MP3 trước khi lưu bản thu.
+- Staging wheel Linux CPython 3.12 x86_64 đo runtime 184.809.903 byte nén và worker cùng các layer 873.305 byte khi bật cả Gemini TTS và VieNeu với fixture manifest. Đã chạy 115 ca worker và 37 ca triển khai/runtime local. Hai câu tổng hợp trên Windows xuất MP3 được FFmpeg giải mã. Bản sửa chưa được cập nhật lên Sydney.
+- Worker chạy trên image Amazon Linux 2023 `linux/amd64`, glibc 2.34, với root chỉ đọc, không nối mạng và S3 mô phỏng. Hai job VieNeu trả `DONE`, MP3 dài 2,664 và 2,328 giây. Khởi tạo mất 15,93 giây trong lượt worker đầu 50,72 giây. Lượt worker sau dùng lại model và mất 5,53 giây. Gửi lại cả hai sự kiện đều trả `SKIPPED`.
+
 ## 2026-11-18 — Đồng bộ giới hạn mẫu cho smoke VieNeu
 
 - Smoke validator local chấp nhận WAV 3–60 giây theo giới hạn web/app/API hiện tại; không thay model hoặc cách suy luận.

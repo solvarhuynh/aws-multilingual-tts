@@ -1,5 +1,10 @@
 # CHANGELOG — M5
 
+## Giới hạn thời gian và phạm vi gợi ý chính tả
+
+- Áp ngân sách 5 giây riêng cho lần kiểm Gemini typo. Giữ nguyên ngân sách của dịch, OCR và tác vụ khác. Bỏ các gợi ý chỉ đổi hoa/thường, dấu câu hoặc khoảng trắng. Giữ offset UTF-16 và lỗi đánh máy thực chất trong đoạn Việt–Anh.
+- Chạy `python -m unittest discover -s backend/m5-trung-nghia/tests`, đạt 186 ca. Kiểm provider bằng mock, chưa đo thời gian trả lời Gemini trên Sydney sau bản sửa.
+
 ## 2026-11-18 — Mở rộng mẫu tham chiếu VieNeu tới 60 giây
 
 - API hồ sơ giọng chấp nhận WAV PCM 16-bit mono/stereo dài 3–60 giây; mẫu quá ngắn, quá dài và quá lớn có mã/thông báo riêng. Quá 60 giây trả `REFERENCE_AUDIO_TOO_LONG` với thông báo rõ vượt thời lượng.

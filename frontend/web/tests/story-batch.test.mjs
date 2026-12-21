@@ -3,6 +3,30 @@ import test from 'node:test';
 import React, { act } from 'react';
 import { environment, settle } from './environment.mjs';
 
+test('Lỗi cảm xúc hướng dẫn tạo lần mới, không tự retry hoặc chuyển sắc thái', async () => {
+  const env = await environment();
+  try {
+    const { default: Progress } = await env.load('components/StoryRunProgress.tsx');
+    const plan = { planId: 'one', provider: 'azure', voice: 'Nanami', language: 'ja-JP',
+      style: 'auto', styleIntensity: 1.3, speed: 1.1, total: 1, totalChars: 1462, createdAt: '2026-11-14' };
+    let retried = 0;
+    await act(async () => {
+      env.root.render(React.createElement(Progress, { plan, plans: [plan, { ...plan, planId: 'two' }],
+        progress: { status: 'NEEDS_ATTENTION', done: 0, total: 1, failed: 1, uncertain: 0,
+          percentComplete: 0, items: [{ segmentId: 's', index: 0, status: 'FAILED',
+            errorCode: 'EMOTION_UNAVAILABLE', retryable: false }] },
+        voiceLabel: 'Nanami', onRetry: () => { retried++; } }));
+      await settle();
+    });
+    assert.match(env.mount.textContent, /Chưa nhận diện được cảm xúc bằng Gemini/);
+    assert.match(env.mount.textContent, /rồi tạo lần mới/);
+    assert.equal(env.mount.querySelector('[aria-label="Chọn lần tạo audio"]').getAttribute('role'), 'combobox');
+    assert.equal(env.mount.querySelector('progress').value, 0);
+    assert.equal([...env.mount.querySelectorAll('button')].some(button => /Thử lại đoạn/.test(button.textContent)), false);
+    assert.equal(retried, 0);
+  } finally { await act(async () => env.root.unmount()); await env.close(); }
+});
+
 test('Tiến độ chương phản ánh checkpoint, không tự nhảy lên khi chỉ chờ provider', async () => {
   const env = await environment();
   try {

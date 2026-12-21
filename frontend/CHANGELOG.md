@@ -30,6 +30,22 @@
 - Thanh phát trong `NativeTabs.BottomAccessory` dùng đúng khung và lớp kính của iOS; bỏ viên kính lồng bên trong gây tràn chiều cao xuống thanh tab. Chế độ inline chỉ giữ điều khiển phát/dừng, trạng thái âm thanh tiếp tục dùng chung PlaybackProvider. Android/web và thanh phát của chương giữ khung kính riêng.
 - Đã đối chiếu trên iPhone qua iPhone Mirroring: thanh nhỏ tách khỏi tab, mở trình phát lớn và quay lại giữ đúng bản thu/thời gian. App dùng API Sydney hiện có và phát lại MP3 đã có, không tạo lượt tổng hợp mới. Chưa kiểm xoay ngang/VoiceOver hoặc Android vật lý trong đợt này.
 - TypeScript, ESLint, 117 kiểm thử app và Expo export iOS/Android đạt. Không đổi API, secret, backend hoặc triển khai AWS; chưa commit/push.
+## Nghe thử Azure và Gemini bằng mẫu chính thức
+
+- Sửa đường dẫn nghe thử phụ thuộc MP3 chưa được xuất bản đầy đủ trên CloudFront. Web/app dùng 30 mẫu Gemini công khai của Google và danh sách 214 mẫu Azure từ Microsoft Voice Gallery, giữ chính xác tên tệp phân biệt hoa/thường. Polly và giọng Azure ngoài danh sách tiếp tục dùng clip CloudFront đã xuất bản; không đổi nguồn khi thiếu mẫu.
+- Giao diện ghi rõ mẫu Gemini bằng tiếng Anh. Nghe thử không dùng key, không tạo job/lịch sử hoặc gọi API tổng hợp TTS. Chỉ metadata đường dẫn nằm trong bundle, không đóng gói WAV vào frontend/Lambda. Mẫu dừng theo thời gian audio sau tối đa 8 giây; đổi giọng/rời màn dừng phiên cũ và bỏ lỗi đến muộn.
+- Kiểm local: web 164/164, app 123/123; TypeScript web/app, app lint và build web (gồm Expo web) đạt. Vite giữ cảnh báo chunk lớn hơn 500 kB. Kiểm HEAD trả HTTP 200 và MIME WAV cho 214 mẫu Azure cùng 30 mẫu Gemini. Chromium với API mô phỏng đã tải và phát âm thanh thật của Hoài My, Nam Minh, Jenny, Kore và Puck, không lỗi media; mẫu Jenny dài hơn 8 giây được dừng, không có yêu cầu API ghi trong lượt nghe Gemini. Đây là kiểm frontend với tài nguyên âm thanh công khai, chưa cập nhật CloudFront hoặc nghiệm thu native trên thiết bị thật.
+
+## Audio Truyện — điều khiển và thông báo lỗi cảm xúc
+
+- Ô đọc bản dịch đã duyệt dùng PreferenceSwitch có sẵn; danh sách lần tạo trước dùng Select chung, hỗ trợ bàn phím và menu bo góc. Khung tiến độ và lỗi có khoảng cách, viền và nền theo theme, giữ tiến độ từ checkpoint backend.
+- Web/app dùng chung thông báo lỗi nhận diện cảm xúc, hướng dẫn chọn sắc thái cụ thể hoặc Tự nhiên rồi tạo lần mới. Không tự đổi sắc thái, provider hoặc gửi lại đoạn lỗi không retryable; mã cảm xúc nằm trong chi tiết kỹ thuật trên web.
+- Kiểm local: web 157/157, app 119/119; TypeScript web/app, app lint và `npm --prefix frontend/web run build` (gồm Expo web) đạt. Vite có cảnh báo chunk lớn hơn 500 kB. Test mới bảo vệ lỗi cảm xúc không tự retry và giữ tiến độ 0 khi chưa có audio. Không gọi provider/AWS; chưa xác minh giao diện trên trình duyệt và thiết bị thật hoặc cập nhật stack.
+
+## Phát ngay mẫu giọng có sẵn và giới hạn chờ kiểm chính tả
+
+- Nút Nghe thử mở clip MP3 ngắn đã xuất bản trên S3 qua CloudFront. Mỗi lượt nghe không tạo job hoặc bản thu. VieNeu giữ mẫu hồ sơ riêng tư. Web/app bỏ phản hồi kiểm chính tả đến sau 6,5 giây và giữ nội dung để người dùng tiếp tục.
+- Chạy `npm --prefix frontend/web run test:ui` (156 ca) và `npm --prefix frontend/app test` (119 ca). App lint/typecheck, build desktop/mobile web và Expo export iOS/Android đạt. Chưa xuất bản clip trên Sydney hoặc thử playback native trên thiết bị thật.
 
 ## 2026-12-20 - Triển khai Sydney và kính mobile theo SeamNest
 

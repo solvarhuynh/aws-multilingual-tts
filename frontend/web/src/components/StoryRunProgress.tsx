@@ -4,6 +4,8 @@ import { languageNames } from '../../../shared/languages';
 import { providerName } from '../../../shared/voices';
 import { Icon } from './ui';
 import { useEffect, useState } from 'react';
+import Select from './Select';
+import { storyItemError as itemError } from '../../../shared/story-errors';
 
 export function confirmedProgress(value: number) {
   return Number.isFinite(value) ? Math.max(0, Math.min(100, value)) : 0;
@@ -14,9 +16,6 @@ const statusName: Record<string, string> = { DRAFT: 'Chưa chạy', RUNNING: 'Đ
   COMPLETED: 'Đã hoàn tất', PAUSING: 'Đang dừng cấp đoạn mới', PAUSED: 'Đã tạm dừng',
   NEEDS_ATTENTION: 'Cần kiểm tra', QUEUED: 'Đang chờ', SUBMITTING: 'Đang gửi',
   SUBMITTED: 'Đã gửi', PROCESSING: 'Đang xử lý' };
-const itemError = (code?: string | null) => code === 'GEMINI_TTS_QUOTA'
-  ? 'Gemini đang giới hạn lượt hoặc hết quota. Thử lại sau, hoặc tạo kế hoạch mới bằng Azure Speech.'
-  : code || 'Lỗi tạm thời';
 const recoveryName: Record<string, string> = {
   PLAN_STALE: 'Chương đã thay đổi. Hãy tạo kế hoạch audio mới.',
   WORKER_EVENT_FAILED: 'Kết quả worker chưa xác định. Hệ thống không tự gửi lại để tránh tạo job hoặc tính phí trùng.',
@@ -60,9 +59,9 @@ export default function StoryRunProgress({ plan, progress, plans, voiceLabel, bu
       <div><small>Còn lại hôm nay</small><strong>{progress.providerCallsRemainingEstimate ?? '—'} lượt</strong></div>
     </div>}
     {plans.length > 1 && <details className="story-saved-plans"><summary>Các lần tạo trước ({plans.length})</summary>
-      <select aria-label="Chọn lần tạo audio" value={plan.planId} disabled={busy} onChange={event => onSelectPlan(event.target.value)}>
-        {plans.map(item => <option key={item.planId} value={item.planId}>{planDate(item.createdAt)} · {providerName(item.provider)} · {item.total} đoạn</option>)}
-      </select></details>}
+      <Select label="Chọn lần tạo audio" value={plan.planId} disabled={busy} onValueChange={onSelectPlan}
+        options={plans.map(item => ({ value: item.planId,
+          label: `${planDate(item.createdAt)} · ${providerName(item.provider)} · ${item.total} đoạn` }))} /></details>}
     <div className="story-run-state">
       <div className="story-run-heading"><span className={`story-status story-status-${progress.status.toLowerCase()}`}>
         {statusName[progress.status] || progress.status}</span><strong>{progress.done}/{progress.total} đoạn hoàn tất</strong>
@@ -85,8 +84,10 @@ export default function StoryRunProgress({ plan, progress, plans, voiceLabel, bu
           aria-pressed={currentId === item.jobId && playing} onClick={() => onPlay(item.index)}>
           <Icon name={currentId === item.jobId && playing ? 'pause' : 'play'} size={17} />
           {currentId === item.jobId && playing ? 'Đang phát' : 'Nghe'}</button>}
-        {item.status === 'FAILED' && !item.retryable && <small>{item.errorCode === 'GEMINI_TTS_QUOTA'
-          ? itemError(item.errorCode) : `Không thể tự thử lại · ${item.errorCode || 'cần kiểm tra cấu hình'}`}</small>}
+        {item.status === 'FAILED' && !item.retryable && <div className="story-item-error">
+          <p>{itemError(item.errorCode)}</p>
+          {item.errorCode?.startsWith('EMOTION_') && <details><summary>Chi tiết kỹ thuật</summary><code>{item.errorCode}</code></details>}
+        </div>}
         {item.status === 'UNCERTAIN' && <small>Cần đối soát trạng thái trước khi gửi lại.</small>}
         {item.status === 'FAILED' && item.retryable && <div>
           <small>{itemError(item.errorCode)} · lần thử {item.attemptCount || 1}/{progress.maxAttempts || 3}

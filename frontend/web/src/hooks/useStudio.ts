@@ -487,6 +487,7 @@ export function useEditor(
         }
         if (!mounted.current || currentRevision !== revision.current) return;
         setChecking(false);
+        if (waiting.timedOut) correctionMessage = correctionFailureNotice('GEMINI_TIMEOUT');
         if (correction?.status === 'skipped') { checkedTexts.current.add(correctionKey); correctionMessage = correctionFailureNotice(correction.reason); }
         if (correction?.status === "checked" && correction.hasTypos && correction.correctedText !== input.text) {
           const pending = { input, correction, documentText: text, partIndex: index, partLimit, approvalKey };
