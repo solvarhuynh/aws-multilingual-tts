@@ -52,8 +52,8 @@ class CorrectionTest(FlowTestCase):
              mock.patch.object(correction, "_provider", return_value=suggestion) as provider:
             status, body = self.post("/text/correct", text=original, lang="vi-VN")
         self.assertEqual((status, body["status"], body["hasTypos"]), (200, "checked", True))
-        self.assertEqual(body["correctedText"], "Xin chào, tôi tên là Nghĩa, sống ở Sài Gòn.")
-        self.assertEqual([change["from"] for change in body["changes"]], ["xin", "chèo", "tui", "teen", "nghia", "song", "ơ", "sai", "gon"])
+        self.assertEqual(body["correctedText"], "xin chào, tôi tên là Nghĩa, sống ở Sài Gòn")
+        self.assertEqual([change["from"] for change in body["changes"]], ["chèo", "tui", "teen", "nghia", "song", "ơ", "sai", "gon"])
         provider.assert_called_once()
         self.assertEqual(self.events, [])
 
@@ -103,8 +103,17 @@ class CorrectionTest(FlowTestCase):
         with self.assertRaises(correction.UnsafeSuggestion):
             correction.reviewable_suggestion(protected, {"correctedText": protected.replace("chàoo", "chào")}, 5)
         partial, edits = correction.reviewable_suggestion(original, {"correctedText": "😀 Xin chào!"}, 5)
-        self.assertEqual(partial, corrected + "!")
-        self.assertEqual(edits[-1]["to"], "chào!")
+        self.assertEqual(partial, corrected)
+        self.assertEqual(edits[-1]["to"], "chào")
+
+    def test_bilingual_name_capitalization_is_not_a_typo(self):
+        original = "xin chào, tôi tên là Nghĩa, hello my name is nghia"
+        proposed = "Xin chào, tôi tên là Nghĩa. Hello my name is Nghia."
+        self.assertEqual(correction.reviewable_suggestion(original, {"correctedText": proposed}, 10), (original, []))
+        original = "helllo, my name is nghia"
+        corrected, changes = correction.reviewable_suggestion(original, {"correctedText": "Hello, my name is Nghia."}, 10)
+        self.assertEqual(corrected, "Hello, my name is nghia")
+        self.assertEqual([item["from"] for item in changes], ["helllo"])
 
     def test_daily_call_cap_is_separate_from_tts_usage(self):
         self.assertTrue(correction._reserve_call(1))
@@ -141,6 +150,11 @@ class CorrectionTest(FlowTestCase):
         self.assertEqual(body["response_format"]["mime_type"], "application/json")
         self.assertIn("missing/wrong tone marks", body["input"])
         self.assertEqual(opened.call_args.kwargs["timeout"], 6)
+
+    def test_typo_deadline_is_capped_separately(self):
+        with mock.patch.dict(os.environ, {"GEMINI_TYPO_ENABLED": "true", "GEMINI_API_PARAMETER_NAME": "/tts/dev/gemini",
+                                          "GEMINI_MODEL": "gemini-test", "GEMINI_TIMEOUT_SECONDS": "20"}):
+            self.assertEqual(correction.settings()["timeout"], 5)
 
     def test_malformed_gemini_json_is_skipped(self):
         response = mock.MagicMock()

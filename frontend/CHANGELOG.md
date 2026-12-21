@@ -1,5 +1,10 @@
 # CHANGELOG — M4
 
+## Phát ngay mẫu giọng có sẵn và giới hạn chờ kiểm chính tả
+
+- Nút Nghe thử mở clip MP3 ngắn đã xuất bản trên S3 qua CloudFront. Mỗi lượt nghe không tạo job hoặc bản thu. VieNeu giữ mẫu hồ sơ riêng tư. Web/app bỏ phản hồi kiểm chính tả đến sau 6,5 giây và giữ nội dung để người dùng tiếp tục.
+- Chạy `npm --prefix frontend/web run test:ui` (156 ca) và `npm --prefix frontend/app test` (119 ca). App lint/typecheck, build desktop/mobile web và Expo export iOS/Android đạt. Chưa xuất bản clip trên Sydney hoặc thử playback native trên thiết bị thật.
+
 ## 2026-12-20 - Triển khai Sydney và kính mobile theo SeamNest
 
 - Nghiệm thu cuối trên stack `tts-sydney` đạt UPDATE_COMPLETE. Các cờ tính năng hiện có được bật. Gemini văn bản dùng `gemini-3.5-flash-lite`, Gemini TTS giữ model riêng. Chính tả Việt/Anh, dịch Gemini/Azure, OCR và bốn nguồn tạo giọng đều có kết quả API thật.

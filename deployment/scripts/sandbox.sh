@@ -44,7 +44,7 @@ step_web() {
 step_http() {
   python3 "$ROOT/deployment/scripts/azure.py" sync-token
   DOMAIN=$(stack_output WebDomain) TOKEN=$(cat "$TOKEN_FILE") TTS_SMOKE_SKIP_AI="${TTS_SMOKE_SKIP_AI:-0}" \
-    TTS_SMOKE_JOB="${2:-}" TTS_SMOKE_CHECK_AUDIO="${1:-0}" python3 - <<'PY'
+    TTS_SMOKE_JOB="${2:-}" TTS_SMOKE_CHECK_AUDIO="${1:-0}" TTS_SMOKE_PROVIDER="${3:-}" python3 - <<'PY'
 import hashlib
 import json
 import os
@@ -113,14 +113,23 @@ if not failed and os.environ["TTS_SMOKE_CHECK_AUDIO"] == "1":
             job_id = urllib.parse.quote(job["jobId"], safe="")
             request = urllib.request.Request(base + "/jobs/" + job_id, headers={"X-Demo-Token": token})
             with opener.open(request, timeout=30) as response:
-                url = json.load(response).get("audioUrl")
+                item = json.load(response)
+            provider = os.environ["TTS_SMOKE_PROVIDER"]
+            if provider and (item.get("status") != "DONE" or item.get("provider") != provider or
+                             item.get("engine") != "vieneu-3.8.4-onnx-int8"):
+                raise ValueError("Job chưa DONE hoặc không dùng engine VieNeu")
+            if provider:
+                print("PASS", step, "DONE", item["provider"], item["engine"])
+            url = item.get("audioUrl")
             step = "MP3 Range"
             if not isinstance(url, str) or urllib.parse.urlsplit(url).scheme != "https":
                 raise ValueError("Missing HTTPS audio URL")
             request = urllib.request.Request(url, headers={"Range": "bytes=0-1"})
             with opener.open(request, timeout=30) as response:
                 starts_at_zero = response.headers.get("Content-Range", "").startswith("bytes 0-1/")
-                failed = response.status != 206 or not starts_at_zero or len(response.read(2)) != 2
+                magic = response.read(2)
+                mp3 = magic == b"ID" or len(magic) == 2 and magic[0] == 0xFF and magic[1] & 0xE0 == 0xE0
+                failed = response.status != 206 or not starts_at_zero or not mp3
                 print("FAIL" if failed else "PASS", step, "HTTP", response.status)
     except urllib.error.HTTPError as error:
         print("FAIL", step, "HTTP", error.code)
@@ -142,12 +151,15 @@ case "${1:-}" in
   e2e-cf) step_http ;;
   e2e-typo) TTS_SMOKE_SKIP_AI=0 step_http ;;
   audio) TTS_SMOKE_SKIP_AI=1 step_http 1 "${2:-}" ;;
+  e2e-vieneu)
+    [[ -n ${2:-} ]] || { echo 'Cần jobId VieNeu đã tạo từ web.' >&2; exit 2; }
+    TTS_SMOKE_SKIP_AI=1 step_http 1 "$2" vieneu ;;
   ma)
     python3 "$ROOT/deployment/scripts/azure.py" sync-token
     cat "$TOKEN_FILE"
     echo ;;
   *)
-    echo "Cách dùng: bash deployment/scripts/sandbox.sh <deploy|nhap-key [azure-region]|web|e2e-cf|e2e-typo|audio [jobId]|ma>"
+    echo "Cách dùng: bash deployment/scripts/sandbox.sh <deploy|nhap-key [azure-region]|web|e2e-cf|e2e-typo|audio [jobId]|e2e-vieneu jobId|ma>"
     echo "Azure: configure → plan → review → apply → web. deploy chỉ tạo plan, không tự áp dụng."
     exit 1 ;;
 esac

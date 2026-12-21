@@ -1,12 +1,13 @@
 import { useIsFocused } from 'expo-router';
-import { previewNotice, voicePreview } from '../../../shared/voice-preview';
-import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { unavailableVoiceSample, voiceSampleUrl } from '../../../shared/voice-preview';
+import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
+import { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Action, Icon, Label, Empty, SearchField } from './ui';
 import { useStudio } from '../state/Studio';
 import { usePlayback } from '../state/Playback';
 import { languageNames, normalize } from '../lib/model';
-import { api, DEMO } from '../lib/api';
+import { API_BASE, DEMO } from '../lib/api';
 import ProviderPicker from './ProviderPicker';
 import VoiceCloneManager from './VoiceCloneManager';
 import { voiceGender } from '../../../shared/voices';
@@ -15,43 +16,59 @@ import { useLayout } from '../hooks/useLayout';
 export default function VoiceList({ onSelect, selected, onlyLanguage, showProvider = true, translation = false }: { onSelect?: (lang: string, id: string) => void; selected?: { lang: string; voice: string }; onlyLanguage?: string; showProvider?: boolean; translation?: boolean }) {
   const studio = useStudio();
   const { compact } = useLayout();
-  const { colors, lang, voice, selectVoice, preferences, updatePreferences, haptic, loadingVoices, voiceError, reloadVoices } = studio;
+  const { active, colors, lang, voice, selectVoice, preferences, updatePreferences, haptic, loadingVoices, voiceError, reloadVoices } = studio;
   const [languages, provider] = translation
     ? [studio.translationLanguages, studio.translationProvider] : [studio.languages, studio.provider];
   const { current, playing, loading, play, stop } = usePlayback();
-  const pending = useRef<AbortController | null>(null);
-  const [preview, setPreview] = useState<{ key: string; id?: string }>();
+  const samplePlayer = useAudioPlayer(null);
+  const sampleStatus = useAudioPlayerStatus(samplePlayer);
+  const [sampleKey, setSampleKey] = useState('');
+  const [devicePreview, setDevicePreview] = useState('');
   const [error, setError] = useState('');
   const focused = useIsFocused();
+  const stopSample = useCallback(() => { samplePlayer.pause(); samplePlayer.replace(null); }, [samplePlayer]);
   useEffect(() => () => {
-    pending.current?.abort();
-    pending.current = null;
-    setPreview(undefined);
+    stopSample();
+    setSampleKey('');
+    setDevicePreview('');
     setError('');
-  }, [provider, focused]);
+  }, [provider, focused, active, stopSample]);
+  useEffect(() => {
+    if (!playing) return;
+    const timer = setTimeout(() => {
+      stopSample();
+      setSampleKey('');
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [playing, stopSample]);
+  useEffect(() => {
+    if (!sampleKey) return;
+    const finished = sampleStatus.error || sampleStatus.didJustFinish;
+    if (!finished && sampleStatus.isLoaded) return;
+    const timer = setTimeout(() => {
+      stopSample();
+      setSampleKey('');
+      if (!sampleStatus.didJustFinish) setError(unavailableVoiceSample);
+    }, finished ? 0 : 8000);
+    return () => clearTimeout(timer);
+  }, [sampleKey, sampleStatus.error, sampleStatus.didJustFinish, sampleStatus.isLoaded, stopSample]);
 
   function listen(key: string, lang: string, voice: string) {
-    if (pending.current) return;
-    const start = async () => {
-      const request = pending.current = new AbortController();
-      setError('');
-      setPreview({ key });
-      try {
-        const record = await voicePreview(api, { lang, voice, provider }, request.signal);
-        if (!record || request.signal.aborted) return;
-        setPreview({ key, id: record.jobId });
-        await play(record);
-      } catch (cause) {
-        if (!request.signal.aborted) {
-          setPreview(undefined);
-          setError(cause instanceof Error ? cause.message : 'Không thể nghe thử.');
-        }
-      } finally {
-        if (pending.current === request) pending.current = null;
-      }
-    };
-    if (Platform.OS === 'web') { if (window.confirm(previewNotice)) void start(); }
-    else Alert.alert('Nghe thử', previewNotice, [{ text: 'Hủy', style: 'cancel' }, { text: 'Tạo và nghe', onPress: () => void start() }]);
+    if (!focused || !active) return;
+    stopSample();
+    setError('');
+    setSampleKey('');
+    if (sampleKey === key) return;
+    const url = voiceSampleUrl(API_BASE, provider, lang, voice);
+    if (!url) return;
+    stop();
+    try {
+      samplePlayer.replace(url);
+      samplePlayer.play();
+      setSampleKey(key);
+    } catch {
+      setError(unavailableVoiceSample);
+    }
   }
   const [query, setQuery] = useState('');
   const [selection, setSelection] = useState({ provider, value: 'all' });
@@ -85,8 +102,8 @@ export default function VoiceList({ onSelect, selected, onlyLanguage, showProvid
       const name = v.name ?? v.id;
       const saved = preferences.favorites.includes(key);
       const isSelected = (selected?.lang ?? lang) === v.lang && (selected?.voice ?? voice) === v.id;
-      const waiting = preview?.key === key && !preview.id;
-      const previewing = preview?.key === key && !!preview.id && current?.jobId === preview.id && (playing || loading);
+      const waiting = sampleKey === key && !sampleStatus.isLoaded;
+      const previewing = sampleKey === key || (devicePreview === key && current?.jobId === `preview-${key}` && (playing || loading));
       const language = languageNames[v.lang] ?? v.lang;
       return <View key={key} style={[styles.voice, { backgroundColor: isSelected ? colors.blueSoft : colors.surface }]}>
         <Pressable accessibilityRole="button" accessibilityLabel={`Chọn giọng ${name}, ${language}`} aria-pressed={isSelected} accessibilityState={{ selected: isSelected }}
@@ -101,16 +118,15 @@ export default function VoiceList({ onSelect, selected, onlyLanguage, showProvid
           {isSelected && <Icon name="check" color={colors.blue} size={15} />}
         </Pressable>
         <View style={[styles.voiceActions, compact && { flexDirection: 'column' }]}>
-          {provider !== 'vieneu' && <Pressable accessibilityRole="button"
+          {(DEMO || voiceSampleUrl(API_BASE, provider, v.lang, v.id)) && <Pressable accessibilityRole="button"
             accessibilityLabel={waiting ? `Dừng chờ giọng ${name}` : previewing ? `Dừng nghe giọng ${name}` : `Nghe thử giọng ${name}`} onPress={() => {
-            if (previewing) { stop(); return; }
-            if (waiting) { pending.current?.abort(); pending.current = null; setPreview(undefined); return; }
             if (!DEMO) { listen(key, v.lang, v.id); return; }
+            if (previewing) { stop(); return; }
             const text = v.lang.startsWith('vi') ? 'Xin chào, chúc bạn một ngày tốt lành.' : 'Hello. Welcome to the library.';
-            setPreview({ key, id: `preview-${key}` });
+            setDevicePreview(key);
             void play({ jobId: `preview-${key}`, text, lang: v.lang, voice: v.id, speed: 1, status: 'DONE', audioUrl: null,
               charCount: text.length, createdAt: new Date().toISOString(), local: true });
-          }} disabled={!!preview && !preview.id && !waiting} style={styles.voiceAction}>
+          }} style={styles.voiceAction}>
             {waiting ? <ActivityIndicator color={colors.blue} /> : <Icon name={previewing ? 'stop' : 'play'} size={16} color={colors.blue} />}</Pressable>}
           <Pressable accessibilityRole="button" aria-pressed={saved} accessibilityLabel={saved ? `Bỏ lưu giọng ${name}` : `Lưu giọng ${name}`} style={styles.voiceAction}
             onPress={() => updatePreferences({ favorites: saved ? preferences.favorites.filter(id => id !== key) : [...preferences.favorites, key] })}>

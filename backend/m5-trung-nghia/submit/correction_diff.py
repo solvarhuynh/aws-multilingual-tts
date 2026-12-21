@@ -20,6 +20,10 @@ def _plain(value):
                    if not unicodedata.combining(char))
 
 
+def _casefold(value):
+    return unicodedata.normalize("NFC", value.casefold())
+
+
 def _distance(a, b):
     row = list(range(len(b) + 1))
     for i, char in enumerate(a, 1):
@@ -58,7 +62,8 @@ def review(original, result, max_changes):
         parts.append(original[cursor:source.start()])
         old, new = source.group(), target.group()
         protected_word = any(source.start() < end and source.end() > start for start, end in protected)
-        if old != new and not protected_word and _safe_word(old, new) and len(changes) < max_changes:
+        if (_casefold(old) != _casefold(new) and not protected_word
+                and _safe_word(old, new) and len(changes) < max_changes):
             start = utf16_len("".join(parts))
             changes.append({"from": old, "to": new, "start": start, "end": start + utf16_len(new)})
             parts.append(new)
@@ -67,19 +72,6 @@ def review(original, result, max_changes):
         cursor = source.end()
     parts.append(original[cursor:])
     corrected = "".join(parts)
-    if (proposed == corrected + "." or proposed == corrected + "?" or proposed == corrected + "!") and before:
-        last = before[-1]
-        if last.end() == len(original) and len(changes) < max_changes:
-            punctuation = proposed[-1]
-            start = utf16_len(corrected) - utf16_len(parts[-2])
-            previous = changes[-1] if changes else None
-            if previous and previous["start"] == start:
-                previous["to"] += punctuation
-                previous["end"] += 1
-            else:
-                changes.append({"from": last.group(), "to": last.group() + punctuation,
-                                "start": start, "end": utf16_len(proposed)})
-            corrected = proposed
-    if proposed != original and not changes:
+    if not changes and any(_casefold(a.group()) != _casefold(b.group()) for a, b in zip(before, after)):
         raise UnsafeSuggestion("Unexplained change")
     return corrected, changes

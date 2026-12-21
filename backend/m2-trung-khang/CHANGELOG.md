@@ -1,5 +1,11 @@
 # CHANGELOG — M2
 
+## Kiểm tra artifact và runtime VieNeu trên Sydney
+
+- Preflight kiểm đủ 15 tệp, revision, kích thước và metadata SHA-256. Worker tải runtime/model qua tệp tạm, kiểm hash trước khi dùng, giới hạn lần tải lại và báo thiếu dung lượng `/tmp`. Kiểm PCM và frame MP3 trước khi lưu bản thu.
+- Staging wheel Linux CPython 3.12 x86_64 đo runtime 184.809.903 byte nén và worker cùng các layer 873.305 byte khi bật cả Gemini TTS và VieNeu với fixture manifest. Đã chạy 115 ca worker và 37 ca triển khai/runtime local. Hai câu tổng hợp trên Windows xuất MP3 được FFmpeg giải mã. Bản sửa chưa được cập nhật lên Sydney.
+- Worker chạy trên image Amazon Linux 2023 `linux/amd64`, glibc 2.34, với root chỉ đọc, không nối mạng và S3 mô phỏng. Hai job VieNeu trả `DONE`, MP3 dài 2,664 và 2,328 giây. Khởi tạo mất 15,93 giây trong lượt worker đầu 50,72 giây. Lượt worker sau dùng lại model và mất 5,53 giây. Gửi lại cả hai sự kiện đều trả `SKIPPED`.
+
 ## 2026-11-18 — Đồng bộ giới hạn mẫu cho smoke VieNeu
 
 - Smoke validator local chấp nhận WAV 3–60 giây theo giới hạn web/app/API hiện tại; không thay model hoặc cách suy luận.

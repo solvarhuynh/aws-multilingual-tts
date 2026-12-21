@@ -1,11 +1,15 @@
 /** Bỏ chờ một kết quả AI; phản hồi muộn không được dùng để tạo job. */
-export function skippableCorrection<T>(call: (signal: AbortSignal) => Promise<T>) {
+export function skippableCorrection<T>(call: (signal: AbortSignal) => Promise<T>, waitMs = 6500) {
   const controller = new AbortController();
   let resolveSkip!: (value: null) => void;
   const skipped = new Promise<null>(resolve => { resolveSkip = resolve; });
   const cancel = () => { resolveSkip(null); controller.abort(); };
+  let timedOut = false;
+  const timeout = setTimeout(() => { timedOut = true; cancel(); }, waitMs);
   return {
-    result: Promise.race([call(controller.signal), skipped]),
+    result: Promise.race([(async () => call(controller.signal))(), skipped])
+      .finally(() => clearTimeout(timeout)),
+    get timedOut() { return timedOut; },
     skip: cancel,
     abort: cancel,
   };

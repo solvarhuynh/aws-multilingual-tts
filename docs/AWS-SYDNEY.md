@@ -207,6 +207,12 @@ Sau khi bật trên Sydney, các changeset tiếp theo từ source mới giữ t
 - `cfn-lint` đạt cho root và các template con ở `ap-southeast-2` và `us-east-1`. Changeset được kiểm local bằng fixture có nested stack.
 - Các lượt kiểm local dùng dữ liệu mẫu. Checklist ở mục 4 là phần còn lại để xác nhận dịch vụ thực và thiết bị thật.
 
+## Xuất bản MP3 nghe thử giọng
+
+Web và app đọc một câu mẫu ngắn từ `/voice-samples/v1/<provider>/<locale>/<voice>.mp3` qua CloudFront. Tệp nằm trong bucket web riêng tư, nằm ngoài gói Lambda và không đi kèm bản build Vite/Expo. Mỗi lần nghe tải clip đã xuất bản, không tạo job, không tăng lịch sử và không gọi nhà cung cấp TTS.
+
+Trước khi chạy `sandbox.sh web`, xem danh sách bằng `python3 deployment/scripts/publish_voice_samples.py --polly`. Sau đó thêm `--publish` để tạo bảy mẫu Polly Standard còn thiếu. Có thể thêm `--voice azure/vi-VN/vi-VN-HoaiMyNeural` khi đã khôi phục catalog Azure. Mẫu Gemini được chọn riêng theo catalog và cần bộ mã hóa `lameenc` trong Python trên CloudShell. Mỗi clip tối đa 8 giây và 128 KiB. Các lần xuất bản lại dùng object hiện có, còn lúc nghe chỉ phát sinh yêu cầu đọc và phân phối dữ liệu. Nếu chưa xuất bản một giọng, giao diện báo mẫu chưa có hoặc không tải được. VieNeu dùng mẫu hồ sơ riêng tư đã có.
+
 ## Cập nhật đã kiểm ngày 20/12/2026
 
 Stack `tts-sydney` ở `ap-southeast-2` đã cập nhật thành công. Các route API của web/app đi qua HTTP API, bao gồm tài liệu, hồ sơ giọng và Audio Truyện. CloudFront giữ API không cache.
