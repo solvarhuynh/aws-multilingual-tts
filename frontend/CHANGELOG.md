@@ -5,6 +5,7 @@
 - Khung lời thoại của Trợ lý TTS dùng hai phía hội thoại. Bản thu từ Gemini TTS được gửi tới trình phát chung trên web và app. Phiên dịch giữ bố cục riêng.
 - Nối `/live` qua CloudFront VPC Origin. Dịch vụ EC2 khởi động sau cloud-init và kiểm tra HTTP nội bộ trước khi xác nhận bản cài. CloudFront đã chuyển được WebSocket tới relay và relay từ chối phiên thiếu mã truy cập.
 - Kiểm cục bộ đạt 30 ca Live, 169 ca web và 136 ca app. Build Vite, Expo web và Expo export iOS/Android đạt. Kiểm bố cục desktop và mobile web bằng Chromium với WebSocket mô phỏng.
+- Nghiệm thu Sydney với câu nói tổng hợp tiếng Việt. Gemini Live nhận lời, tạo bản thu giọng Kore với sắc thái vui và lưu trạng thái `DONE` vào lịch sử. Đã tải và kiểm MP3 dài 2,42 giây. CloudFront đã cập nhật bộ nhớ đệm và trả đúng HTML của hai bản build desktop và mobile. Phiên kiểm thử gặp lỗi kết nối sau khi gửi âm thanh, nên xác minh bản thu qua lịch sử.
 
 ## Audio Truyện — khung đối chiếu bản dịch trên web
 
