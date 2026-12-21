@@ -973,7 +973,9 @@ button.recent-row:hover { border-radius: 9px; background: color-mix(in srgb, var
 .story-translation-pager span { min-width: 84px; text-align: center; color: var(--muted); font-size: 14px; }
 .story-translation-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: 16px; }
 .story-translation-grid > div, .story-translation-grid > label { min-width: 0; display: flex; flex-direction: column; gap: 10px; padding: 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--action-surface); }
-.story-translation-grid p { flex: 1; min-height: 320px; max-height: 480px; margin: 0; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.7; }
+.story-translation-source > p, .story-translation-target > textarea { flex: 1; width: 100%; min-height: 320px; max-height: 480px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--text); font: inherit; line-height: 1.7; }
+.story-translation-source > p { margin: 0; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.story-translation-target > textarea { resize: vertical; }
 .story-glossary-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .story-glossary-row input { flex: 1; min-width: 120px; }
 @media (max-width: 600px) {
@@ -995,7 +997,6 @@ button.recent-row:hover { border-radius: 9px; background: color-mix(in srgb, var
 @keyframes story-reveal { from { opacity: .3; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
 .story-editor:not([hidden]), .story-audio-workspace:not([hidden]), .story-translation, .story-bookshelf, .story-chapters { animation: story-reveal 180ms ease-out; }
 
-.story-translation-grid textarea { flex: 1; width: 100%; min-height: 320px; max-height: 480px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--text); font: inherit; line-height: 1.7; resize: vertical; }
 .story-glossary-row { display: flex; }
 
 .story-generation { display: grid; gap: 18px; }

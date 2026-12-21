@@ -1,5 +1,10 @@
 # CHANGELOG — M4
 
+## Audio Truyện — khung đối chiếu bản dịch trên web
+
+- Ô Bản gốc dùng cùng nền, viền, bo góc và khoảng đệm với ô Bản dịch. Văn bản gốc dài cuộn trong khung, còn bản dịch giữ thao tác chỉnh sửa.
+- `npm --prefix frontend/web run build` đạt cho Vite và Expo web. Chromium kiểm trên mẫu hai ô ở 1440 px và 390 px, cả giao diện sáng và tối. Chưa triển khai lên CloudFront.
+
 ## Audio Truyện — chọn văn bản và thử lại trên web
 
 - Dùng ô chọn Bản gốc / Bản dịch khi chương có bản dịch đã duyệt. Chi tiết lượt tạo hiển thị theo từng thuộc tính, lấy giọng và ngôn ngữ từ lần tạo đã lưu.
