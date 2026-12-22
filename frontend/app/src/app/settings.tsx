@@ -1,4 +1,4 @@
-import { Keyboard, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Keyboard, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { router } from 'expo-router';
 import { useLayout } from '../hooks/useLayout';
@@ -8,6 +8,7 @@ import { Page } from '../components/layout';
 import { useStudio } from '../state/Studio';
 import { type ThemeMode } from '../lib/model';
 import { API_BASE, DEMO } from '../lib/api';
+import { Touch } from '../components/Touch';
 
 export default function Settings() {
   const { colors, preferences, reducedMotion, updatePreferences, reloadVoices, refresh, loadingVoices, voiceError } = useStudio();
@@ -44,12 +45,12 @@ export default function Settings() {
         {options.map(item => {
           const selected = preferences.theme === item.value;
           const tint = selected ? colors.blue : colors.secondary;
-          return <Pressable key={item.value} accessibilityRole="radio" accessibilityLabel={`Giao diện ${item.title.toLowerCase()}`}
+          return <Touch key={item.value} accessibilityRole="radio" accessibilityLabel={`Giao diện ${item.title.toLowerCase()}`}
             aria-checked={selected} onPress={() => updatePreferences({ theme: item.value })}
             style={[styles.theme, selected && { backgroundColor: colors.blueSoft }]}>
             {showThemeIcons && <Icon name={item.icon} color={tint} size={16} />}
             <Label weight="600" size={13} lines={1} maxScale={1.2} style={{ color: tint, textAlign: 'center' }}>{item.title}</Label>
-          </Pressable>;
+          </Touch>;
         })}
       </View>
       <Section title="Trải nghiệm" />
@@ -77,8 +78,8 @@ export default function Settings() {
         <Action primary disabled={loadingVoices && code === preferences.demoToken}
           onPress={connect}>{!code && preferences.demoToken ? 'Xóa mã truy cập' : 'Làm mới kết nối'}</Action>
       </>}
-      <Pressable accessibilityRole="button" onPress={() => router.push('/help')} style={[styles.help, { borderColor: colors.line }]}><Icon name="help" color={colors.secondary} />
-        <Label style={{ flex: 1 }}>Hướng dẫn sử dụng</Label><Icon name="next" size={15} color={colors.secondary} /></Pressable>
+      <Touch accessibilityRole="button" onPress={() => router.push('/help')} row style={[styles.help, { borderColor: colors.line }]}><Icon name="help" color={colors.secondary} />
+        <Label style={{ flex: 1 }}>Hướng dẫn sử dụng</Label><Icon name="next" size={15} color={colors.secondary} /></Touch>
       <Label size={12} muted style={{ textAlign: 'center' }}>TTS Studio · HCMUTE | AWS</Label>
   </Page>;
 }

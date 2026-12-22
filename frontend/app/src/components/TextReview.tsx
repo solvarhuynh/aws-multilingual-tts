@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 import { useLayout } from '../hooks/useLayout';
-import { useStudio } from '../state/Studio';
+import { useTheme } from '../state/Theme';
 import Sheet from './Sheet';
 import { Action, Label } from './ui';
 
@@ -9,7 +9,7 @@ export default function TextReview({ original, suggested, translation = false, l
   original: string; suggested: string; translation?: boolean; limit: number; error: string;
   onChoose: (text: string) => void; close: () => void;
 }) {
-  const { colors, isDark } = useStudio();
+  const { colors, isDark } = useTheme();
   const { contentWidth, fontScale } = useLayout();
   const [edited, setEdited] = useState(suggested);
   return <Sheet title={translation ? 'Duyệt bản dịch Azure' : 'Kiểm tra nội dung'} visible close={close}>

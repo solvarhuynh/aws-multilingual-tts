@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type PropsWithChildren } from 'react';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type PropsWithChildren } from 'react';
 import { Platform, Share } from 'react-native';
 import { useAudioPlayer, useAudioPlayerStatus, setAudioModeAsync } from 'expo-audio';
 import * as Speech from 'expo-speech';
@@ -225,11 +225,28 @@ function usePlaybackState() {
       shareLock.current = false; setSharing(false);
     }
   };
-  return { current, playing: current?.audioUrl ? status.playing : speaking, play, prepare, playQueue, toggle, stop, clear, seek, skip, repeat, setRepeat, share, sharing,
-    position: current?.audioUrl ? status.currentTime : speechProgress * duration(current?.text ?? '', current?.speed),
-    total: current?.audioUrl ? status.duration : duration(current?.text ?? '', current?.speed),
-    canSeek: !!current?.audioUrl && status.isLoaded, loading: current?.audioUrl ? !status.error && (!status.isLoaded || status.isBuffering) : speechLoading };
+  const actions = useRef({ toggle, seek, share });
+  useLayoutEffect(() => { actions.current = { toggle, seek, share }; });
+  const stable = useMemo(() => ({
+    toggle: () => actions.current.toggle(), seek: (value: number) => actions.current.seek(value), share: () => actions.current.share(),
+  }), []);
+  const playing = current?.audioUrl ? status.playing : speaking;
+  const canSeek = !!current?.audioUrl && status.isLoaded;
+  const loading = current?.audioUrl ? !status.error && (!status.isLoaded || status.isBuffering) : speechLoading;
+  const playback = useMemo(() => ({ current, playing, play, prepare, playQueue, ...stable, stop, clear, skip, repeat, setRepeat, sharing, canSeek, loading }),
+    [current, playing, play, prepare, playQueue, stable, stop, clear, skip, repeat, sharing, canSeek, loading]);
+  const total = current?.audioUrl ? status.duration : duration(current?.text ?? '', current?.speed);
+  const position = current?.audioUrl ? status.currentTime : speechProgress * total;
+  const progress = useMemo(() => ({ position, total }), [position, total]);
+  return { playback, progress };
 }
-const Context = createContext<ReturnType<typeof usePlaybackState> | null>(null);
-export function PlaybackProvider({ children }: PropsWithChildren) { const value = usePlaybackState(); return <Context.Provider value={value}>{children}</Context.Provider>; }
+type PlaybackState = ReturnType<typeof usePlaybackState>;
+const Context = createContext<PlaybackState['playback'] | null>(null);
+const ProgressContext = createContext<PlaybackState['progress']>({ position: 0, total: 0 });
+export function PlaybackProvider({ children }: PropsWithChildren) {
+  const { playback, progress } = usePlaybackState();
+  return <Context.Provider value={playback}><ProgressContext.Provider value={progress}>{children}</ProgressContext.Provider></Context.Provider>;
+}
 export function usePlayback() { const value = useContext(Context); if (!value) throw new Error('Thiếu PlaybackProvider'); return value; }
+/** Vị trí phát đổi nhiều lần mỗi giây; chỉ thanh phát và màn phát mới đọc. */
+export const usePlaybackProgress = () => useContext(ProgressContext);

@@ -10,10 +10,11 @@ const footer: typeof navigation = [
   { id: "settings", title: "Cài đặt", icon: "settings" },
 ];
 
-export default function Sidebar({ page, collapsed, count, onToggle, onNavigate, dark, onDarkChange, drawer = false }: {
+export default function Sidebar({ page, collapsed, count, more = false, onToggle, onNavigate, dark, onDarkChange, drawer = false }: {
   page: Page;
   collapsed: boolean;
   count: number;
+  more?: boolean;
   onToggle: () => void;
   onNavigate: (page: Page) => void;
   dark: boolean;
@@ -40,7 +41,7 @@ export default function Sidebar({ page, collapsed, count, onToggle, onNavigate, 
       onClick={(event) => { event.preventDefault(); setHint(null); onNavigate(item.id); }}>
       <Icon name={item.icon} size={20} />
       <span className="nav-label">{item.title}</span>
-      {item.id === "library" && count > 0 && <span className="nav-count">{count}</span>}
+      {item.id === "library" && count > 0 && <span className="nav-count">{count}{more && "+"}</span>}
     </a>;
   }
 

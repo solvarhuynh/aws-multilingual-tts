@@ -71,8 +71,8 @@ export default function LiveVoice({ history = [], playingJobId, showRecording, p
 
   useEffect(() => {
     const list = listRef.current;
-    if (list && (preferences.mode === "interpret" || followThread.current)) list.scrollTop = list.scrollHeight;
-  }, [session.turns, preferences.mode]);
+    if (list && followThread.current) list.scrollTop = list.scrollHeight;
+  }, [session.turns]);
 
   useEffect(() => {
     sessionRef.current?.setPlaybackActive(preferences.mode === "assistant" && Boolean(playingJobId));
@@ -184,7 +184,7 @@ export default function LiveVoice({ history = [], playingJobId, showRecording, p
             {interpreting && <>
               <Button className="icon-button live-swap" aria-label="Đảo ngôn ngữ nói và ngôn ngữ đích" disabled={busy}
                 onClick={() => setPreferences((previous) => ({ ...previous, sourceLang: previous.targetLang, targetLang: previous.sourceLang }))}>
-                <Icon name="live" size={18} />
+                <Icon name="swap" size={18} />
               </Button>
               <label>
                 <span>Ngôn ngữ đích</span>

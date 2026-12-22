@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Keyboard, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Keyboard, Platform, StyleSheet, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
@@ -27,6 +27,7 @@ import { providerName, synthesisProvider } from '../../../shared/voices';
 import { markTtsDone, ttsNow, ttsTiming } from '../../../shared/tts-performance';
 import { correctionNotice as correctionFailureNotice, skippableCorrection } from '../../../shared/correction-check';
 import { detectLanguage, type LanguageDetection } from '../lib/language-detection';
+import { Touch } from '../components/Touch';
 
 const IMAGE_FILE = /\.(jpg|jpeg|png|webp)$/i;
 function deviceRecording(input: Input): Recording {
@@ -469,12 +470,12 @@ function ComposeBody({ keyboard }: { keyboard: { visible: boolean; height: numbe
       <Header title={title} left={<Circle name="close" label="Đóng trang soạn thảo" disabled={busy} onPress={close} />}
         right={keyboard.visible ? <Circle name="keyboard" label="Ẩn bàn phím" onPress={Keyboard.dismiss} /> : undefined} />
       <PageScroll blurTarget onLayout={event => setViewportHeight(event.nativeEvent.layout.height)} contentContainerStyle={{ flexGrow: 1, gap: 12 }}>
-        {mode === 'speech' && <Pressable accessibilityRole="button" accessibilityLabel="Ngôn ngữ đọc" disabled={busy || importing}
+        {mode === 'speech' && <Touch accessibilityRole="button" accessibilityLabel="Ngôn ngữ đọc" disabled={busy || importing}
           onPress={() => setSheet('source')} style={styles.documentLanguage}>
           <Icon name="globe" size={17} color={colors.secondary} />
           <Label size={14} muted>{autoLanguage ? `Tự nhận diện · ${languageNames[lang] ?? lang}` : languageNames[lang] ?? lang}</Label>
           <Icon name="next" size={12} color={colors.secondary} />
-        </Pressable>}
+        </Touch>}
         {mode === 'speech' && autoLanguage && !!draft.trim() && detectedDraft === draft && <Label size={12} muted>{languageDetection?.status === 'detected'
           ? languages.some(item => item.lang === languageDetection.language && item.voices.length)
             ? `Đã nhận diện: ${languageNames[languageDetection.language || ''] ?? languageDetection.language}`
@@ -482,24 +483,24 @@ function ComposeBody({ keyboard }: { keyboard: { visible: boolean; height: numbe
           : languageDetection?.status === 'mixed' ? 'Nhiều ngôn ngữ; hãy chọn thủ công.'
           : languageDetection?.status === 'uncertain' && draft.trim().length >= 12 ? 'Chưa xác định rõ ngôn ngữ' : ''}</Label>}
         {mode === 'translation' && <View style={[styles.translation, { backgroundColor: colors.surface }]}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Ngôn ngữ gốc" onPress={() => setSheet('source')} disabled={busy} style={styles.language}>
+          <Touch accessibilityRole="button" accessibilityLabel="Ngôn ngữ gốc" onPress={() => setSheet('source')} disabled={busy} row style={styles.language}>
             <Label size={13} muted style={styles.languageCaption}>Từ</Label><Label size={15} weight="500" style={{ flex: 1 }}>{autoLanguage
               ? detectedDraft === draft && languageDetection?.status === 'detected' ? `Tự nhận diện · ${languageNames[lang] ?? lang}` : 'Tự nhận diện'
               : languageNames[lang] ?? lang}</Label>
             <Icon name="next" size={14} color={colors.secondary} />
-          </Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel="Ngôn ngữ bản dịch" onPress={() => setSheet('target')} disabled={busy}
-            style={[styles.language, { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line }]}>
+          </Touch>
+          <Touch accessibilityRole="button" accessibilityLabel="Ngôn ngữ bản dịch" onPress={() => setSheet('target')} disabled={busy}
+            row style={[styles.language, { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line }]}>
             <Label size={13} muted style={styles.languageCaption}>Sang</Label><Label size={15} weight="500" style={{ flex: 1 }}>{languageNames[target] ?? target}</Label>
             <Icon name="next" size={14} color={colors.secondary} />
-          </Pressable>
+          </Touch>
         </View>}
         <View style={styles.toolbar}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Chọn giọng đọc" disabled={busy} onPress={() => setSheet('voices')}
+        <Touch accessibilityRole="button" accessibilityLabel="Chọn giọng đọc" disabled={busy} onPress={() => setSheet('voices')}
           style={[styles.voicePill, { backgroundColor: colors.surface }]}><View style={[styles.voiceDot, { backgroundColor: colors.blueSoft }]}><Icon name="mic" color={colors.blue} size={18} /></View>
           <View style={{ flex: 1, minWidth: 0 }}><Label weight="500" size={16} lines={2}>{loadingVoices ? 'Đang tải giọng đọc…' : (availableVoice?.name ?? availableVoice?.id) || 'Chọn giọng đọc'}</Label>
             {!!provider && <Label size={12} muted>{providerName(provider)}</Label>}</View>
-          <Icon name="next" size={16} color={colors.secondary} /></Pressable>
+          <Icon name="next" size={16} color={colors.secondary} /></Touch>
         <Circle name="upload" label="Nhập tài liệu" disabled={busy || importing} onPress={() => { Keyboard.dismiss(); setShowImport(!showImport); }} />
         </View>
         {!!documentName && !showImport && <Label size={12} muted lines={1}>{documentName}</Label>}
@@ -507,8 +508,8 @@ function ComposeBody({ keyboard }: { keyboard: { visible: boolean; height: numbe
           <Action icon="upload" style={styles.importAction} disabled={busy || importing} accessibilityLabel="Tải tài liệu PDF, Word, TXT hoặc ảnh" onPress={() => void importFile()}>{documentName || 'Tải tài liệu'}</Action>
           {Platform.OS !== 'web' && <Action icon="camera" style={styles.importAction} disabled={busy || importing} accessibilityLabel="Quét tài liệu bằng camera" onPress={() => void scanPage()}>Quét tài liệu</Action>}
         </View>
-        <Pressable accessibilityRole="button" accessibilityLabel="Cách đọc tài liệu" disabled={busy || importing} onPress={() => setSheet('ocr')}
-          style={styles.documentLanguage}><Icon name="globe" size={15} color={colors.secondary} /><Label size={13} muted style={{ flex: 1 }}>Quét chữ · {documentMode === 'gemini' ? 'Gemini · Trực tuyến' : OCR_LANGUAGES.find(item => item.value === documentLang)?.label}</Label><Icon name="next" size={12} color={colors.secondary} /></Pressable>
+        <Touch accessibilityRole="button" accessibilityLabel="Cách đọc tài liệu" disabled={busy || importing} onPress={() => setSheet('ocr')}
+          style={styles.documentLanguage}><Icon name="globe" size={15} color={colors.secondary} /><Label size={13} muted style={{ flex: 1 }}>Quét chữ · {documentMode === 'gemini' ? 'Gemini · Trực tuyến' : OCR_LANGUAGES.find(item => item.value === documentLang)?.label}</Label><Icon name="next" size={12} color={colors.secondary} /></Touch>
         {documentMode === 'gemini' && <Label size={12} muted>Ảnh và trang scan được gửi tới Gemini để đọc chữ.</Label>}</View>}
         {importing && <><Label size={13} muted>{importStage || 'Đang đọc tài liệu…'}</Label><Action onPress={cancelImport}>Hủy nhập</Action></>}
         {parts.length > 1 && !keyboard.visible && <View style={{ gap: 10 }}>
@@ -525,25 +526,25 @@ function ComposeBody({ keyboard }: { keyboard: { visible: boolean; height: numbe
           textAlignVertical="top" style={[styles.editor, { color: colors.text,
             height: Math.max(120, Math.min(keyboard.visible ? 320 : 420, viewportHeight - (keyboard.visible ? 180 : 320))) }]} selectionColor={colors.blue} onFocus={() => setShowImport(false)} />
         <View style={styles.editorMeta}><Label size={12} muted>{number(draft.length)} ký tự · {number(wordCount(draft))} từ</Label>
-          <Pressable accessibilityRole="button" accessibilityLabel="Xóa nội dung" disabled={busy || importing || !draft} onPress={() => { setDraft(''); setDocumentName(''); setPartIndex(0); setImportWarning(''); }} style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="trash" color={colors.faint} size={17} /></Pressable></View>
+          <Touch accessibilityRole="button" accessibilityLabel="Xóa nội dung" disabled={busy || importing || !draft} onPress={() => { setDraft(''); setDocumentName(''); setPartIndex(0); setImportWarning(''); }} style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="trash" color={colors.faint} size={17} /></Touch></View>
         </View>
         {!!importWarning && <Label size={13} muted>{importWarning}</Label>}
-        {!draft && !keyboard.visible && <View style={{ gap: 14 }}><Pressable accessibilityRole="button" onPress={() => { void Clipboard.getStringAsync().then(text => { if (text) setDraft(text); else setNotice('Bộ nhớ tạm chưa có văn bản.'); }).catch(() => setNotice('Chưa đọc được bộ nhớ tạm.')); }}
-          style={styles.paste}><Icon name="copy" size={17} color={colors.secondary} /><Label muted size={14}>Dán văn bản</Label></Pressable>
-          <View style={styles.samples}>{samples.map(sample => <Pressable key={sample.title} accessibilityRole="button" onPress={() => setDraft(sample.text)} style={[styles.sample, { borderColor: colors.line }]}>
-            <Icon name={sample.icon} size={15} color={colors.secondary} /><Label size={13} muted>{sample.title}</Label></Pressable>)}</View></View>}
+        {!draft && !keyboard.visible && <View style={{ gap: 14 }}><Touch accessibilityRole="button" onPress={() => { void Clipboard.getStringAsync().then(text => { if (text) setDraft(text); else setNotice('Bộ nhớ tạm chưa có văn bản.'); }).catch(() => setNotice('Chưa đọc được bộ nhớ tạm.')); }}
+          style={styles.paste}><Icon name="copy" size={17} color={colors.secondary} /><Label muted size={14}>Dán văn bản</Label></Touch>
+          <View style={styles.samples}>{samples.map(sample => <Touch key={sample.title} accessibilityRole="button" onPress={() => setDraft(sample.text)} style={[styles.sample, { borderColor: colors.line }]}>
+            <Icon name={sample.icon} size={15} color={colors.secondary} /><Label size={13} muted>{sample.title}</Label></Touch>)}</View></View>}
         {!!error && <View accessibilityRole="alert" style={{ flexDirection: 'row', gap: 8 }}><Icon name="help" color={colors.danger} size={18} /><Label size={14} style={{ color: colors.danger, lineHeight: 21, flex: 1 }}>{error}</Label></View>}
         {DEMO && <Label size={12} muted>Nghe trên thiết bị · Chưa có MP3</Label>}
       </PageScroll>
       <View testID="composer-footer" style={[styles.footer, { borderColor: colors.line, paddingHorizontal: gutter, paddingVertical: keyboard.visible ? 6 : 12 }]}>
         {busy && <View style={styles.progress}><ActivityIndicator color={colors.blue} size="small" /><Label size={14} muted>{stage || 'Đang chờ bạn chọn nội dung…'}</Label>
-          {checking && <Pressable accessibilityRole="button" accessibilityLabel="Bỏ qua kiểm tra chính tả"
+          {checking && <Touch accessibilityRole="button" accessibilityLabel="Bỏ qua kiểm tra chính tả"
             onPress={() => correctionWait.current?.skip()} style={{ minHeight: 44, justifyContent: 'center' }}>
             <Label size={13} style={{ color: colors.blue }}>Bỏ qua kiểm tra</Label>
-          </Pressable>}</View>}
+          </Touch>}</View>}
         {!!batchProgress && <View style={styles.progress}><Label size={13} muted>{batchProgress}</Label></View>}
-        <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}><Glass interactive style={{ borderRadius: 30 }}><Pressable accessibilityRole="button" accessibilityLabel="Cài đặt giọng đọc" disabled={busy || importing}
-          onPress={() => { Keyboard.dismiss(); setSheet('settings'); }} style={{ width: keyboard.visible ? 48 : 56, height: keyboard.visible ? 48 : 56, justifyContent: 'center', alignItems: 'center' }}><Icon name="settings" /></Pressable></Glass>
+        <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}><Glass interactive style={{ borderRadius: 30 }}><Touch accessibilityRole="button" accessibilityLabel="Cài đặt giọng đọc" disabled={busy || importing}
+          onPress={() => { Keyboard.dismiss(); setSheet('settings'); }} style={{ width: keyboard.visible ? 48 : 56, height: keyboard.visible ? 48 : 56, justifyContent: 'center', alignItems: 'center' }}><Icon name="settings" /></Touch></Glass>
           <Action primary style={{ flex: 1 }} disabled={!busy && (importing || loadingVoices || !availableVoice || !draft.trim())}
             icon={busy ? 'stop' : 'wave'} onPress={busy ? stopGeneration : () => void generate()}>{busy ? 'Dừng' : mode === 'translation' ? 'Xem bản dịch' : parts.length > 1 ? `Tạo phần ${selectedPart + 1}` : 'Tạo giọng đọc'}</Action>
         </View>
@@ -571,9 +572,9 @@ function ComposeBody({ keyboard }: { keyboard: { visible: boolean; height: numbe
     <Sheet title={sheet === 'source' ? 'Ngôn ngữ gốc' : 'Dịch sang'} visible={sheet === 'source' || sheet === 'target'} close={() => setSheet(null)}>
       <SearchField label="Tìm ngôn ngữ" placeholder="Tìm ngôn ngữ…" value={languageQuery} onChange={setLanguageQuery} />
       {sheet === 'source' && <Action onPress={() => { languageChoiceRevision.current++; setAutoLanguage(true); setSheet(null); }}>Tự nhận diện</Action>}
-      {(sheet === 'source' ? sourceLanguages : languages).filter(l => l.voices.length && (languageNames[l.lang] ?? l.lang).toLocaleLowerCase('vi').includes(languageQuery.toLocaleLowerCase('vi'))).map(l => <Pressable accessibilityRole="radio"
+      {(sheet === 'source' ? sourceLanguages : languages).filter(l => l.voices.length && (languageNames[l.lang] ?? l.lang).toLocaleLowerCase('vi').includes(languageQuery.toLocaleLowerCase('vi'))).map(l => <Touch accessibilityRole="radio"
         aria-checked={sheet === 'source' ? !autoLanguage && l.lang === lang : l.lang === target}
-        style={[styles.languageOption, { borderColor: colors.line }]} key={l.lang} onPress={() => {
+        row style={[styles.languageOption, { borderColor: colors.line }]} key={l.lang} onPress={() => {
         if (sheet === 'source') {
           languageChoiceRevision.current++; setAutoLanguage(false); setLanguageDetection(null);
           if (mode === 'translation') setTranslationLang(l.lang); else selectVoice(l.lang, l.voices[0].id);
@@ -582,7 +583,7 @@ function ComposeBody({ keyboard }: { keyboard: { visible: boolean; height: numbe
         setSheet(null);
       }}><Label style={{ flex: 1 }}>{languageNames[l.lang] ?? l.lang}</Label>
         {(sheet === 'source' ? !autoLanguage && l.lang === lang : l.lang === target) && <Icon name="check" color={colors.blue} size={18} />}
-      </Pressable>)}
+      </Touch>)}
     </Sheet>
     {translationReview && <TextReview translation original={translationReview.source} suggested={translationReview.translated}
       limit={partLimit} error={error} onChoose={text => void confirmTranslation(text)}

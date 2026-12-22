@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { GlassSlider } from '../components/GlassControls';
 import { router } from 'expo-router';
@@ -10,13 +10,15 @@ import Sheet from '../components/Sheet';
 import { expressionName } from '../../../shared/expression';
 import { useLayout } from '../hooks/useLayout';
 import { useStudio } from '../state/Studio';
-import { usePlayback } from '../state/Playback';
+import { usePlayback, usePlaybackProgress } from '../state/Playback';
 import { date, languageNames, time, voiceName } from '../lib/model';
+import { Touch } from '../components/Touch';
 
 export default function Recording() { return <ScreenFrame><Player /></ScreenFrame>; }
 function Player() {
   const { colors, isDark, languages, setDraft, setNotice } = useStudio();
-  const { current, playing, toggle, position, total, canSeek, seek, skip, repeat, setRepeat, share, sharing, loading } = usePlayback();
+  const { current, playing, toggle, canSeek, seek, skip, repeat, setRepeat, share, sharing, loading } = usePlayback();
+  const { position, total } = usePlaybackProgress();
   const { contentWidth, usableHeight, fontScale } = useLayout();
   const [textOpen, setTextOpen] = useState(false);
   const close = () => router.canGoBack() ? router.back() : router.replace('/');
@@ -46,15 +48,15 @@ function Player() {
             <View style={styles.time}><Label size={12} muted>{time(position)}</Label><Label size={12} muted>{time(total)}</Label></View>
           </View>
           <View style={styles.controls}>
-            <Pressable accessibilityRole="button" accessibilityLabel="Lặp lại bản thu" accessibilityState={{ selected: repeat }} onPress={() => setRepeat(!repeat)} style={styles.smallControl}>
-              <Icon name="repeat" color={repeat ? colors.blue : colors.secondary} size={23} /></Pressable>
+            <Touch accessibilityRole="button" accessibilityLabel="Lặp lại bản thu" accessibilityState={{ selected: repeat }} onPress={() => setRepeat(!repeat)} style={styles.smallControl}>
+              <Icon name="repeat" color={repeat ? colors.blue : colors.secondary} size={23} /></Touch>
             <Circle name="previous" label="Bản thu trước" size={44} onPress={() => skip(-1)} />
-            <Glass interactive style={{ borderRadius: 40 }}><Pressable accessibilityRole="button" accessibilityLabel={playing ? 'Dừng phát' : 'Phát bản thu'}
+            <Glass interactive style={{ borderRadius: 40 }}><Touch accessibilityRole="button" accessibilityLabel={playing ? 'Dừng phát' : 'Phát bản thu'}
               onPress={() => void toggle()} style={[styles.play, { backgroundColor: colors.blue }]}>
-              {loading ? <ActivityIndicator color={colors.invert} /> : <Icon name={playing ? 'pause' : 'play'} color={colors.invert} size={29} />}</Pressable></Glass>
+              {loading ? <ActivityIndicator color={colors.invert} /> : <Icon name={playing ? 'pause' : 'play'} color={colors.invert} size={29} />}</Touch></Glass>
             <Circle name="forward" label="Bản thu tiếp theo" size={44} onPress={() => skip(1)} />
-            <Pressable accessibilityRole="button" accessibilityLabel="Mở danh sách bản thu" onPress={() => router.dismissTo(current.storyChapterId ? '/audiobooks' : '/library')} style={styles.smallControl}>
-              <Icon name="library" size={23} color={colors.secondary} /></Pressable>
+            <Touch accessibilityRole="button" accessibilityLabel="Mở danh sách bản thu" onPress={() => router.dismissTo(current.storyChapterId ? '/audiobooks' : '/library')} style={styles.smallControl}>
+              <Icon name="library" size={23} color={colors.secondary} /></Touch>
           </View>
           <Action icon="file" onPress={() => setTextOpen(true)}>Xem nội dung</Action>
         </View>

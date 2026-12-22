@@ -22,13 +22,13 @@ function Navigator() {
   if (!ready) return <View style={{ flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' }}><ActivityIndicator color={colors.blue} /></View>;
   return <PlaybackProvider>
     <StatusBar style={isDark ? 'light' : 'dark'} />
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg }, animation: reducedMotion ? 'none' : 'slide_from_right' }}>
+    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg }, animation: reducedMotion ? 'none' : Platform.OS === 'ios' ? 'default' : 'slide_from_right' }}>
       <Stack.Screen name="(tabs)" />
-      <Stack.Screen name="live" options={{ presentation: 'fullScreenModal', animation: reducedMotion ? 'none' : 'slide_from_bottom' }} />
+      <Stack.Screen name="live" />
       <Stack.Screen name="compose" options={{ presentation: 'fullScreenModal', animation: reducedMotion ? 'none' : 'slide_from_bottom' }} />
       <Stack.Screen name="audiobooks" />
       <Stack.Screen name="recording" options={{ presentation: 'modal', animation: reducedMotion ? 'none' : 'slide_from_bottom' }} />
-      <Stack.Screen name="settings" options={{ presentation: 'modal' }} />
+      <Stack.Screen name="settings" />
       <Stack.Screen name="help" />
     </Stack>
     {!!notice && <Pressable accessibilityRole="alert" accessibilityLabel={`${notice}. Chạm để đóng`} onPress={() => setNotice('')}

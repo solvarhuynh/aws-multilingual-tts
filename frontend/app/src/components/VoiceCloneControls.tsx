@@ -1,11 +1,11 @@
 import { View } from 'react-native';
 import { Label } from './ui';
 import { GlassSlider, GlassSwitch } from './GlassControls';
-import { useStudio } from '../state/Studio';
+import { useTheme } from '../state/Theme';
 import { stabilityFromTemperature, temperatureFromStability, type VoiceCloneSettings } from '../../../shared/voice-clone';
 
 export default function VoiceCloneControls({ value, onChange }: { value: VoiceCloneSettings; onChange: (next: VoiceCloneSettings) => void }) {
-  const { colors } = useStudio();
+  const { colors } = useTheme();
   const toggle = (key: 'denoise' | 'useRefCodes', label: string) => <View style={{ minHeight: 50, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
     <Label size={14} style={{ flex: 1 }}>{label}</Label>
     <GlassSwitch label={label} value={value[key]} onChange={checked => onChange({ ...value, [key]: checked })} />

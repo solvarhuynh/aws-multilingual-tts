@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { StoryChapter, StoryProject } from '../../../shared/story';
 import { checkedBackup, checkedStoryCoverType, MAX_STORY_BACKUP_BYTES, serializeStoryBackup } from '../../../shared/story';
 import { storyApi } from '../lib/story-api';
@@ -39,6 +39,9 @@ export default function Audiobooks() {
   const [createCover, setCreateCover] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const locked = useRef(false);
+  const view = useRef<HTMLDivElement>(null);
+  const place = chapter ? 2 : project ? 1 : 0;
+  const scroll = useRef({ place, tops: [0, 0, 0] });
   const activeProject = useRef<string | null>(null);
   const request = useRef(0), listRequest = useRef(0), mounted = useRef(true);
   useEffect(() => { mounted.current = true; request.current++; listRequest.current++; return () => { mounted.current = false; }; }, []);
@@ -46,6 +49,23 @@ export default function Audiobooks() {
   const coverRefreshes = useRef(new Map<string, Promise<void>>());
   const [unavailableCovers, setUnavailableCovers] = useState(new Set<string>());
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    const scroller = view.current?.closest<HTMLElement>('.route-view');
+    if (!scroller) return;
+    const remember = () => { scroll.current.tops[scroll.current.place] = scroller.scrollTop; };
+    scroller.addEventListener('scroll', remember, { passive: true });
+    return () => scroller.removeEventListener('scroll', remember);
+  }, []);
+  // Mở truyện hoặc chương thì bắt đầu từ đầu trang; quay lại thì về đúng chỗ vừa xem.
+  useLayoutEffect(() => {
+    const scroller = view.current?.closest<HTMLElement>('.route-view');
+    const current = scroll.current;
+    if (!scroller || current.place === place) return;
+    if (place > current.place) current.tops[place] = 0;
+    current.place = place;
+    scroller.scrollTop = current.tops[place];
+  }, [place]);
 
   async function reloadProjects() {
     const version = ++listRequest.current;
@@ -133,7 +153,7 @@ export default function Audiobooks() {
     </div>;
   }
   const filtered = projects.filter(item => item.title.toLocaleLowerCase('vi').includes(query.trim().toLocaleLowerCase('vi')));
-  return <div className="story-layout" aria-busy={busy || loading}>
+  return <div ref={view} className="story-layout" aria-busy={busy || loading}>
     {error && <div role="alert" className="inline-error">{error}<button type="button" disabled={busy} onClick={() => void run(() => project ? reloadChapters(project.projectId) : reloadProjects())}>Tải lại</button></div>}
     {!project ? <>
       <header className="story-library-header">
@@ -169,7 +189,7 @@ export default function Audiobooks() {
         <button type="button" aria-label="Tùy chọn truyện" onClick={() => setPanel('settings')}><Icon name="settings" size={19} /></button></div>
       <header className="story-book-heading">{cover(project, true)}<div>
         <h2>{project.title}</h2>
-        <p>{chapters.length} chương · {language(project.sourceLang)}</p>
+        <p>{busy && !chapters.length ? project.chapterCount : chapters.length} chương · {language(project.sourceLang)}</p>
         <div className="story-actions"><button type="button" className="primary-button" disabled={busy} onClick={() => setPanel('import')}><Icon name="upload" size={18} />Nhập chương</button>
           <button type="button" className="secondary-button" disabled={busy || project.sourceLang === 'und'} onClick={() => {
             setChapterTitle(''); setChapterNumber(Math.max(0, ...chapters.map(item => item.chapterNumber)) + 1); setPanel('chapter');
@@ -180,7 +200,7 @@ export default function Audiobooks() {
         <button type="button" onClick={() => selectChapter(item)}><span className="story-chapter-number">{String(item.chapterNumber).padStart(2, '0')}</span>
           <span className="story-chapter-title"><strong>{item.title}</strong><small>{item.textLength ? `${item.textLength.toLocaleString('vi-VN')} ký tự` : 'Chưa có nội dung'}</small></span>
           <Icon name="chevron" size={18} /></button>
-      </li>)}</ol> : <div className="story-empty"><Icon name="book" size={34} /><h3>Chưa có chương</h3></div>}
+      </li>)}</ol> : busy ? <p role="status" className="story-note">Đang tải chương…</p> : <div className="story-empty"><Icon name="book" size={34} /><h3>Chưa có chương</h3></div>}
     </>}
     {panel && <Modal className="story-dialog" title={{ new: 'Thêm truyện', settings: 'Tùy chọn truyện', import: 'Nhập chương', chapter: 'Viết chương', glossary: 'Tên riêng và thuật ngữ', translate: 'Dịch nhiều chương' }[panel]}
       dismissible={!busy && !dialogBusy} onClose={() => {

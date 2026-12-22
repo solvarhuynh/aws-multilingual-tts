@@ -1,5 +1,22 @@
 # CHANGELOG — M4
 
+## 2026-12-23 - Phản hồi chạm, header và chuyển màn trên app
+
+- Các nút tự vẽ dùng chung `Touch`: nút và thẻ lún nhẹ rồi bật lại, dòng trong danh sách tô nền khi chạm. Giảm chuyển động chỉ đổi độ mờ. Thẻ Tạo giọng đọc mở màn soạn ngay, bỏ 160 ms chờ hoạt ảnh.
+- Header cách thanh trạng thái và mép tấm trượt xa hơn, tiêu đề 17 pt. Nội dung cuộn tan dần ở mép trên; các tab hiện tiêu đề nhỏ khi tiêu đề lớn trôi đi.
+- Live và Cài đặt mở dạng trang có nút lùi, theo chuyển màn mặc định của iOS. Tạo giọng đọc và trình phát vẫn trượt từ dưới với nút đóng. Trang Hướng dẫn có nút lùi trên header.
+- Giao diện sáng/tối và vị trí phát tách khỏi trạng thái chung, nên đổi giao diện hoặc phát nhạc không vẽ lại cả app. Tab đang ẩn đổi màu sau; danh sách giọng và bản thu dựng dần khi cuộn. Expo web giảm tốc CPU 4 lần: đổi sáng/tối sau khi mở đủ tab từ khoảng 290 ms còn khoảng 85–90 ms, mở Cài đặt từ khoảng 295–360 ms còn khoảng 67–109 ms.
+- Trang chủ thêm lối vào Live. Lời thoại Live tự cuộn theo khi đang ở cuối trang. Số bản thu hiện dấu `+` khi máy chủ còn trang sau.
+- Kiểm local: app 144 ca, typecheck, lint, export web/iOS/Android. Chromium kiểm Expo web tại 320×640, 390×844, 768×1024 và 844×390, gồm cuộn danh sách tới cuối. Chưa kiểm vuốt lùi, haptic và độ mượt trên iPhone/Android thật.
+
+## 2026-12-23 - Rà bố cục, cuộn và logic trên web
+
+- Màn ngang thấp (điện thoại xoay ngang) dùng menu trượt, gộp tiêu đề với ô tìm vào một hàng. Trước đó thanh bên chiếm hơn một phần ba màn hình và ô mã truy cập bị bóp nhỏ.
+- Chọn giọng đọc và Bản thu thẳng lề với tiêu đề. Thẻ giọng giữ hai nút trên một hàng. Hộp chọn giọng giữ cố định tiêu đề và ô tìm, chỉ danh sách cuộn. Ô soạn không còn lệch hàng và bị cắt mép dưới. Hai khung Live cao bằng nhau, nút đảo ngôn ngữ dùng đúng biểu tượng.
+- Audio Truyện mở truyện/chương từ đầu trang, quay lại thì về chỗ đang xem; lúc chờ hiện "Đang tải chương". Bấm lại mục đang mở thì cuộn về đầu. Lời thoại Live không kéo xuống khi đang đọc lại đoạn cũ.
+- Xoay màn hình khi đang ở Live giữ đúng trang Live. Lịch sử lỗi không còn báo thêm "Chưa có bản thu". Nút xóa khóa khi bản thu đang chờ hoặc xử lý, khớp mã 409 của API. Tìm không thấy mà còn trang sau thì gợi ý Xem thêm. Các nút lún khi nhấn, tôn trọng giảm chuyển động.
+- Kiểm local: web 172 ca, TypeScript, Vite build. Chromium với API giả rà 9 trang, hộp thoại và trình phát tại 1440×900, 1100×720, 1024×600, 844×390 (chế độ tối tại 1440×900 và 844×390): không có tràn ngang hoặc chữ bị cắt ngoài ý muốn. Không gọi provider thật.
+
 ## 2026-12-23 - Quả cầu Live theo phong cách Siri iOS 27
 
 - Web và app dùng chung `shared/live-orb.ts`: quả cầu kính tối vẽ bằng WebGL với vệt sáng tán sắc khi chờ, vòng xoáy khi kết nối và các lớp sóng màu theo âm lượng. App native vẽ qua `expo-gl` (dependency mới, `~58.0.4`). Thiết bị không dựng được WebGL dùng quả cầu tĩnh. Giảm chuyển động chỉ vẽ lại khi đổi trạng thái.

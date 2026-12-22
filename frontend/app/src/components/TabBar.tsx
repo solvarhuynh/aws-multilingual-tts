@@ -5,7 +5,7 @@ import { router, Tabs } from 'expo-router';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { cancelAnimation, interpolateColor, runOnJS, useAnimatedStyle, useSharedValue, withSpring, type SharedValue } from 'react-native-reanimated';
 import { Glass, Icon, type IconName } from './ui';
-import { useStudio } from '../state/Studio';
+import { useTheme } from '../state/Theme';
 import { usePlayback } from '../state/Playback';
 import { scrubIndex } from '../lib/geometry';
 import PlaybackBar from './PlaybackBar';
@@ -23,7 +23,7 @@ function TabItem({ index, position, selected, onPress, onPressIn, onPressOut, he
   index: number; position: SharedValue<number>; selected: boolean; onPress: () => void;
   onPressIn: () => void; onPressOut: () => void; height: number; labels: boolean;
 }) {
-  const { colors } = useStudio();
+  const { colors } = useTheme();
   const tint = useAnimatedStyle(() => ({ color: interpolateColor(Math.min(Math.abs(position.get() - index), 1), [0, 1], [colors.blue, colors.text]) }));
   const foreground = useAnimatedStyle(() => ({ opacity: 1 - Math.min(Math.abs(position.get() - index), 1) }));
   return <Pressable accessibilityRole="tab" accessibilityLabel={tabs[index].title} aria-selected={selected} onPress={onPress}
@@ -35,7 +35,7 @@ function TabItem({ index, position, selected, onPress, onPressIn, onPressOut, he
 }
 
 export default function TabBar({ state, emitter, navigateToTab }: TabBarProps) {
-  const { colors, haptic, reducedMotion, isDark } = useStudio();
+  const { colors, haptic, reducedMotion, isDark } = useTheme();
   const { current } = usePlayback();
   const { insets, dockSide, dockBottom, dockHeight, createSize, showTabLabels } = useLayout();
   const keyboard = useKeyboardState();

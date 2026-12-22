@@ -5,8 +5,10 @@ import { GlassView, isLiquidGlassAvailable, isGlassEffectAPIAvailable } from 'ex
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useStudio } from '../state/Studio';
+import Reanimated from 'react-native-reanimated';
+import { useTheme } from '../state/Theme';
 import { useBlurScene } from './BlurScene';
+import { Touch, usePress } from './Touch';
 
 const icons = {
   home: ['house.fill', 'home'], wave: ['waveform', 'pulse'], grid: ['square.grid.2x2.fill', 'grid'],
@@ -19,7 +21,7 @@ const icons = {
   camera: ['doc.viewfinder', 'scan-outline'],
   keyboard: ['keyboard.chevron.compact.down', 'chevron-down'],
   download: ['arrow.down.to.line', 'download-outline'], share: ['square.and.arrow.up', 'share-outline'],
-  trash: ['trash', 'trash-outline'], more: ['ellipsis', 'ellipsis-horizontal'], mic: ['mic.fill', 'mic'],
+  trash: ['trash', 'trash-outline'], more: ['ellipsis', 'ellipsis-horizontal'], mic: ['mic.fill', 'mic'], live: ['dot.radiowaves.left.and.right', 'radio-outline'],
   sun: ['sun.max.fill', 'sunny'], moon: ['moon.fill', 'moon'], phone: ['iphone', 'phone-portrait-outline'],
   help: ['questionmark.circle', 'help-circle-outline'], alert: ['exclamationmark.circle', 'alert-circle-outline'], arrow: ['arrow.right', 'arrow-forward-outline'],
   previous: ['backward.end.fill', 'play-skip-back'], forward: ['forward.end.fill', 'play-skip-forward'],
@@ -29,7 +31,7 @@ const icons = {
 } as const;
 export type IconName = keyof typeof icons;
 export function Icon({ name, size = 22, color }: { name: IconName; size?: number; color?: string }) {
-  const { colors } = useStudio();
+  const { colors } = useTheme();
   const [symbol, fallback] = icons[name];
   if (Platform.OS === 'ios') return <SymbolView accessibilityElementsHidden importantForAccessibility="no-hide-descendants" name={symbol as SymbolViewProps['name']} tintColor={color ?? colors.text}
     size={size} style={{ width: size, height: size }} resizeMode="scaleAspectFit" />;
@@ -38,14 +40,14 @@ export function Icon({ name, size = 22, color }: { name: IconName; size?: number
 export function Label({ children, size = 16, weight = '400', muted, style, lines, maxScale }: PropsWithChildren<{
   size?: number; weight?: TextStyle['fontWeight']; muted?: boolean; style?: StyleProp<TextStyle>; lines?: number; maxScale?: number;
 }>) {
-  const { colors } = useStudio();
+  const { colors } = useTheme();
   return <Text numberOfLines={lines} maxFontSizeMultiplier={maxScale} style={[{ color: muted ? colors.secondary : colors.text, fontSize: size,
     fontWeight: weight, lineHeight: Math.ceil(size * 1.4), letterSpacing: -0.3, minWidth: 0, flexShrink: 1 }, style]}>{children}</Text>;
 }
 let nativeGlass = false;
 try { nativeGlass = Platform.OS === 'ios' && isLiquidGlassAvailable() && isGlassEffectAPIAvailable(); } catch { /* Dùng kính mờ khi thiết bị không hỗ trợ. */ }
 export function Glass({ children, style, interactive = false, clear = false, dock = false }: PropsWithChildren<{ style?: StyleProp<ViewStyle>; interactive?: boolean; clear?: boolean; dock?: boolean }>) {
-  const { colors, isDark, reducedMotion } = useStudio();
+  const { colors, isDark, reducedMotion } = useTheme();
   const { target } = useBlurScene();
   const shape: ViewStyle = { borderRadius: 28, borderCurve: 'continuous', overflow: 'hidden' };
   if (nativeGlass && !reducedMotion) return <GlassView colorScheme={isDark ? 'dark' : 'light'}
@@ -60,42 +62,44 @@ export function Glass({ children, style, interactive = false, clear = false, doc
 export function Action({ children, onPress, icon, primary, disabled, accessibilityLabel, style }: PropsWithChildren<{
   onPress: () => void; icon?: IconName; primary?: boolean; disabled?: boolean; accessibilityLabel?: string; style?: StyleProp<ViewStyle>;
 }>) {
-  const { colors, haptic, reducedMotion } = useStudio();
-  const [scale] = useState(() => new Animated.Value(1));
-  const animate = (value: number) => Animated.spring(scale, { toValue: value, useNativeDriver: Platform.OS !== 'web', speed: 35, bounciness: 3 }).start();
-  return <Animated.View style={[{ minWidth: 0, transform: [{ scale }] }, style]}><Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? (typeof children === 'string' ? children : undefined)}
-    disabled={disabled} accessibilityState={{ disabled: !!disabled }} onPressIn={() => !reducedMotion && animate(0.97)} onPressOut={() => animate(1)}
-    onPress={() => { haptic(); onPress(); }} style={[styles.action, { backgroundColor: primary ? colors.blue : colors.raised, opacity: disabled ? 0.45 : 1 }]}>
+  const { colors, haptic } = useTheme();
+  return <Touch accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? (typeof children === 'string' ? children : undefined)}
+    disabled={disabled} accessibilityState={{ disabled: !!disabled }} onPress={() => { haptic(); onPress(); }}
+    style={[styles.action, { backgroundColor: primary ? colors.blue : colors.raised, opacity: disabled ? 0.45 : 1 }, style]}>
     {icon && <Icon name={icon} size={21} color={primary ? colors.invert : colors.text} />}
     <Label weight="600" size={16} lines={2} style={{ color: primary ? colors.invert : colors.text, textAlign: 'center' }}>{children}</Label>
-  </Pressable></Animated.View>;
+  </Touch>;
 }
 export function Circle({ name, onPress, label, size = 46, primary, disabled }: {
   name: IconName; onPress: () => void; label: string; size?: number; primary?: boolean; disabled?: boolean;
 }) {
-  const { colors, haptic } = useStudio();
+  const { colors, haptic } = useTheme();
+  const press = usePress();
   const target = Math.max(44, size);
-  return <Glass interactive style={{ width: target, height: target, borderRadius: target / 2, flexShrink: 0,
-    opacity: disabled ? 0.4 : 1 }}>
-    <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={disabled} accessibilityState={{ disabled: !!disabled }}
-      hitSlop={3} onPress={() => { haptic(); onPress(); }} style={({ pressed }) => [{ flex: 1, alignSelf: 'stretch', borderRadius: target / 2,
-        alignItems: 'center', justifyContent: 'center', backgroundColor: primary ? colors.blue : 'transparent', opacity: pressed ? 0.7 : 1 }]}>
-      <Icon name={name} size={size > 50 ? 26 : 21} color={primary ? colors.invert : colors.text} />
-    </Pressable>
-  </Glass>;
+  // Liquid Glass của iOS tự nhún khi chạm; co thêm lần nữa sẽ làm mặt kính giật.
+  return <Reanimated.View onLayout={press.measure} style={[{ width: target, height: target, flexShrink: 0 }, !nativeGlass && press.scale]}>
+    <Glass interactive style={{ flex: 1, borderRadius: target / 2, opacity: disabled ? 0.4 : 1 }}>
+      <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={disabled} accessibilityState={{ disabled: !!disabled }}
+        hitSlop={6} onPressIn={press.pressIn} onPressOut={press.pressOut} onPress={() => { haptic(); onPress(); }}
+        style={({ pressed }) => [{ flex: 1, alignSelf: 'stretch', borderRadius: target / 2,
+          alignItems: 'center', justifyContent: 'center', backgroundColor: primary ? colors.blue : 'transparent', opacity: pressed ? 0.6 : 1 }]}>
+        <Icon name={name} size={size > 50 ? 26 : 20} color={primary ? colors.invert : colors.text} />
+      </Pressable>
+    </Glass>
+  </Reanimated.View>;
 }
 export function Section({ title, action, onPress }: { title: string; action?: string; onPress?: () => void }) {
-  const { colors } = useStudio();
+  const { colors } = useTheme();
   return <View style={styles.section}>
     <Label size={22} weight="700" style={{ letterSpacing: -0.7 }}>{title}</Label>
-    {action && onPress && <Pressable accessibilityRole="button" hitSlop={6} onPress={onPress} style={styles.sectionAction}>
+    {action && onPress && <Touch accessibilityRole="button" hitSlop={8} onPress={onPress} style={styles.sectionAction}>
       <Label size={15} weight="500" style={{ color: colors.blue }}>{action}</Label>
       <Icon name="next" size={12} color={colors.blue} />
-    </Pressable>}
+    </Touch>}
   </View>;
 }
 export function SearchField({ value, onChange, label, placeholder }: { value: string; onChange: (text: string) => void; label: string; placeholder: string }) {
-  const { colors } = useStudio();
+  const { colors } = useTheme();
   return <View style={[styles.search, { backgroundColor: colors.raised }]}><Icon name="search" size={21} color={colors.secondary} />
     <TextInput accessibilityLabel={label} placeholder={placeholder} value={value} onChangeText={onChange} placeholderTextColor={colors.faint}
       returnKeyType="search" autoCapitalize="none" style={{ flex: 1, minWidth: 0, color: colors.text, fontSize: 16, paddingVertical: 14 }} />
@@ -103,12 +107,12 @@ export function SearchField({ value, onChange, label, placeholder }: { value: st
   </View>;
 }
 export function Empty({ title, detail, icon = 'wave' }: { title: string; detail: string; icon?: IconName }) {
-  const { colors } = useStudio();
+  const { colors } = useTheme();
   return <View style={[styles.empty, { backgroundColor: colors.surface, borderColor: colors.line }]}><Icon name={icon} size={30} color={colors.blue} />
     <Label size={18} weight="600">{title}</Label><Label muted style={{ textAlign: 'center', lineHeight: 23 }}>{detail}</Label></View>;
 }
 export function Wave({ compact = false, moving = true, size, pearl = false }: { pearl?: boolean; compact?: boolean; moving?: boolean; size?: number }) {
-  const { reducedMotion, active, isDark } = useStudio();
+  const { reducedMotion, active, isDark } = useTheme();
   const [phase] = useState(() => new Animated.Value(0));
   useEffect(() => {
     if (reducedMotion || !active || !moving) { phase.setValue(0.45); return; }

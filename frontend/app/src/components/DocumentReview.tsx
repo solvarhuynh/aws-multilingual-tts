@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Image, TextInput, View } from 'react-native';
 import Sheet from './Sheet';
 import { Action, Label } from './ui';
-import { useStudio } from '../state/Studio';
+import { useTheme } from '../state/Theme';
 import { checkedDocument, MAX_DOCUMENT_CHARS, splitDocument } from '../../../shared/documents';
 
 export default function DocumentReview({ text, name, warning, preview, onAccept, close, maxChars = MAX_DOCUMENT_CHARS }: {
@@ -13,7 +13,7 @@ export default function DocumentReview({ text, name, warning, preview, onAccept,
   const parts = content ? splitDocument(content, 30000) : [''];
   const index = Math.min(page, parts.length - 1);
   const [error, setError] = useState('');
-  const { colors, isDark } = useStudio();
+  const { colors, isDark } = useTheme();
   return <Sheet title="Kiểm tra tài liệu" visible close={close}>
     <Label size={13} muted>{name}</Label>
     {!!warning && <Label size={13} style={{ color: colors.danger }}>{warning}</Label>}

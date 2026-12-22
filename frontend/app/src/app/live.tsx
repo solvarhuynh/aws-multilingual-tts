@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Platform, StyleSheet, TextInput, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   DEFAULT_LIVE_PREFERENCES, LIVE_ASSISTANT, LIVE_LANGUAGES, LIVE_MODES, LIVE_VOICES, MAX_LIVE_CONTEXT, checkedLivePreferences,
@@ -18,6 +18,7 @@ import { useStudio } from '../state/Studio';
 import { usePlayback } from '../state/Playback';
 import { API_BASE, DEMO } from '../lib/api';
 import { createLiveAudio } from '../lib/live-audio';
+import { Touch } from '../components/Touch';
 
 const STORAGE_KEY = 'tts.live.v1';
 const initialState: LiveSessionState = {
@@ -178,7 +179,7 @@ export default function Live() {
       <View style={styles.segment} accessibilityRole="tablist" accessibilityLabel="Chế độ Live">
         {LIVE_MODES.map(item => {
           const selected = preferences.mode === item.id;
-          return <Pressable key={item.id} accessibilityRole="tab" accessibilityLabel={item.label} aria-selected={selected}
+          return <Touch key={item.id} accessibilityRole="tab" accessibilityLabel={item.label} aria-selected={selected}
             disabled={busy} onPress={() => {
               if (selected) return;
               haptic();
@@ -187,27 +188,27 @@ export default function Live() {
             }}
             style={[styles.segmentItem, selected && { backgroundColor: colors.blueSoft }, busy && !selected && styles.disabled]}>
             <Label size={14} weight={selected ? '600' : '500'} style={{ color: selected ? colors.blue : colors.secondary, textAlign: 'center' }}>{item.label}</Label>
-          </Pressable>;
+          </Touch>;
         })}
       </View>
 
   );
   const languages = (
       <View style={styles.pair}>
-        <Pressable accessibilityRole="button" accessibilityLabel={`${sourceCaption}: ${sourceLabel}`} disabled={busy}
+        <Touch accessibilityRole="button" accessibilityLabel={`${sourceCaption}: ${sourceLabel}`} disabled={busy}
           onPress={() => { haptic(); setPicker('source'); }}
           style={[styles.langChip, { backgroundColor: colors.raised, borderColor: colors.line, opacity: busy ? 0.5 : 1 }]}>
           <Label size={11} muted weight="500">{interpreting ? "Bạn nói" : sourceCaption}</Label>
           <Label size={15} weight="600" lines={2}>{sourceLabel}</Label>
-        </Pressable>
+        </Touch>
         {interpreting && <>
           <Circle name="repeat" label="Đảo hai ngôn ngữ" size={42} onPress={swapLanguages} disabled={busy} />
-          <Pressable accessibilityRole="button" accessibilityLabel={`Ngôn ngữ đích: ${targetLabel}`}
+          <Touch accessibilityRole="button" accessibilityLabel={`Ngôn ngữ đích: ${targetLabel}`}
             onPress={() => { haptic(); setPicker('target'); }}
             style={[styles.langChip, { backgroundColor: colors.blueSoft, borderColor: colors.line }]}>
             <Label size={11} weight="500" style={{ color: colors.blue }}>Ngôn ngữ đích</Label>
             <Label size={15} weight="600" lines={2}>{targetLabel}</Label>
-          </Pressable>
+          </Touch>
         </>}
       </View>
 
@@ -228,26 +229,26 @@ export default function Live() {
       {!!session.error && <View style={[styles.error, { borderColor: colors.danger + '55', backgroundColor: colors.danger + '14' }]}>
         <Icon name="alert" size={18} color={colors.danger} />
         <Label size={14} style={{ flex: 1, minWidth: 0 }}>{session.error}</Label>
-        {!busy && !DEMO && <Pressable accessibilityRole="button" hitSlop={8} onPress={startLive}><Label size={14} weight="600" style={{ color: colors.blue }}>Thử lại</Label></Pressable>}
+        {!busy && !DEMO && <Touch accessibilityRole="button" hitSlop={8} onPress={startLive}><Label size={14} weight="600" style={{ color: colors.blue }}>Thử lại</Label></Touch>}
       </View>}
 
   </>;
   const options = (
-      <Pressable accessibilityRole="button" onPress={() => { haptic(); setContextDraft(preferences.context); setPicker('options'); }} disabled={busy}
+      <Touch accessibilityRole="button" onPress={() => { haptic(); setContextDraft(preferences.context); setPicker('options'); }} disabled={busy}
         style={[styles.optionsRow, { borderColor: colors.line, opacity: busy ? 0.5 : 1 }]}>
         <Icon name="settings" size={17} color={colors.blue} />
         <Label size={14} weight="500" style={{ flex: 1 }}>Giọng {liveVoiceLabel(preferences.voice)}{preferences.context ? ' · có ngữ cảnh' : ''}</Label>
         <Icon name="next" size={14} color={colors.faint} />
-      </Pressable>
+      </Touch>
   );
   const footer = !interpreting && playback.current ? <View style={styles.playback}><PlaybackBar /></View> : undefined;
 
-  return <Page close title="Live" footer={footer}>
+  return <Page close followEnd title="Live" footer={footer}>
     <Glass style={[styles.stage, { backgroundColor: colors.glass }]}>
       {modePicker}
       <View style={styles.orb} pointerEvents="box-none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         <View pointerEvents="none"><LiveOrb state={orbState} level={orbLevel} /></View>
-        {!busy && <Pressable accessible={false} focusable={false} onPress={startLive} style={styles.orbHit} />}
+        {!busy && <Touch accessible={false} focusable={false} onPress={startLive} style={styles.orbHit} />}
       </View>
 
       <View style={styles.statusRow}>
@@ -293,12 +294,12 @@ export default function Live() {
       {picker === 'options' ? <>
         <Label size={12} muted>Giọng Gemini Live · đổi sau khi kết thúc phiên</Label>
         <View style={[styles.optionList, { backgroundColor: colors.surface, borderColor: colors.line }]}>
-          {LIVE_VOICES.map(item => <Pressable key={item.id} accessibilityRole="radio" aria-checked={preferences.voice === item.id}
+          {LIVE_VOICES.map(item => <Touch key={item.id} accessibilityRole="radio" aria-checked={preferences.voice === item.id}
             accessibilityLabel={liveVoiceLabel(item.id)} onPress={() => { haptic(); setPreferences(previous => ({ ...previous, voice: item.id })); setPicker(null); }}
-            style={[styles.option, preferences.voice === item.id && { backgroundColor: colors.blueSoft }]}>
+            row style={[styles.option, preferences.voice === item.id && { backgroundColor: colors.blueSoft }]}>
             <Label size={15} style={{ flex: 1 }}>{liveVoiceLabel(item.id)}</Label>
             {preferences.voice === item.id && <Icon name="check" size={18} color={colors.blue} />}
-          </Pressable>)}
+          </Touch>)}
         </View>
         <Label size={13} weight="600">Ngữ cảnh cho phiên</Label>
         <TextInput multiline value={contextDraft} maxLength={MAX_LIVE_CONTEXT} onChangeText={setContextDraft}
@@ -315,16 +316,16 @@ export default function Live() {
           {LIVE_LANGUAGES.map(item => {
             const waiting = picker === 'source' && live;
             const selected = picker === 'source' ? inputLang === item.code : preferences.targetLang === item.code;
-            return <Pressable key={item.code} accessibilityRole="radio" aria-checked={selected} accessibilityLabel={item.label} disabled={waiting}
+            return <Touch key={item.code} accessibilityRole="radio" aria-checked={selected} accessibilityLabel={item.label} disabled={waiting}
               onPress={() => {
                 haptic();
                 if (picker === 'source' || picker === 'target') changeLanguage(picker, item.code);
                 setPicker(null);
               }}
-              style={[styles.option, selected && { backgroundColor: colors.blueSoft }]}>
+              row style={[styles.option, selected && { backgroundColor: colors.blueSoft }]}>
               <Label size={15} style={{ flex: 1 }}>{item.label}</Label>
               {selected && <Icon name="check" size={18} color={colors.blue} />}
-            </Pressable>;
+            </Touch>;
           })}
         </View>
       </>}

@@ -118,6 +118,17 @@ test("Trợ lý giữ quả cầu và chuyển bản thu sang trình phát chung
     });
     assert.equal(env.mount.querySelectorAll(".live-chat li.live-turn").length, 2);
     assert.match(env.mount.querySelector(".live-chat .live-notice").textContent, /Đang tạo bản thu/);
+    const list = env.mount.querySelector(".live-turns");
+    Object.defineProperty(list, "scrollHeight", { value: 900, configurable: true });
+    Object.defineProperty(list, "clientHeight", { value: 300, configurable: true });
+    const scrollTo = top => act(async () => { list.scrollTop = top; list.dispatchEvent(new env.win.Event("scroll")); });
+    const say = id => act(async () => { socket.emit({ type: "transcript", turnId: id, role: "user", text: "Tiếp", final: true }); });
+    await scrollTo(120);
+    await say("t2");
+    assert.equal(list.scrollTop, 120, "Đang đọc lại lời thoại cũ thì không bị kéo xuống");
+    await scrollTo(600);
+    await say("t3");
+    assert.equal(list.scrollTop, 900);
     const done = { ...record, status: "DONE", audioUrl: "https://audio.test/track.mp3" };
     await act(async () => {
       socket.emit(done);

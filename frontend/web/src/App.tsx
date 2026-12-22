@@ -153,13 +153,14 @@ export default function App({ visible = true }: { visible?: boolean }) {
   };
   const navigate = useCallback((destination: Page) => {
     if (destination !== pageRef.current && !window.dispatchEvent(new Event('tts:before-navigate', { cancelable: true }))) return;
+    // Bấm lại mục đang mở thì về đầu trang; trang mới luôn được dựng lại từ đầu.
+    if (destination === pageRef.current) document.getElementById("main-content")?.scrollTo?.({ top: 0, behavior: "smooth" });
     pageRef.current = destination;
     if (location.hash !== `#${destination}`) window.history.pushState(null, '', `#${destination}`);
     setPage(destination);
     setDialog(null);
     setQuery("");
     setLanguageFilter("all");
-    window.scrollTo({ top: 0, behavior: "instant" });
   }, []);
 
   useEffect(() => {
@@ -211,7 +212,7 @@ export default function App({ visible = true }: { visible?: boolean }) {
   }, []);
   useEffect(() => {
     if (dialog !== "menu") return;
-    const desktop = window.matchMedia("(min-width: 801px)");
+    const desktop = window.matchMedia("(min-width: 801px) and (min-height: 501px)");
     const close = () => { if (desktop.matches) setDialog(null); };
     desktop.addEventListener("change", close);
     close();
@@ -440,6 +441,7 @@ export default function App({ visible = true }: { visible?: boolean }) {
           {!cloning && page !== 'translation' && <Select label="Lọc ngôn ngữ giọng đọc" value={languageFilter} onValueChange={setLanguageFilter}
             options={[{ value: "all", label: "Tất cả ngôn ngữ" }, ...studio.languages.map((l) => ({ value: l.lang, label: languageNames[l.lang] || l.lang }))]} />}
         </div>
+        <div className="voice-results">
         {!DEMO && studio.provider === 'gemini' && <p className="voice-preview-note">{geminiVoiceSampleHint}</p>}
         {cloning ? <VoiceCloneManager disabled={studio.busy} selected={studio.voice}
           onUse={id => selectVoice('vi-VN', id)} onChanged={studio.loadVoices}
@@ -464,24 +466,19 @@ export default function App({ visible = true }: { visible?: boolean }) {
               >
                 <div className="voice-card-top">
                   <VoiceAvatar id={v.name ?? v.id} large />
-                  {studio.language?.lang === v.lang && studio.voice === v.id && (
+                  {studio.language?.lang === v.lang && studio.voice === v.id ? (
                     <span className="selected-label">
                       <Icon name="check" size={12} />
                       Đang chọn
                     </span>
-                  )}
+                  ) : <small>{DEMO ? "Giọng minh họa" : providerLabel(v.provider)}</small>}
                 </div>
                 <h2>{voiceLabel(studio.languages, v.id)}</h2>
                 <p>
-                  {languageNames[v.lang] || v.lang}
-                  <span>·</span>
-                  {v.gender === "F" ? "Nữ" : v.gender === "M" ? "Nam" : "Giọng đọc"}
-                  {!!v.styles?.length && <><span>·</span>Có sắc thái</>}
+                  {[languageNames[v.lang] || v.lang, v.gender === "F" ? "Nữ" : v.gender === "M" ? "Nam" : "Giọng đọc",
+                    v.styles?.length ? "Có sắc thái" : ""].filter(Boolean).join(" · ")}
                 </p>
                 <div className="voice-card-bottom">
-                  <small>
-                    {DEMO ? "Giọng minh họa" : providerLabel(v.provider)}
-                  </small>
                   {!DEMO && voiceSampleUrl(API_BASE, v.provider, v.lang, v.id) && <Button className="secondary-button" disabled={studio.busy}
                     aria-pressed={previewKey === `${v.provider}/${v.lang}/${v.id}`}
                     aria-label={`${previewKey === `${v.provider}/${v.lang}/${v.id}` ? 'Dừng nghe thử' : 'Nghe thử'} giọng ${v.name ?? v.id}`}
@@ -507,6 +504,7 @@ export default function App({ visible = true }: { visible?: boolean }) {
             description="Thử tên khác hoặc đổi ngôn ngữ."
           />
         )}
+        </div>
       </div>
     );
   }
@@ -526,7 +524,7 @@ export default function App({ visible = true }: { visible?: boolean }) {
       </a>
       <div ref={sidebarMotion.ref} className={`app-shell ${sidebarCollapsed ? "sidebar-collapsed" : ""}`}>
         <div className="glass-backdrop" aria-hidden="true" />
-        <Sidebar page={page} collapsed={sidebarCollapsed} count={studio.history.length} dark={dark} onDarkChange={setDark}
+        <Sidebar page={page} collapsed={sidebarCollapsed} count={studio.history.length} more={!!studio.nextCursor} dark={dark} onDarkChange={setDark}
           onToggle={sidebarMotion.toggleWithMotion}
           onNavigate={navigate} />
         <div className="workspace">
@@ -820,7 +818,7 @@ export default function App({ visible = true }: { visible?: boolean }) {
                           {!studio.busy && <Icon name="wave" size={17} />}
                           {studio.busy
                             ? "Dừng"
-                            : page === "translation" ? "Xem bản dịch trước khi tạo giọng"
+                            : page === "translation" ? "Xem bản dịch"
                             : studio.parts.length > 1 ? `Tạo phần ${studio.partIndex + 1}` : "Tạo giọng đọc"}
                         </Button>
                       </div>
@@ -1040,6 +1038,8 @@ export default function App({ visible = true }: { visible?: boolean }) {
                         <Button
                           className="icon-button delete-record"
                           aria-label={`Xóa bản thu: ${item.text.slice(0, 30)}`}
+                          disabled={item.status === "PENDING" || item.status === "PROCESSING"}
+                          title={item.status === "PENDING" || item.status === "PROCESSING" ? "Chờ bản thu xử lý xong rồi xóa" : undefined}
                           onClick={() => setDeleteItem(item)}
                         >
                           <Icon name="trash" size={16} />
@@ -1047,13 +1047,13 @@ export default function App({ visible = true }: { visible?: boolean }) {
                       </article>
                     ))}
                   </div>
-                ) : (
+                ) : studio.historyError && !studio.history.length ? null : (
                   <EmptyState
                     icon={query || languageFilter !== "all" ? "search" : "headphones"}
                     title={query || languageFilter !== "all" ? "Không tìm thấy bản thu" : "Chưa có bản thu"}
                     description={
                       query || languageFilter !== "all"
-                        ? "Thử từ khóa khác hoặc bỏ bộ lọc."
+                        ? studio.nextCursor ? `Mới tìm trong ${studio.history.length} bản thu gần nhất. Nhấn Xem thêm để tìm tiếp.` : "Thử từ khóa khác hoặc bỏ bộ lọc."
                         : "Các bản thu đã tạo sẽ xuất hiện tại đây."
                     }
                     action={
@@ -1082,6 +1082,7 @@ export default function App({ visible = true }: { visible?: boolean }) {
                     disabled={studio.loadingHistory}
                     onClick={() => void studio.loadHistory(studio.nextCursor!)}
                   >
+                    {studio.loadingHistory && <Spinner />}
                     Xem thêm
                   </Button>
                 )}
@@ -1123,7 +1124,7 @@ export default function App({ visible = true }: { visible?: boolean }) {
 
       {dialog === "menu" && (
         <Modal title="TTS Studio" onClose={closeDialog} className="mobile-nav-modal">
-          <Sidebar drawer page={page} collapsed={false} count={studio.history.length} dark={dark} onDarkChange={setDark}
+          <Sidebar drawer page={page} collapsed={false} count={studio.history.length} more={!!studio.nextCursor} dark={dark} onDarkChange={setDark}
             onToggle={closeDialog} onNavigate={navigate} />
         </Modal>
       )}

@@ -5,6 +5,7 @@ export const appScreens = {
   dashboard: '/',
   studio: '/compose?mode=speech',
   translation: '/compose?mode=translation',
+  live: '/live',
   voices: '/voices',
   library: '/library',
   audiobooks: '/audiobooks',

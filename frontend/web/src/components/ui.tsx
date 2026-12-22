@@ -17,6 +17,7 @@ import Arrow2Circlepath from "framework7-icons/react/esm/Arrow2Circlepath.js";
 import ArrowCounterclockwise from "framework7-icons/react/esm/ArrowCounterclockwise.js";
 import ArrowDownToLine from "framework7-icons/react/esm/ArrowDownToLine.js";
 import ArrowRight from "framework7-icons/react/esm/ArrowRight.js";
+import ArrowRightArrowLeft from "framework7-icons/react/esm/ArrowRightArrowLeft.js";
 import BackwardEndFill from "framework7-icons/react/esm/BackwardEndFill.js";
 import BookFill from "framework7-icons/react/esm/BookFill.js";
 import Camera from "framework7-icons/react/esm/Camera.js";
@@ -78,6 +79,7 @@ const icons: Record<string, typeof Waveform> = {
   previous: BackwardEndFill,
   next: ForwardEndFill,
   repeat: Repeat,
+  swap: ArrowRightArrowLeft,
   queue: MusicNoteList,
   search: Search,
   settings: GearAltFill,

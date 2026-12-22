@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Animated, BackHandler, Platform, Pressable, View } from 'react-native';
+import { Animated, BackHandler, Platform, View } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { useIsFocused, usePreventRemove } from 'expo-router';
@@ -26,6 +26,7 @@ import { checkedDocument } from '../../../shared/documents';
 import { MAX_STORY_CHARS, STORY_CHUNK_CHARS, storyChunks, type StoryChapter as Chapter, type StoryProject } from '../../../shared/story';
 import { languageNames } from '../../../shared/languages';
 import { currentStoryTranslation, type ApprovedTranslation } from '../../../shared/story-translation';
+import { Touch } from './Touch';
 
 export default function StoryChapter({ project, chapter, close, onSaved, onProject }: {
   project: StoryProject; chapter: Chapter; close: () => void; onSaved: (item: Chapter) => void; onProject: (item: StoryProject) => void;
@@ -144,7 +145,7 @@ export default function StoryChapter({ project, chapter, close, onSaved, onProje
     <View style={[styles.row, { justifyContent: 'space-between' }]}><Label size={27} weight="700" style={{ flex: 1 }}>{current.title}</Label>
       <Circle name="more" label="Thông tin chương" disabled={busy || !!pdf || translationBusy || translationDirty} onPress={() => setOptions('metadata')} /></View>
     <View style={[styles.row, { flexWrap: 'nowrap', borderRadius: 28, padding: 4, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, gap: 3 }]}>
-      {(['audio', 'text', 'translation'] as const).map(value => <Pressable key={value} accessibilityRole="tab"
+      {(['audio', 'text', 'translation'] as const).map(value => <Touch key={value} accessibilityRole="tab"
         accessibilityState={{ selected: tab === value, disabled: busy || translationBusy || (translationDirty && tab !== value) || (value !== 'text' && (dirty || !current.contentRevision)) }}
         disabled={busy || !!pdf || translationBusy || (value !== 'text' && (dirty || !current.contentRevision)) || (translationDirty && value !== 'translation')}
         style={{ flex: 1, minHeight: 44, padding: 6, borderRadius: 24, backgroundColor: tab === value ? colors.text : 'transparent', justifyContent: 'center', alignItems: 'center' }} onPress={() => {
@@ -153,7 +154,7 @@ export default function StoryChapter({ project, chapter, close, onSaved, onProje
         setTab(value);
       }}>
         <Label size={13} weight="600" style={{ color: tab === value ? colors.bg : colors.secondary }}>{value === 'text' ? 'Nội dung' : value === 'translation' ? 'Bản dịch' : 'Nghe & tạo'}</Label>
-      </Pressable>)}
+      </Touch>)}
     </View>
     <StoryError text={error} />
     <Animated.View style={{ gap: 18, opacity: fade }}>

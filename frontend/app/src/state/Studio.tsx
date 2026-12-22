@@ -9,19 +9,10 @@ import { providerOptions } from '../../../shared/voices';
 import { readVoiceSettings, resolveProvider, resolveVoiceSettings, updateVoiceSettings, type VoiceSettings } from '../../../shared/voice-settings';
 import { DEFAULT_VOICE_CLONE, type VoiceCloneSettings } from '../../../shared/voice-clone';
 import { DEMO_TOKEN_STORAGE, readDemoToken, writeDemoToken } from '../../../shared/demo-access';
+import { dark, light, ThemeContext } from './Theme';
 
 const KEYS = { voiceSettings: 'tts.app.voice-settings.v1', preferences: 'tts.app.preferences.v1', recordings: 'tts.app.recordings.v1', draft: 'tts.app.draft.v1', translationDraft: 'tts.app.draft.translation.v1', submissions: 'tts.app.submissions.v1' };
 const defaults: Preferences = { theme: 'system', reducedMotion: false, haptics: true, favorites: [], demoToken: '' };
-const light = {
-  bg: '#F2F2F7', surface: '#FFFFFF', raised: '#E8E9EF', text: '#16171B', secondary: '#5B5F69',
-  faint: '#707480', line: '#DCDDE4', blue: '#006EBB', blueSoft: '#E1F1FF', glass: '#ffffffce', dock: '#fffffff0', indicator: '#eaeaef',
-  glassLine: '#17172219', danger: '#B7283D', orange: '#905000', orangeSoft: '#FFF1DF', invert: '#FFFFFF',
-};
-const dark: typeof light = {
-  bg: '#000000', surface: '#1C1C1E', raised: '#2C2C2E', text: '#F8F8FA', secondary: '#B7B7C0',
-  faint: '#9B9BA5', line: '#38383A', blue: '#60BCFF', blueSoft: '#103451', glass: '#252528ce', dock: '#1c1c1eeb', indicator: '#38383a',
-  glassLine: '#ffffff19', danger: '#FF8F9D', orange: '#FFC06F', orangeSoft: '#392815', invert: '#061721',
-};
 async function read(key: string): Promise<unknown> {
   const raw = await AsyncStorage.getItem(key);
   try { return raw ? JSON.parse(raw) : null; } catch { return null; }
@@ -169,7 +160,8 @@ function useStudioState(visible: boolean) {
       if (!mounted.current || request !== historyRequest.current) return;
       const next = mergeHistoryPage({ items: historyRef.current, nextCursor: cursorRef.current }, result, more, background);
       cursorRef.current = next.nextCursor; setCursor(next.nextCursor);
-      historyRef.current = next.items; setHistory(next.items); setHistoryState('ready');
+      if (JSON.stringify(next.items) !== JSON.stringify(historyRef.current)) { historyRef.current = next.items; setHistory(next.items); }
+      setHistoryState('ready');
     } catch (error) {
       if (!mounted.current || request !== historyRequest.current) return;
       if (!historyRef.current.length) setHistoryState('error');
@@ -256,9 +248,10 @@ function useStudioState(visible: boolean) {
     historyRequest.current++; loading.current = false; setRefreshing(false);
     historyRef.current = next; setHistory(next); setHistoryState('ready');
   };
-  const haptic = () => {
-    if (preferences.haptics) void Haptics.selectionAsync().catch(() => {});
-  };
+  const haptics = preferences.haptics;
+  const haptic = useCallback(() => {
+    if (haptics) void Haptics.selectionAsync().catch(() => {});
+  }, [haptics]);
   return { colors, isDark, preferences, updatePreferences, reducedMotion, active, ready, history, languages, allLanguages: catalog, provider, providers, setProvider, translationProvider, translationProviders, translationLanguages, setTranslationProvider, draft, setDraft, translationDraft, setTranslationDraft,
     translationPreviews, translationApproved, translationCompleted,
     lang: speech.lang, voice: speech.voice, speech, translation, updateVoice,
@@ -268,7 +261,9 @@ function useStudioState(visible: boolean) {
 const StudioContext = createContext<ReturnType<typeof useStudioState> | null>(null);
 export function StudioProvider({ children, visible = true }: PropsWithChildren<{ visible?: boolean }>) {
   const value = useStudioState(visible);
-  return <StudioContext.Provider value={value}>{children}</StudioContext.Provider>;
+  const { colors, isDark, reducedMotion, active, haptic } = value;
+  const theme = useMemo(() => ({ colors, isDark, reducedMotion, active, haptic }), [colors, isDark, reducedMotion, active, haptic]);
+  return <StudioContext.Provider value={value}><ThemeContext.Provider value={theme}>{children}</ThemeContext.Provider></StudioContext.Provider>;
 }
 export function useStudio() {
   const value = useContext(StudioContext);

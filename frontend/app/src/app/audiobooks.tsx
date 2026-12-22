@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { strFromU8 } from 'fflate';
 import { usePreventRemove } from 'expo-router';
-import { ActivityIndicator, Alert, Image, Platform, Pressable, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, Platform, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
@@ -20,6 +20,7 @@ import { readStoryAsset, shareStoryBackup } from '../lib/story-files';
 import { chapterLabel, checkedBackup, checkedStoryCoverType, type StoryChapter as Chapter, type StoryProject } from '../../../shared/story';
 import { useLayout } from '../hooks/useLayout';
 import { languageNames } from '../../../shared/languages';
+import { Touch } from '../components/Touch';
 
 const languageLabel = (code: string) => code === 'und' ? 'Tự nhận diện' : languageNames[code] ?? code;
 export default function Audiobooks() {
@@ -145,10 +146,10 @@ function AudiobooksSession() {
       {!loading && !error && !projects.length && <View style={{ paddingVertical: 40, alignItems: 'center', gap: 16 }}><Icon name="book" size={40} color={colors.secondary} /><Label muted>Chưa có truyện</Label><Action onPress={() => setSheet('new')}>Thêm truyện đầu tiên</Action></View>}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 24, columnGap: 18 }}>
         {projects.filter(item => item.title.toLocaleLowerCase('vi').includes(query.trim().toLocaleLowerCase('vi'))).slice(0, visibleCount).map(item =>
-          <Pressable key={item.projectId} accessibilityRole="button" accessibilityLabel={`Mở truyện ${item.title}`} disabled={busy} onPress={() => void run(() => open(item))}
-            style={({ pressed }) => ({ width: bookWidth, gap: 8, opacity: pressed ? 0.7 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] })}>
+          <Touch key={item.projectId} accessibilityRole="button" accessibilityLabel={`Mở truyện ${item.title}`} disabled={busy} onPress={() => void run(() => open(item))}
+            style={{ width: bookWidth, gap: 8 }}>
             {cover(item)}<Label size={16} weight="600" lines={2}>{item.title}</Label><Label size={12} muted>{item.chapterCount} chương · {languageLabel(item.sourceLang)}</Label>
-          </Pressable>)}
+          </Touch>)}
       </View>
       {query && !projects.some(item => item.title.toLocaleLowerCase('vi').includes(query.trim().toLocaleLowerCase('vi'))) && <Label muted>Không tìm thấy truyện</Label>}
       {projects.length > visibleCount && <Action onPress={() => setVisibleCount(count => count + 50)}>Xem thêm truyện</Action>}
@@ -162,11 +163,11 @@ function AudiobooksSession() {
       <View style={[styles.row, { justifyContent: 'space-between' }]}><Label size={21} weight="600">Chương ({chapters.length})</Label>
         <View style={styles.row}><Circle name="repeat" label="Làm mới chương" disabled={busy} onPress={() => void run(() => reload(project))} /><Circle name="plus" label="Thêm chương" disabled={busy} onPress={() => { setChapterTitle(''); setSheet('chapter'); }} /></View></View>
       {!!chapters.length && <View style={{ minWidth: 0 }}>
-        {chapters.slice(0, visibleCount).map((item, index) => <Pressable key={item.chapterId} accessibilityRole="button" accessibilityLabel={`${item.chapterNumber}. ${item.title}`} disabled={busy}
-          onPress={() => selectChapter(item)} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 58, paddingVertical: 18,
-            borderTopWidth: index ? 1 : 0, borderTopColor: colors.line, backgroundColor: pressed ? colors.raised : 'transparent' })}>
+        {chapters.slice(0, visibleCount).map((item, index) => <Touch key={item.chapterId} accessibilityRole="button" accessibilityLabel={`${item.chapterNumber}. ${item.title}`} disabled={busy}
+          onPress={() => selectChapter(item)} row style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 58, paddingVertical: 18,
+            borderTopWidth: index ? 1 : 0, borderTopColor: colors.line }}>
           <View style={{ flex: 1, gap: 4 }}><Label weight="600">{chapterLabel(item.chapterNumber, item.title)}</Label><Label size={12} muted>{item.textLength ? `${item.textLength.toLocaleString('vi-VN')} ký tự` : 'Chưa có nội dung'}</Label></View><Icon name="next" size={16} color={colors.secondary} />
-        </Pressable>)}
+        </Touch>)}
       </View>}
       {!chapters.length && <Label muted>Thêm chương để nhập nội dung.</Label>}
       {chapters.length > visibleCount && <Action onPress={() => setVisibleCount(count => count + 50)}>Xem thêm chương</Action>}

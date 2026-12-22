@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, Platform, StyleSheet, Switch, View } from 'react-native';
 import Slider from '@react-native-community/slider';
-import { useStudio } from '../state/Studio';
+import { useTheme } from '../state/Theme';
 import { Glass } from './ui';
 
 const transparent = 'transparent';
@@ -11,7 +11,7 @@ const absoluteFill = { position: 'absolute', top: 0, bottom: 0, left: 0, right: 
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 
 function GlassThumb({ wide = false }: { wide?: boolean }) {
-  const { isDark } = useStudio();
+  const { isDark } = useTheme();
   return <Glass clear style={[styles.thumb, wide && styles.wideThumb, {
     borderColor: isDark ? '#FFFFFF80' : '#FFFFFF',
   }]} />;
@@ -20,7 +20,7 @@ function GlassThumb({ wide = false }: { wide?: boolean }) {
 type SwitchProps = { label: string; value: boolean; onChange: (value: boolean) => void };
 
 export function GlassSwitch(props: SwitchProps) {
-  const { colors, haptic } = useStudio();
+  const { colors, haptic } = useTheme();
   if (Platform.OS === 'web') return <BrowserSwitch {...props} />;
   return <View style={styles.switchHit}>
     <Switch accessibilityLabel={props.label} value={props.value}
@@ -30,7 +30,7 @@ export function GlassSwitch(props: SwitchProps) {
 }
 
 function BrowserSwitch({ label, value, onChange }: SwitchProps) {
-  const { colors, isDark, haptic, reducedMotion } = useStudio();
+  const { colors, isDark, haptic, reducedMotion } = useTheme();
   const [position] = useState(() => new Animated.Value(value ? travel : 0));
   const [focused, setFocused] = useState(false);
   const pointerStart = useRef<number | null>(null);
@@ -88,7 +88,7 @@ export function GlassSlider({ label, value, min, max, step = 0, disabled = false
   label: string; value: number; min: number; max: number; step?: number; disabled?: boolean;
   onChange?: (value: number) => void; onCommit?: (value: number) => void;
 }) {
-  const { colors, reducedMotion } = useStudio();
+  const { colors, reducedMotion } = useTheme();
   const [drag, setDrag] = useState<{ start: number; value: number } | null>(null);
   const [focused, setFocused] = useState(false);
   const dragging = useRef(false);

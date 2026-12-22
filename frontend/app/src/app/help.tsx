@@ -1,12 +1,11 @@
 import { Page } from '../components/layout';
 import { View } from 'react-native';
-import { router } from 'expo-router';
-import { Action, Label, Section } from '../components/ui';
-import { useStudio } from '../state/Studio';
+import { Label, Section } from '../components/ui';
+import { useTheme } from '../state/Theme';
 
 export default function Help() {
-  const { colors } = useStudio();
-  return <Page title="Hướng dẫn">
+  const { colors } = useTheme();
+  return <Page close title="Hướng dẫn">
     <Section title="Từ văn bản đến giọng đọc" />
     {[
       ['Nhập nội dung', 'Nhập văn bản, chọn tài liệu hoặc chụp ảnh. Bộ đọc tiếng Việt chạy trên thiết bị; lần đầu cần tải model. Chọn ngôn ngữ tài liệu riêng với giọng đọc và kiểm tra chữ sau khi quét. Tệp tối đa 50 MB; mỗi phần đọc tối đa 10.000 ký tự theo giới hạn máy chủ.'],
@@ -18,6 +17,5 @@ export default function Help() {
     <Section title="Khi nghe thử trên máy" />
     <Label muted style={{ lineHeight: 24 }}>Chưa kết nối máy chủ, ứng dụng dùng giọng có sẵn của iPhone. Tên giọng máy chủ chỉ dùng để chọn cho bản thu khi đã kết nối. Nếu không có âm thanh, hãy tăng âm lượng và tắt chế độ im lặng. Có thể tải thêm giọng trong Cài đặt của iPhone.</Label>
     <Label muted style={{ lineHeight: 24 }}>Nghe thử không tạo tệp MP3 và không dịch nội dung. Bạn vẫn có thể lưu nội dung, nghe lại và chia sẻ văn bản.</Label>
-    <Action onPress={() => router.canGoBack() ? router.back() : router.replace('/')}>Quay lại</Action>
   </Page>;
 }

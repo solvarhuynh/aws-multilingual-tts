@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { router, useIsFocused } from 'expo-router';
-import Animated, { cancelAnimation, Easing, runOnJS, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { cancelAnimation, Easing, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { useStudio } from '../state/Studio';
 import { useLayout } from '../hooks/useLayout';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -20,14 +20,11 @@ export default function CreateCard() {
     press.set(0); opening.set(0); locked.current = false;
   }, [press, opening]);
   useEffect(() => { reset(); return reset; }, [focused, active, reducedMotion, reset]);
-  const navigate = () => { if (locked.current) router.push('/compose'); };
   const create = () => {
     if (locked.current) return;
     locked.current = true; haptic();
-    if (reducedMotion) { navigate(); return; }
-    opening.set(withTiming(1, { duration: 160, easing: Easing.out(Easing.cubic) }, done => {
-      if (done) runOnJS(navigate)();
-    }));
+    if (!reducedMotion) opening.set(withTiming(1, { duration: 260, easing: Easing.out(Easing.cubic) }));
+    router.push('/compose');
   };
   const card = useAnimatedStyle(() => ({ transform: [{ scale: 1 - press.get() * 0.018 }], opacity: 1 - opening.get() * 0.08 }));
   const art = useAnimatedStyle(() => ({ transform: [{ scale: 1 + press.get() * 0.04 + opening.get() * 0.12 }, { translateY: -opening.get() * 5 }] }));
