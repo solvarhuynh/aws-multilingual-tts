@@ -16,6 +16,7 @@
 - Audio Truyện mở truyện/chương từ đầu trang, quay lại thì về chỗ đang xem; lúc chờ hiện "Đang tải chương". Bấm lại mục đang mở thì cuộn về đầu. Lời thoại Live không kéo xuống khi đang đọc lại đoạn cũ.
 - Xoay màn hình khi đang ở Live giữ đúng trang Live. Lịch sử lỗi không còn báo thêm "Chưa có bản thu". Nút xóa khóa khi bản thu đang chờ hoặc xử lý, khớp mã 409 của API. Tìm không thấy mà còn trang sau thì gợi ý Xem thêm. Các nút lún khi nhấn, tôn trọng giảm chuyển động.
 - Kiểm local: web 172 ca, TypeScript, Vite build. Chromium với API giả rà 9 trang, hộp thoại và trình phát tại 1440×900, 1100×720, 1024×600, 844×390 (chế độ tối tại 1440×900 và 844×390): không có tràn ngang hoặc chữ bị cắt ngoài ý muốn. Không gọi provider thật.
+- Đã đưa web commit `d8ef99a` lên stack `tts-sydney` (ap-southeast-2). `sandbox.sh web` báo PASS; HTML web và `/mobile/` trên CloudFront khớp bản build. Chromium mở trang thật ở 844×390, 390×844 và 1440×900 khi chưa nhập mã truy cập; chưa kiểm luồng tạo giọng hoặc phiên Live thật trong đợt này.
 
 ## 2026-12-23 - Quả cầu Live theo phong cách Siri iOS 27
 
