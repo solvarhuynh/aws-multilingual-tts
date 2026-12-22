@@ -1,5 +1,10 @@
 # CHANGELOG — M5
 
+## Kiểm tra độ dài phản hồi Azure Preview
+
+- Đọc đến cuối luồng phản hồi Lambda để SDK kiểm tra `Content-Length`. Trả HTTP 503 khi phản hồi bị cắt dù phần đã đọc là JSON hợp lệ.
+- `python -m unittest discover -s backend/m5-trung-nghia/tests` đạt 197 ca cục bộ, gồm phản hồi đủ byte và thiếu byte bằng `StreamingBody`. Chưa nghiệm thu trên AWS.
+
 ## Rà soát tích hợp cục bộ
 
 - Bỏ import và biến cục bộ không dùng. Đọc phản hồi JSON qua Common Layer để đóng luồng S3 và Lambda cả khi phân tích thất bại. Giữ định dạng phản hồi, thứ tự xử lý và quy tắc thử lại.

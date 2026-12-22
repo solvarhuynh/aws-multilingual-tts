@@ -6,6 +6,7 @@ import os
 import unittest
 from unittest import mock
 
+from botocore.response import StreamingBody
 from test_submit import FlowTestCase, worker, Context
 from providers.base import TransientProviderError
 
@@ -77,6 +78,21 @@ class AzurePreviewTest(FlowTestCase):
         self.assertEqual((status, body['error']['code']), (503, 'TRANSLATION_UNAVAILABLE'))
         self.assertTrue(stream.closed)
         self.assertFalse(self.s3.objects)
+
+    def test_truncated_worker_response_is_rejected_even_if_json_is_valid(self):
+        data = json.dumps({**self.BODY, "translatedText": "Hello"}).encode()
+        for missing, expected in ((0, 200), (3, 503)):
+            with self.subTest(missing=missing):
+                raw = io.BytesIO(data)
+                response = {"StatusCode": 200, "Payload": StreamingBody(raw, len(data) + missing)}
+                with mock.patch.dict(os.environ, {"TRANSLATOR_API_PARAMETER_NAME": "/test/translator"}), \
+                     mock.patch.object(self.lambda_client, 'invoke', return_value=response):
+                    status, body = self.preview()
+                self.assertEqual(status, expected)
+                self.assertEqual(body['error']['code'] if missing else body['translatedText'],
+                                 'TRANSLATION_UNAVAILABLE' if missing else 'Hello')
+                self.assertTrue(raw.closed)
+                self.assertFalse(self.s3.objects)
 
 
 if __name__ == '__main__':

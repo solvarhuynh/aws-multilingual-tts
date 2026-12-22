@@ -20,10 +20,12 @@ def preview(text, source, target):
             if response.get("Payload") is not None:
                 response["Payload"].close()
             raise RuntimeError("Translation worker failed")
-        with response["Payload"] as payload:
+        payload = response["Payload"]
+        with payload:
             raw = payload.read(250001)
-        if len(raw) > 250000:
-            raise ValueError("Translation response too large")
+            # StreamingBody verifies Content-Length when a bounded read reaches EOF.
+            if len(raw) > 250000 or payload.read(1):
+                raise ValueError("Translation response too large")
         result = json.loads(raw)
     except Exception as error:
         log_json(module="M5", operation="preview_translation", status="UNAVAILABLE", errorCode=type(error).__name__)
