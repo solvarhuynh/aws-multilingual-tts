@@ -5,7 +5,8 @@
 - Web và app dùng chung `shared/live-orb.ts`: quả cầu kính tối vẽ bằng WebGL với vệt sáng tán sắc khi chờ, vòng xoáy khi kết nối và các lớp sóng màu theo âm lượng. App native vẽ qua `expo-gl` (dependency mới, `~58.0.4`). Thiết bị không dựng được WebGL dùng quả cầu tĩnh. Giảm chuyển động chỉ vẽ lại khi đổi trạng thái.
 - Sóng bám âm lượng micro khi nghe và âm lượng của đoạn đang phát khi trả lời. Âm lượng không còn đi qua state của React ở mỗi khung hình.
 - App đặt thời gian còn lại dưới dòng trạng thái để không chồng chữ, tên ngôn ngữ dài hiển thị hai dòng. Trạng thái báo rõ khi micro đang tắt. Chạm quả cầu để bắt đầu phiên.
-- Kiểm local: app 143 ca, typecheck, lint, export web/iOS/Android; web 170 ca và Vite build. Chromium kiểm web 1280 px sáng/tối và Expo web 390 px sáng với micro giả và WebSocket mô phỏng. Chưa kiểm trên iPhone/Android thật, chưa gọi Gemini Live và chưa triển khai CloudFront.
+- Kiểm local: app 143 ca, typecheck, lint, export web/iOS/Android; web 170 ca và Vite build. Chromium kiểm web 1280 px sáng/tối và Expo web 390 px sáng với micro giả và WebSocket mô phỏng. Chưa kiểm trên iPhone/Android thật và chưa gọi Gemini Live.
+- Đã đưa web từ commit `90e3ceb` lên stack `tts-sydney`. CloudFront trả đúng HTML của hai bản build desktop và mobile; Chromium mở màn Live trên domain thật thấy quả cầu WebGL ở cả hai bố cục, `/live` trả HTTP 200. Chưa mở phiên Live thật sau lần cập nhật này.
 
 ## Dừng chờ trong màn tạo giọng
 
