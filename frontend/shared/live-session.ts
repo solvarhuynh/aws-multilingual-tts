@@ -89,6 +89,11 @@ export class LiveSession {
     this.options.onChange({ ended: message });
   }
 
+  /** Âm lượng giọng trả lời đang phát, đọc theo từng khung hình. */
+  outputLevel() {
+    return this.audio?.outputLevel?.() ?? 0;
+  }
+
   toggleMute() {
     if (this.phase === "idle") return;
     this.muted = !this.muted;

@@ -1,5 +1,12 @@
 # CHANGELOG — M4
 
+## 2026-12-23 - Quả cầu Live theo phong cách Siri iOS 27
+
+- Web và app dùng chung `shared/live-orb.ts`: quả cầu kính tối vẽ bằng WebGL với vệt sáng tán sắc khi chờ, vòng xoáy khi kết nối và các lớp sóng màu theo âm lượng. App native vẽ qua `expo-gl` (dependency mới, `~58.0.4`). Thiết bị không dựng được WebGL dùng quả cầu tĩnh. Giảm chuyển động chỉ vẽ lại khi đổi trạng thái.
+- Sóng bám âm lượng micro khi nghe và âm lượng của đoạn đang phát khi trả lời. Âm lượng không còn đi qua state của React ở mỗi khung hình.
+- App đặt thời gian còn lại dưới dòng trạng thái để không chồng chữ, tên ngôn ngữ dài hiển thị hai dòng. Trạng thái báo rõ khi micro đang tắt. Chạm quả cầu để bắt đầu phiên.
+- Kiểm local: app 143 ca, typecheck, lint, export web/iOS/Android; web 170 ca và Vite build. Chromium kiểm web 1280 px sáng/tối và Expo web 390 px sáng với micro giả và WebSocket mô phỏng. Chưa kiểm trên iPhone/Android thật, chưa gọi Gemini Live và chưa triển khai CloudFront.
+
 ## Dừng chờ trong màn tạo giọng
 
 - Nút chính trên web/app chuyển thành **Dừng** khi xử lý. Dừng ngắt yêu cầu đang chờ, bỏ phản hồi muộn, giữ nội dung và các phần đã xong, đồng thời dừng gửi các phần còn lại. Tác vụ máy chủ đã nhận có thể xuất hiện trong lịch sử.

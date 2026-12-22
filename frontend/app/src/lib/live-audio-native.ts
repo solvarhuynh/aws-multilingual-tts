@@ -2,7 +2,7 @@ import { AudioModule, createAudioPlayer, requestRecordingPermissionsAsync, setAu
 
 import { File, Paths } from 'expo-file-system';
 import { LIVE_INPUT_RATE, LIVE_OUTPUT_RATE } from '../../../shared/live';
-import { MicSignal, pcmLevel, pcmToWav } from '../../../shared/live-pcm';
+import { MicSignal, levelAt, levelTrack, pcmLevel, pcmToWav } from '../../../shared/live-pcm';
 import type { LiveAudio, LiveAudioCallbacks } from '../../../shared/live-web-audio';
 
 type NativeStream = {
@@ -16,8 +16,9 @@ type StreamConstructor = new (options: { sampleRate: number; channels: number; e
 const MAX_PLAYBACK_SECONDS = 120;
 const BYTES_PER_SECOND = LIVE_OUTPUT_RATE * 2;
 const PLAYBACK_STALL_MS = 2600;
+const WAV_HEADER = 44;
 
-type Clip = { file: File; ready: Promise<void>; bytes: number };
+type Clip = { file: File; ready: Promise<void>; bytes: number; levels: Float32Array };
 type Playback = {
   clip: Clip;
   player?: ReturnType<typeof createAudioPlayer>;
@@ -171,7 +172,8 @@ export function createLiveNativeAudio(callbacks: LiveAudioCallbacks): LiveAudio 
     const ready = Promise.resolve().then(() => file.write(chunk));
     void ready.catch(() => {});
     queuedBytes += size;
-    queue.push({ file, ready, bytes: size });
+    const samples = new DataView(chunk.buffer, chunk.byteOffset + WAV_HEADER);
+    queue.push({ file, ready, bytes: size, levels: levelTrack(samples.byteLength >> 1, index => samples.getInt16(index * 2, true) / 32768) });
     playNext();
   }
 
@@ -251,6 +253,10 @@ export function createLiveNativeAudio(callbacks: LiveAudioCallbacks): LiveAudio 
       else playNext();
     },
     interrupt,
+    outputLevel() {
+      if (!current?.player) return 0;
+      try { return levelAt(current.clip.levels, current.player.currentTime || 0); } catch { return 0; }
+    },
     close() {
       if (closed) return;
       closed = true;

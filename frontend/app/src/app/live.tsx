@@ -1,16 +1,17 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, Easing, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { LinearGradient } from 'expo-linear-gradient';
 import {
   DEFAULT_LIVE_PREFERENCES, LIVE_ASSISTANT, LIVE_LANGUAGES, LIVE_MODES, LIVE_VOICES, MAX_LIVE_CONTEXT, checkedLivePreferences,
   liveLanguageLabel, liveLanguageSwap, liveSocketUrl, liveVoiceLabel,
   type LivePreferences, type LiveSpeech,
 } from '../../../shared/live';
 import { LiveRecordings } from '../../../shared/live-recordings';
+import { HearingGate, type LiveOrbState } from '../../../shared/live-orb';
 import { LiveSession, type LiveSessionState } from '../../../shared/live-session';
 import { Action, Circle, Glass, Icon, Label, Section } from '../components/ui';
 import { Page } from '../components/layout';
+import LiveOrb from '../components/LiveOrb';
 import PlaybackBar from '../components/PlaybackBar';
 import Sheet from '../components/Sheet';
 import { useStudio } from '../state/Studio';
@@ -19,8 +20,6 @@ import { API_BASE, DEMO } from '../lib/api';
 import { createLiveAudio } from '../lib/live-audio';
 
 const STORAGE_KEY = 'tts.live.v1';
-const BAR_COUNT = 9;
-const LEVEL_FLOOR = 0.012;
 const initialState: LiveSessionState = {
   phase: 'idle', turns: [], muted: false, speaking: false, remaining: null, error: '', notice: '', ended: '',
 };
@@ -32,53 +31,9 @@ function clock(total: number) {
   return `${Math.floor(value / 60)}:${String(value % 60).padStart(2, '0')}`;
 }
 
-function LiveOrb({ live, speaking, hearing, level, reducedMotion, active }: {
-  live: boolean; speaking: boolean; hearing: boolean; level: number; reducedMotion: boolean; active: boolean;
-}) {
-  const { isDark } = useStudio();
-  const [phase] = useState(() => new Animated.Value(0));
-  const moving = live && !reducedMotion && active;
-  useEffect(() => {
-    if (!moving) { phase.setValue(0.4); return; }
-    const loop = Animated.loop(Animated.sequence([
-      Animated.timing(phase, { toValue: 1, duration: speaking ? 520 : 900, easing: Easing.inOut(Easing.quad), useNativeDriver: Platform.OS !== 'web' }),
-      Animated.timing(phase, { toValue: 0, duration: speaking ? 520 : 900, easing: Easing.inOut(Easing.quad), useNativeDriver: Platform.OS !== 'web' }),
-    ]));
-    loop.start();
-    return () => loop.stop();
-  }, [phase, moving, speaking]);
-  const amplitude = hearing ? Math.min(1, Math.max(0.14, level * 11)) : 0.12;
-  const halo = live ? (speaking ? 1 : 0.72) : 0.4;
-  const gradient: [string, string, string] = isDark
-    ? ['#35516a', '#16324a', '#07141f']
-    : speaking ? ['#ffffff', '#cfe9ff', '#7fa8ff'] : ['#ffffff', '#e3f2ff', '#a9cdea'];
-  const haloColors: [string, string, string, string] = speaking
-    ? ['#7cc7f5', '#8f86ff', '#ffb45e', '#6ee7c8'] : ['#7cc7f5', '#b7a6ff', '#ffc786', '#7cf0d1'];
-  return <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
-    style={[styles.orbWrap, { opacity: active ? 1 : 0.7 }]}>
-    <Animated.View style={[styles.halo, { opacity: halo, transform: [{ scale: phase.interpolate({ inputRange: [0, 1], outputRange: speaking ? [0.98, 1.08] : [0.96, 1.03] }) }] }]}>
-      <LinearGradient colors={haloColors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.fill} />
-    </Animated.View>
-    <View style={[styles.orb, { borderColor: isDark ? '#ffffff22' : '#ffffffcc' }]}>
-      <LinearGradient colors={gradient} start={{ x: 0.2, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
-      <View style={styles.bars}>
-        {Array.from({ length: BAR_COUNT }, (_, index) => {
-          const middle = Math.abs(index - (BAR_COUNT - 1) / 2) / ((BAR_COUNT - 1) / 2);
-          const shape = 1 - middle * 0.48;
-          const scale = moving
-            ? phase.interpolate({ inputRange: [0, 1], outputRange: index % 2 ? [0.28 * shape, 1.05 * shape] : [1.05 * shape, 0.28 * shape] })
-            : speaking ? 0.9 : Math.max(0.16, amplitude * shape);
-          return <Animated.View key={index} style={[styles.bar, { backgroundColor: isDark ? '#9ad7ff' : '#0b5c98',
-            transform: [{ scaleY: scale as unknown as number }] }]} />;
-        })}
-      </View>
-    </View>
-  </View>;
-}
-
 export default function Live() {
   const studio = useStudio();
-  const { colors, preferences: appPreferences, reducedMotion, active, haptic } = studio;
+  const { colors, isDark, preferences: appPreferences, reducedMotion, active, haptic } = studio;
   const playback = usePlayback();
   const [preferences, setPreferences] = useState<LivePreferences>(DEFAULT_LIVE_PREFERENCES);
   const [ready, setReady] = useState(false);
@@ -87,15 +42,15 @@ export default function Live() {
   const [speechUpdate, setSpeechUpdate] = useState<{ jobId: string; message: string }>();
   const { prepare } = playback;
   const { history, refresh } = studio;
-  const [micLevel, setMicLevel] = useState(0);
+  const [hearing, setHearing] = useState(false);
   const [picker, setPicker] = useState<Picker>(null);
   const [contextDraft, setContextDraft] = useState('');
 
   const sessionRef = useRef<LiveSession | null>(null);
   const prefsRef = useRef(preferences);
   const tokenRef = useRef(appPreferences.demoToken);
-  const levelFrame = useRef(0);
-  const pendingLevel = useRef(0);
+  const micLevel = useRef(0);
+  const [hearingGate] = useState(() => new HearingGate());
   useEffect(() => {
     prefsRef.current = preferences;
   }, [preferences]);
@@ -122,7 +77,6 @@ export default function Live() {
   useEffect(() => () => {
     sessionRef.current?.dispose();
     sessionRef.current = null;
-    cancelAnimationFrame(levelFrame.current);
   }, []);
 
   useEffect(() => {
@@ -149,15 +103,9 @@ export default function Live() {
   }
 
   const showLevel = useCallback((value: number) => {
-    pendingLevel.current = Math.max(pendingLevel.current * 0.6, value);
-    if (levelFrame.current) return;
-    levelFrame.current = requestAnimationFrame(() => {
-      levelFrame.current = 0;
-      const next = pendingLevel.current;
-      pendingLevel.current = 0;
-      setMicLevel(next);
-    });
-  }, []);
+    micLevel.current = value;
+    if (hearingGate.push(value, performance.now())) setHearing(hearingGate.hearing);
+  }, [hearingGate]);
 
   const endpoint = useCallback(() => liveSocketUrl(API_BASE, tokenRef.current ?? '',
     Platform.OS === 'web' ? window.location.origin : ''), []);
@@ -206,6 +154,11 @@ export default function Live() {
   }
 
   const live = session.phase === 'live';
+  const { speaking } = session;
+  const connecting = session.phase === 'connecting';
+  const orbState = useMemo<LiveOrbState>(() => ({ live, connecting, speaking, dark: isDark, still: reducedMotion, paused: !active }),
+    [live, connecting, speaking, isDark, reducedMotion, active]);
+  const orbLevel = useCallback(() => speaking ? sessionRef.current?.outputLevel() ?? 0 : micLevel.current, [speaking]);
   const speechStatus = recordings.status(speechUpdate, history);
   const busy = session.phase !== 'idle';
   const interpreting = preferences.mode === 'interpret';
@@ -216,7 +169,7 @@ export default function Live() {
   const statusText = session.phase === 'connecting'
     ? 'Đang kết nối…'
     : live
-      ? session.speaking ? 'Đang nói…' : micLevel >= LEVEL_FLOOR ? 'Đang nghe bạn nói…' : 'Đang lắng nghe — cứ nói tự nhiên'
+      ? session.speaking ? 'Đang nói…' : session.muted ? 'Micro đang tắt' : hearing ? 'Đang nghe bạn nói…' : 'Đang lắng nghe — cứ nói tự nhiên'
       : session.ended || 'Chạm để bắt đầu phiên Live';
 
   const pickerTitle = picker === 'source' ? sourceCaption : picker === 'target' ? 'Ngôn ngữ đích' : 'Giọng và ngữ cảnh';
@@ -245,7 +198,7 @@ export default function Live() {
           onPress={() => { haptic(); setPicker('source'); }}
           style={[styles.langChip, { backgroundColor: colors.raised, borderColor: colors.line, opacity: busy ? 0.5 : 1 }]}>
           <Label size={11} muted weight="500">{interpreting ? "Bạn nói" : sourceCaption}</Label>
-          <Label size={15} weight="600" lines={1}>{sourceLabel}</Label>
+          <Label size={15} weight="600" lines={2}>{sourceLabel}</Label>
         </Pressable>
         {interpreting && <>
           <Circle name="repeat" label="Đảo hai ngôn ngữ" size={42} onPress={swapLanguages} disabled={busy} />
@@ -253,7 +206,7 @@ export default function Live() {
             onPress={() => { haptic(); setPicker('target'); }}
             style={[styles.langChip, { backgroundColor: colors.blueSoft, borderColor: colors.line }]}>
             <Label size={11} weight="500" style={{ color: colors.blue }}>Ngôn ngữ đích</Label>
-            <Label size={15} weight="600" lines={1}>{targetLabel}</Label>
+            <Label size={15} weight="600" lines={2}>{targetLabel}</Label>
           </Pressable>
         </>}
       </View>
@@ -292,11 +245,13 @@ export default function Live() {
   return <Page close title="Live" footer={footer}>
     <Glass style={[styles.stage, { backgroundColor: colors.glass }]}>
       {modePicker}
-      <LiveOrb live={live} speaking={session.speaking} hearing={live && !session.speaking && micLevel >= LEVEL_FLOOR}
-        level={micLevel} reducedMotion={reducedMotion} active={active} />
+      <View style={styles.orb} pointerEvents="box-none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <View pointerEvents="none"><LiveOrb state={orbState} level={orbLevel} /></View>
+        {!busy && <Pressable accessible={false} focusable={false} onPress={startLive} style={styles.orbHit} />}
+      </View>
 
       <View style={styles.statusRow}>
-        <Label size={15} weight="500" muted style={{ textAlign: 'center', flex: 1 }}>{statusText}</Label>
+        <Label size={15} weight="500" muted style={styles.status}>{statusText}</Label>
         {live && session.remaining !== null && <Label size={12} muted style={styles.budget}>Còn {clock(session.remaining)}</Label>}
       </View>
 
@@ -378,22 +333,18 @@ export default function Live() {
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1 },
   stage: { borderRadius: 28, padding: 16, gap: 14, alignItems: 'stretch' },
   segment: { flexDirection: 'row', padding: 4, borderRadius: 999, gap: 4,
     backgroundColor: 'rgba(120,140,160,0.12)' },
   segmentItem: { flex: 1, minHeight: 40, borderRadius: 999, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10 },
   disabled: { opacity: 0.55 },
-  orbWrap: { alignItems: 'center', justifyContent: 'center', height: 208, marginVertical: 2 },
-  halo: { position: 'absolute', width: 214, height: 214, borderRadius: 107, overflow: 'hidden', opacity: 0.5 },
-  orb: { width: 172, height: 172, borderRadius: 86, overflow: 'hidden', alignItems: 'center', justifyContent: 'center',
-    borderWidth: 1, borderCurve: 'continuous', shadowColor: '#1d5d8e', shadowOpacity: 0.25, shadowRadius: 22, shadowOffset: { width: 0, height: 12 } },
-  bars: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 76 },
-  bar: { width: 6, height: 64, borderRadius: 999, opacity: 0.88 },
-  statusRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', minHeight: 22 },
-  budget: { position: 'absolute', right: 2, fontVariant: ['tabular-nums'] },
+  orb: { alignItems: 'center', marginTop: -26, marginBottom: -34 },
+  orbHit: { position: 'absolute', top: 51, width: 198, height: 198, borderRadius: 99 },
+  statusRow: { alignItems: 'center', justifyContent: 'center', minHeight: 42, gap: 3 },
+  status: { alignSelf: 'stretch', textAlign: 'center' },
+  budget: { textAlign: 'center', fontVariant: ['tabular-nums'] },
   pair: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  langChip: { flex: 1, minWidth: 0, minHeight: 56, borderRadius: 18, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 12, paddingVertical: 8, justifyContent: 'center', gap: 1 },
+  langChip: { flex: 1, alignSelf: 'stretch', minWidth: 0, minHeight: 56, borderRadius: 18, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 12, paddingVertical: 8, justifyContent: 'center', gap: 1 },
   actions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
   action: { flex: 1, maxWidth: 240 },
   error: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 16, borderWidth: 1 },

@@ -1,5 +1,5 @@
 import { LIVE_INPUT_RATE, LIVE_OUTPUT_RATE } from "./live";
-import { MicSignal, replySamples } from "./live-pcm";
+import { MicSignal, levelAt, levelTrack, replySamples } from "./live-pcm";
 
 export type LiveAudioCallbacks = {
   microphone: (pcm: Uint8Array, rate: number) => void;
@@ -15,6 +15,8 @@ export type LiveAudio = {
   /** Web phát ngay từng gói; native gom đoạn rồi phát khi nhận đủ. */
   flush?: () => void;
   interrupt?: () => void;
+  /** Âm lượng câu trả lời tại thời điểm đang phát. */
+  outputLevel?: () => number;
   close: () => void;
 };
 
@@ -69,7 +71,7 @@ export function createLiveWebAudio(callbacks: LiveAudioCallbacks): LiveAudio {
   }
   const context = new AudioContext();
   const signal = new MicSignal();
-  const sources = new Set<AudioBufferSourceNode>();
+  const sources = new Map<AudioBufferSourceNode, { start: number; levels: Float32Array }>();
   let stream: MediaStream | undefined;
   let input: MediaStreamAudioSourceNode | undefined;
   let worklet: AudioWorkletNode | undefined;
@@ -79,7 +81,7 @@ export function createLiveWebAudio(callbacks: LiveAudioCallbacks): LiveAudio {
   let pendingBytes = 0;
 
   function interrupt() {
-    for (const node of sources) {
+    for (const node of sources.keys()) {
       node.onended = null;
       try { node.stop(); } catch { /* nguồn đã kết thúc */ }
       node.disconnect();
@@ -153,7 +155,6 @@ export function createLiveWebAudio(callbacks: LiveAudioCallbacks): LiveAudio {
       const node = context.createBufferSource();
       node.buffer = buffer;
       node.connect(context.destination);
-      sources.add(node);
       node.onended = () => {
         node.disconnect();
         sources.delete(node);
@@ -164,11 +165,18 @@ export function createLiveWebAudio(callbacks: LiveAudioCallbacks): LiveAudio {
         }
       };
       const start = Math.max(playAt, context.currentTime + 0.03);
+      sources.set(node, { start, levels: levelTrack(frame.length, (index) => frame[index]) });
       node.start(start);
       playAt = start + buffer.duration;
       callbacks.speaking(true);
     },
     interrupt,
+    outputLevel() {
+      const now = context.currentTime;
+      let level = 0;
+      for (const { start, levels } of sources.values()) level = Math.max(level, levelAt(levels, now - start));
+      return level;
+    },
     close() {
       if (closed) return;
       closed = true;

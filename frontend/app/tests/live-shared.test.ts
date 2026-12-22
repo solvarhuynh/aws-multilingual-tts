@@ -4,8 +4,9 @@ import {
   DEFAULT_LIVE_PREFERENCES, LIVE_LANGUAGE_CODES, LIVE_VOICES, MAX_LIVE_TURNS, checkedLivePreferences, finalizeLiveTurn,
   liveHistoryTurns, liveLanguageSwap, liveSocketUrl, liveStartMessage, parseLiveEvent, upsertLiveTurn, type LiveTurn,
 } from '../../shared/live';
-import { encodeBase64, decodeBase64, MicSignal, pcmToWav, replySamples } from '../../shared/live-pcm';
+import { encodeBase64, decodeBase64, levelAt, levelTrack, MicSignal, pcmToWav, replySamples } from '../../shared/live-pcm';
 import { LiveRecordings } from '../../shared/live-recordings';
+import { HearingGate, IDLE_ORB, createLiveOrb } from '../../shared/live-orb';
 import { LiveSession, type LiveSessionState, type LiveSessionCallbacks } from '../../shared/live-session';
 import { createLiveWebAudio, type LiveAudio } from '../../shared/live-web-audio';
 
@@ -367,4 +368,53 @@ test('Bản thu hoàn thành sau khi kết thúc Live được đưa xuống tr�
   assert.equal(recordings.accept(done), undefined);
   assert.equal(recordings.accept({ ...item, status: 'accepted', message: 'Đang xử lý' }), undefined);
   assert.equal(recordings.recover([done]), undefined);
+});
+
+test('Quả cầu Live: trạng thái nghe giữ qua khoảng ngắt ngắn và tắt ngay khi tắt micro', () => {
+  const gate = new HearingGate();
+  assert.equal(gate.push(0.005, 0), false);
+  assert.equal(gate.push(0.05, 100), true);
+  assert.equal(gate.push(0.005, 400), false);
+  assert.equal(gate.hearing, true);
+  assert.equal(gate.push(0.005, 900), true);
+  assert.equal(gate.hearing, false);
+  gate.push(0.05, 1000);
+  assert.equal(gate.push(0, 1010), true);
+  assert.equal(gate.hearing, false);
+});
+
+test('Quả cầu Live: âm lượng trả lời bám theo vị trí phát', () => {
+  const levels = levelTrack(24000, index => index < 12000 ? 0 : 0.5, 24000);
+  assert.equal(levelAt(levels, 0.2), 0);
+  assert.ok(Math.abs(levelAt(levels, 0.8) - 0.5) < 1e-6);
+  assert.equal(levelAt(levels, -1), 0);
+  assert.equal(levelAt(levels, 5), 0);
+});
+
+test('Quả cầu Live: giảm chuyển động vẽ một lần mỗi trạng thái, tạm dừng và hủy ngừng vẽ', () => {
+  const frames = new Map<number, (now: number) => void>();
+  let id = 0, draws = 0;
+  const names = ['requestAnimationFrame', 'cancelAnimationFrame'] as const;
+  const original = names.map(name => Object.getOwnPropertyDescriptor(globalThis, name));
+  Object.defineProperty(globalThis, names[0], { configurable: true, value: (run: (now: number) => void) => { frames.set(++id, run); return id; } });
+  Object.defineProperty(globalThis, names[1], { configurable: true, value: (key: number) => frames.delete(key) });
+  const gl = new Proxy({}, { get: (_, key) => key === 'drawArrays' ? () => { draws++; } : () => ({}) }) as unknown as WebGLRenderingContext;
+  const step = () => { const [key, run] = [...frames][0]; frames.delete(key); run(16 * key); };
+  try {
+    const orb = createLiveOrb(gl, { ...IDLE_ORB, still: true }, () => 0);
+    assert.deepEqual([draws, frames.size], [1, 0]);
+    orb.update({ ...IDLE_ORB, still: true, live: true });
+    assert.deepEqual([draws, frames.size], [2, 0]);
+    orb.update({ ...IDLE_ORB, live: true });
+    step();
+    assert.deepEqual([draws, frames.size], [3, 1]);
+    orb.update({ ...IDLE_ORB, live: true, paused: true });
+    assert.equal(frames.size, 0);
+    orb.update({ ...IDLE_ORB, live: true });
+    assert.equal(frames.size, 1);
+    orb.dispose();
+    assert.equal(frames.size, 0);
+  } finally {
+    names.forEach((name, i) => original[i] ? Object.defineProperty(globalThis, name, original[i]!) : Reflect.deleteProperty(globalThis, name));
+  }
 });

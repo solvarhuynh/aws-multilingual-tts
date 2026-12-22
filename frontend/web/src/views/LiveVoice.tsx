@@ -1,20 +1,20 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   DEFAULT_LIVE_PREFERENCES, LIVE_ASSISTANT, LIVE_LANGUAGES, LIVE_MODES, LIVE_VOICES, MAX_LIVE_CONTEXT, checkedLivePreferences,
   liveLanguageLabel, liveLanguageSwap, liveSocketUrl, liveVoiceLabel, type LivePreferences, type LiveSpeech,
 } from "../../../shared/live";
+import { HearingGate } from "../../../shared/live-orb";
 import { LiveSession, type LiveSessionState } from "../../../shared/live-session";
 import { API_BASE, DEMO, getDemoToken } from "../lib/api";
 import { readStored, storeValue } from "../lib/data";
 import { createLiveAudio } from "../lib/live-audio";
 import { LiveRecordings } from "../../../shared/live-recordings";
 import type { HistoryItem } from "../lib/types";
+import LiveOrb from "../components/LiveOrb";
 import Select from "../components/Select";
 import { Button, Icon, Spinner } from "../components/ui";
 
 const STORAGE_KEY = "voxa.live.v1";
-const BAR_COUNT = 9;
-const LEVEL_FLOOR = 0.012;
 
 const initialState: LiveSessionState = {
   phase: "idle", turns: [], muted: false, speaking: false, remaining: null, error: "", notice: "", ended: "",
@@ -47,13 +47,13 @@ export default function LiveVoice({ history = [], playingJobId, showRecording, p
   const [speechUpdate, setSpeechUpdate] = useState<{ jobId: string; message: string }>();
   const recordingCallbacks = useRef({ showRecording, refreshHistory });
   recordingCallbacks.current = { showRecording, refreshHistory };
-  const [micLevel, setMicLevel] = useState(0);
+  const [hearing, setHearing] = useState(false);
   const [showOptions, setShowOptions] = useState(false);
 
   const sessionRef = useRef<LiveSession | null>(null);
   const prefsRef = useRef(preferences);
-  const levelFrame = useRef(0);
-  const pendingLevel = useRef(0);
+  const micLevel = useRef(0);
+  const [hearingGate] = useState(() => new HearingGate());
   const listRef = useRef<HTMLOListElement>(null);
   const followThread = useRef(true);
 
@@ -67,7 +67,6 @@ export default function LiveVoice({ history = [], playingJobId, showRecording, p
   useEffect(() => () => {
     sessionRef.current?.dispose();
     sessionRef.current = null;
-    cancelAnimationFrame(levelFrame.current);
   }, []);
 
   useEffect(() => {
@@ -93,15 +92,9 @@ export default function LiveVoice({ history = [], playingJobId, showRecording, p
   }
 
   const showLevel = useCallback((value: number) => {
-    pendingLevel.current = Math.max(pendingLevel.current * 0.6, value);
-    if (levelFrame.current) return;
-    levelFrame.current = requestAnimationFrame(() => {
-      levelFrame.current = 0;
-      const next = pendingLevel.current;
-      pendingLevel.current = 0;
-      setMicLevel(next);
-    });
-  }, []);
+    micLevel.current = value;
+    if (hearingGate.push(value, performance.now())) setHearing(hearingGate.hearing);
+  }, [hearingGate]);
 
   function ensureSession() {
     if (!sessionRef.current) {
@@ -157,7 +150,7 @@ export default function LiveVoice({ history = [], playingJobId, showRecording, p
   const statusText = session.phase === "connecting"
     ? "Đang kết nối…"
     : live
-      ? session.speaking ? "Đang nói…" : micLevel >= LEVEL_FLOOR ? "Đang nghe bạn nói…" : "Đang lắng nghe — cứ nói tự nhiên"
+      ? session.speaking ? "Đang nói…" : session.muted ? "Micro đang tắt" : hearing ? "Đang nghe bạn nói…" : "Đang lắng nghe — cứ nói tự nhiên"
       : session.ended || "Chạm để bắt đầu phiên Live";
 
   const modePicker = (
@@ -257,19 +250,9 @@ export default function LiveVoice({ history = [], playingJobId, showRecording, p
       <section className={`live-stage surface ${live ? "is-live" : ""} ${session.speaking ? "is-speaking" : ""}`} aria-label="Phiên Live">
         {modePicker}
         <div className="live-orb-wrap">
-          <div className={`live-orb ${live ? "is-live" : ""} ${session.speaking ? "is-speaking" : ""}
-            ${live && !session.speaking && micLevel >= LEVEL_FLOOR ? "is-hearing" : ""}`}
-            style={{ "--live-level": Math.min(1, micLevel * 9).toFixed(3) } as CSSProperties} aria-hidden="true">
-            <span className="live-orb-halo" />
-            <span className="live-orb-core" />
-            <span className="live-bars">
-              {Array.from({ length: BAR_COUNT }, (_, index) => {
-                const middle = Math.abs(index - (BAR_COUNT - 1) / 2) / ((BAR_COUNT - 1) / 2);
-                const amplitude = live && !session.speaking ? Math.max(0.12, Math.min(1, micLevel * 11) * (1 - middle * 0.55)) : 0.12;
-                return <span key={index} className="live-bar" style={{ "--bar": amplitude.toFixed(3) } as CSSProperties} />;
-              })}
-            </span>
-          </div>
+          <LiveOrb live={live} connecting={session.phase === "connecting"} speaking={session.speaking}
+            onPress={busy ? undefined : startLive}
+            level={() => session.speaking ? sessionRef.current?.outputLevel() ?? 0 : micLevel.current} />
           <p className={`live-status ${live ? "live" : ""}`} role="status" aria-live="polite">{statusText}</p>
           {languages}
         </div>

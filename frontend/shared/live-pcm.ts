@@ -95,6 +95,28 @@ export function replySamples(pcm: Uint8Array, sampleRate = LIVE_OUTPUT_RATE): Fl
   return frame;
 }
 
+const LEVEL_WINDOW = 0.04;
+
+/** RMS theo từng cửa sổ 40 ms để hình ảnh bám đúng đoạn đang phát. */
+export function levelTrack(length: number, sample: (index: number) => number, rate = LIVE_OUTPUT_RATE): Float32Array {
+  const window = Math.max(1, Math.round(rate * LEVEL_WINDOW));
+  const levels = new Float32Array(Math.ceil(length / window));
+  for (let slot = 0; slot < levels.length; slot++) {
+    let total = 0;
+    let count = 0;
+    for (let index = slot * window; index < Math.min(length, (slot + 1) * window); index += 6) {
+      total += sample(index) ** 2;
+      count++;
+    }
+    levels[slot] = Math.sqrt(total / (count || 1));
+  }
+  return levels;
+}
+
+export function levelAt(levels: Float32Array, seconds: number): number {
+  return seconds < 0 ? 0 : levels[Math.floor(seconds / LEVEL_WINDOW)] ?? 0;
+}
+
 /** PCM 16-bit mono → file WAV để trình phát nền tảng đọc được. */
 export function pcmToWav(pcm: Uint8Array, sampleRate = LIVE_OUTPUT_RATE): Uint8Array {
   const size = pcm.length & ~1;
