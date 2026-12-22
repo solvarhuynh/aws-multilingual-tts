@@ -5,8 +5,6 @@ job, không đi trong event. AWS có thể gửi một event nhiều lần, nên
 job bằng CAS trước khi gọi provider. Module sở hữu: M2.
 """
 
-import json
-import os
 import re
 import time
 from datetime import datetime, timezone
@@ -17,7 +15,7 @@ from providers.translation import translate
 from providers.mp3 import join_mp3
 from providers.emotion import detect_style
 from registry import find_entry
-from tts_common import aws, config, db, storage
+from tts_common import config, db, storage
 from tts_common.errors import log_json
 from tts_common.utils import are_valid_ids
 from tts_common.expression import validate_style, validate_intensity, voice_styles

@@ -309,8 +309,13 @@ def sync_token():
 def source_hash():
     digest = hashlib.sha256()
     for folder in ("backend", "deployment", "frontend/infra"):
-        for path in sorted((ROOT / folder).rglob("*")):
-            if path.suffix in {".py", ".yaml", ".json", ".txt"} and "local" not in path.parts and path.is_file():
+        files = []
+        for directory, subdirs, names in os.walk(ROOT / folder):
+            # Chỉ bỏ cây local trong repo, kể cả khi thư mục cha của repo cũng tên local.
+            subdirs[:] = [name for name in subdirs if name != "local"]
+            files.extend(Path(directory) / name for name in names if name.endswith((".py", ".yaml", ".json", ".txt")))
+        for path in sorted(files):
+            if path.is_file():
                 digest.update(str(path.relative_to(ROOT)).encode() + b"\0")
                 digest.update(hashlib.sha256(path.read_bytes()).digest())
     return digest.hexdigest()
@@ -538,7 +543,8 @@ def plan(daily_char_limit=None, *, gemini_ocr=None, ocr_model=None, ocr_daily_ca
     if stack and stack["StackStatus"] == "REVIEW_IN_PROGRESS":
         stack = None
     if stack and stack["StackStatus"] not in {"CREATE_COMPLETE", "UPDATE_COMPLETE", "UPDATE_ROLLBACK_COMPLETE"}:
-        raise ValueError(f"Stack {stack['StackStatus']}. Kiểm tra Events và hướng dẫn rollback trong docs/REPORT.md.")
+        guide = "AWS-SYDNEY.md" if SYDNEY_ACCOUNT else "AZURE-SPEECH.md"
+        raise ValueError(f"Stack {stack['StackStatus']}. Kiểm tra CloudFormation Events và xem docs/{guide}.")
     change_type = "UPDATE" if stack else "CREATE"
     previous = {p["ParameterKey"]: p.get("ParameterValue", "") for p in (stack or {}).get("Parameters", [])}
     clone_prefix = voice_clone_model_prefix or previous.get("VoiceCloneModelPrefix") or "voice-clone/vieneu-3.8.4"
@@ -679,7 +685,7 @@ def main():
     args = parser.parse_args()
     if args.daily_char_limit is not None and args.action != "plan":
         parser.error("--daily-char-limit chỉ dùng với plan")
-    if args.action != "plan" and (args.enable_aws_services or any(value is not None for value in (
+    if args.action != "plan" and (args.enable_aws_services or args.enable_live or any(value is not None for value in (
         args.gemini_ocr, args.ocr_model, args.ocr_daily_calls, args.gemini_parameter, args.gemini_tts, args.tts_daily_calls,
         args.gemini_typo, args.typo_model, args.typo_timeout_seconds, args.gemini_model,
         args.gemini_translation, args.gemini_emotion, args.voice_clone,

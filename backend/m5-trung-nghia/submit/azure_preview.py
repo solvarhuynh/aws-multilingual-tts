@@ -17,6 +17,8 @@ def preview(text, source, target):
                                 "sourceLang": source, "targetLang": target}, ensure_ascii=False).encode("utf-8"),
         )
         if response.get("StatusCode") != 200 or response.get("FunctionError"):
+            if response.get("Payload") is not None:
+                response["Payload"].close()
             raise RuntimeError("Translation worker failed")
         with response["Payload"] as payload:
             raw = payload.read(250001)

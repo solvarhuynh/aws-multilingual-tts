@@ -1,6 +1,6 @@
 # Quy ước chung — API và dữ liệu TTS
 
-**Cập nhật 2026-11-16.** Tám public paths ban đầu được giữ; có thêm `POST /documents/recognize`, `POST /text/preview-translation` và các API thử nghiệm VieNeu `/voice-profiles`. `/text/translate` vẫn là API Gemini độc lập, mặc định tắt trên AWS. Azure Speech là provider mặc định. VieNeu có source/wiring candidate nhưng chưa build/deploy hay kiểm quyền AWS Academy; xem mục [VieNeu](#vieneu-nhại-giọng--voice-02-16112026) để biết giới hạn.
+Các API tạo giọng và lịch sử dùng chung hợp đồng trên Academy và Sydney. API đọc ảnh, duyệt bản dịch, Audio Truyện và hồ sơ giọng được mô tả cùng định dạng dữ liệu bên dưới. `/text/translate` là API Gemini độc lập, mặc định tắt trên AWS. Azure Speech là provider mặc định. Xem [VieNeu](#vieneu-nhại-giọng--voice-02-16112026) để biết điều kiện đóng gói và giới hạn theo môi trường.
 
 `deployment/samconfig.toml` dùng `us-east-1` cho AWS Academy. Bản Sydney giữ hợp đồng HTTP và thêm tùy chọn `provider: "polly"`, catalog Polly và `JOBS_TABLE` khi bật các dịch vụ đề bài. [Kiến trúc](ARCHITECTURE.md) · [Hướng dẫn Sydney](AWS-SYDNEY.md) · [Hướng dẫn Azure](AZURE-SPEECH.md)
 
@@ -23,7 +23,7 @@ Baseline chỉ có dịch vụ allowlisted và các capability có điều kiệ
 
 ## 2. HTTP entry, auth và CORS
 
-Ứng viên ưu tiên: một Lambda HTTP router do M1 quản lý, Function URL nhận event payload v2.0; router gọi handlers của owner bằng RequestResponse. Function URL chỉ là cửa HTTP, không tự cung cấp bảng route API Gateway.
+Lambda HTTP router do M1 quản lý, nhận sự kiện HTTP v2.0 từ Function URL trên Academy hoặc HTTP API trên Sydney. Router phân giải route rồi gọi Lambda nghiệp vụ bằng RequestResponse.
 
 Router parse requestContext.http.method/rawPath/queryStringParameters/headers/body/isBase64Encoded. Giới hạn byte trước decode, kiểm base64/UTF-8/JSON, phân biệt 404 route và 405 method. Router xác lập internal context rồi chuyển nghiệp vụ; không tin userId, bucket, function ARN hoặc scope client gửi.
 
@@ -31,9 +31,9 @@ Router parse requestContext.http.method/rawPath/queryStringParameters/headers/bo
 
 Cần một cơ chế bảo vệ token ở backend và API keys được trường cho phép. Cơ chế đã duyệt cho API key provider là SSM SecureString: đã thử đạt với LabRole và giảng viên đồng ý. Không gửi keys qua chat.
 
-CORS một nguồn do M1 chốt cùng M4: exact frontend origin, allow GET/POST/DELETE/OPTIONS; Content-Type, X-Demo-Token, Idempotency-Key và x-amz-content-sha256 khi cần. OPTIONS preflight không token, không gọi nghiệp vụ/provider. Không dùng CORS như cơ chế phân quyền.
+CORS do router xử lý. Các phương thức được phép gồm GET, POST, PUT, PATCH, DELETE và OPTIONS. Các header ứng dụng gồm Content-Type, X-Demo-Token, Idempotency-Key và x-amz-content-sha256 khi cần. OPTIONS preflight được trả trước bước xác thực và gọi nghiệp vụ. Phân quyền vẫn dựa trên mã truy cập.
 
-CloudFront default → S3 REST origin private (không website endpoint). API behaviors /synthesize, /text/*, /documents/*, /voice-profiles*, /voices, /jobs/*, /history, /history/*, /stats → router; OriginPath rỗng, path/query được giữ; không cache response API kể cả error. Không forward viewer Host tới Lambda; không để SPA fallback biến JSON lỗi thành HTML 200.
+CloudFront phục vụ mặc định từ S3 REST origin private. Các behavior API giữ path/query, tắt cache và loại viewer Host khi chuyển đến HTTP API hoặc Function URL. Lỗi API vẫn trả JSON. Danh sách behavior nằm trong [kiến trúc và routing](ARCHITECTURE.md#luồng-và-routing).
 
 OAC (Origin Access Control) ký request từ CloudFront tới origin, không xác thực người dùng cuối. Lambda OAC candidate dùng AWS_IAM/SigV4, policy giới hạn distribution SourceArn, cả lambda:InvokeFunctionUrl và lambda:InvokeFunction theo yêu cầu hiện hành. POST/PUT cần x-amz-content-sha256 của đúng body bytes. X-Demo-Token tránh xung đột Authorization dùng cho SigV4. M1 kiểm policy; M4 kiểm association/header. Nếu chỉ NONE khả thi, cần security exception cho demo giới hạn, cap ký tự/job/credits và thời điểm tắt; không được duyệt thì giữ mock.
 
@@ -77,7 +77,7 @@ Tệp tối đa 50 MiB, văn bản tối đa 200.000 đơn vị UTF-16 và 50.00
 
 Frontend chia văn bản thành nhiều phần tối đa 10.000 đơn vị UTF-16, giữ đủ nội dung và không cắt cặp surrogate; mỗi phần dùng POST `/synthesize` riêng, tạo job/MP3 riêng. Backend nhận tối đa 10.000 ký tự Unicode/request; không gửi tệp 50 MiB qua router. Worker chia nội bộ thành đoạn 1.500 ký tự và ghép thành một MP3 cho mỗi job; file trung gian private dùng lại khi retry và được xóa khi thành công/xóa bản thu. Tạo hàng loạt dùng nội dung gốc đã hiển thị để người dùng duyệt, tuần tự từng phần; Gemini review chỉ trong thao tác tạo phần riêng. Hàng đợi dừng khi lỗi/quota. Thành công trong phiên màn hình được bỏ qua khi tiếp tục; chưa có manifest tài liệu bền vững sau reload.
 
-`DailyCharLimit` mặc định 30.000 ký tự/ngày cho scope demo, độc lập giới hạn tài liệu. Công cụ deploy có `plan --daily-char-limit N` để đưa quota đã thống nhất vào changeset; không tự apply hoặc tăng quota Azure. Các giới hạn này khác quota theo tháng/tốc độ của Azure.
+`DailyCharLimit` mặc định 30.000 ký tự mỗi ngày UTC, dùng chung các scope trong stack qua một bộ đếm S3. Giới hạn tài liệu và quota Azure được áp dụng riêng. `plan --daily-char-limit N` đưa hạn mức ứng dụng vào change set để duyệt trước khi triển khai.
 
 ## 4. API
 
@@ -189,7 +189,7 @@ Chỉ terminal jobs; PENDING/PROCESSING trả 409 JOB_BUSY. CAS tombstone, xóa 
 
 ### GET /stats — MR
 
-Giữ totalJobs/totalChars/byLang/cacheHits cho scope demo. Code M5 quét S3 JSON có giới hạn object/trang, dùng M3 `get_job` để lọc expired/deleting; không claim query/index hoặc thống kê realtime ở quy mô lớn. Bucket rỗng trả số 0; vượt cap hoặc không thể đọc đủ trả 503 STATS_UNAVAILABLE, không trả số liệu thiếu. `cacheHits=0` vì cache hiện chưa triển khai trong luồng job; chưa kiểm hiệu năng trên bucket Sandbox thật.
+Trả `totalJobs`, `totalChars`, `byLang` và `cacheHits` cho scope đã xác thực. Module lưu trữ liệt kê job từ DynamoDB khi có cấu hình và đọc cả metadata S3 còn hiệu lực. Kết quả không có job trả các bộ đếm bằng 0. Vượt ngưỡng quét hoặc đọc thất bại trả 503 `STATS_UNAVAILABLE`. `cacheHits` luôn bằng 0 vì luồng job chưa có cache. Hiệu năng quét dữ liệu lớn cần đo riêng.
 
 ### Mã lỗi
 
@@ -329,7 +329,7 @@ OPEN: URL/OAC/resource policies trên stack mới; E2E Azure vi/en/ja, quota/gi�
 
 `GET /jobs/{id}` bổ sung `text`, `lang`, `sourceLang`, `translated` cho bản dịch đã checkpoint; UI chỉ gọi đó là bản dịch khi `translated=true`, không hiển thị nguyên bản như đã dịch. Trong metadata `lang` giữ nguồn, `translateTo` giữ đích; response công khai `lang` là ngôn ngữ âm thanh. Không gửi khóa, địa chỉ endpoint tùy ý hoặc bucket từ client.
 
-`TRANSLATOR_API_PARAMETER_NAME` và `AZURE_TRANSLATOR_REGION` nối từ root sang M2/M5; Voices chỉ nhận tên để công bố capability. `TranslatorApiParameterName=''` là mặc định. Tên parameter không phải key. `MaxChars` mặc định 10.000; `DailyCharLimit` mặc định 30.000 ký tự nguồn/ngày cho scope demo, quota Azure Speech tính theo nội dung đọc (bản dịch có thể dài hơn nguồn) và các request thử lại. Hai bộ hạn mức không tương đương.
+`TRANSLATOR_API_PARAMETER_NAME` và `AZURE_TRANSLATOR_REGION` được truyền từ template gốc. Catalog nhận tên parameter để công bố khả năng dịch. `TranslatorApiParameterName` mặc định để trống. Hạn mức ký tự của ứng dụng dùng nội dung submit. Quota Azure Speech tính theo nội dung được tổng hợp, có thể gồm bản dịch dài hơn nguồn và lượt thử lại.
 
 Checkpoint worker bổ sung `translated`, `sourceLang`, `chunkCount`, `chunksDone`, `chunkSize` bằng ETag đang giữ; retry dùng kích thước phần cũ, không ghi đè một worker đã lấy lease mới. Lease 600+30 giây theo timeout mặc định; recovery chỉ đánh dấu để người vận hành đối soát. Crash sau provider trước checkpoint vẫn có thể tốn phí lại, không hứa exactly-once.
 
@@ -406,7 +406,13 @@ Plan dùng một giọng cho cả chương. Mặc định đọc ngôn ngữ ngu
 
 Tick tạo key ổn định dạng hash cho từng segment và dùng logic `/synthesize` hiện có, không gửi HTTP nội bộ. Queue claim và slot dùng S3 conditional write/CAS. Nếu submit thành công nhưng queue update lỗi, lần đọc sau đối chiếu idempotency mapping và job M3; không tự Invoke lại khi dispatch chưa rõ. `DONE` chỉ được báo khi job DONE và object audio còn tồn tại. Progress có `queued, claimed, submitted, processing, done, failed, blockedQuota, uncertain, percentComplete`; phần trăm cộng cả `chunksDone/chunkCount` từ worker hiện hành, nên tăng khi worker hoàn tất từng chunk bên trong một segment. `done/total` vẫn đếm segment đã hoàn tất. Public item chỉ trả index/segmentId/revision/order/charCount/status/jobId và URL audio có hạn nếu DONE, không trả claim token hay hash nội bộ. FAILED/BLOCKED_QUOTA/UNCERTAIN ngăn cấp thêm item trong STORY-01B, giữ mọi bản thu đã hoàn thành. Provider quota được kiểm sơ bộ trước submit; kiểm cuối cùng vẫn tại provider và có thể phát sinh lỗi trong worker. Không hứa exactly-once billing.
 
-Web poll progress khoảng 4 giây khi RUNNING, Expo khoảng 5 giây; cả hai chỉ gọi `/tick` khi còn QUEUED và không có job đang claim/submit/process, với foreground/visibility và một request tại một thời điểm. `/tick` vẫn là route backend có giới hạn để operator kích hoạt thủ công. STORY-01C bổ sung completion destination để M5 cấp segment tiếp theo khi callback được giao. Khi mọi segment DONE, `GET/POST C/audio-plans/{planId}/chapter-audio` dùng M5 ghép theo từng lượt có giới hạn và lưu một MP3 hoàn chỉnh vào audio bucket riêng; app/web lấy URL nghe/tải có hạn. `Content-Disposition` đặt tên `chuong XX - <tên truyện>.mp3` với tên UTF-8 và fallback ASCII. Kết quả assembly kiểm plan, revision, job/audio ETag và dùng CAS; không gọi TTS/provider lại hoặc trừ quota. Kiểm thử local dùng fake S3/Lambda/provider; **chưa kiểm MP3 thật, Sandbox, quota provider thực hoặc thiết bị Expo thật**.
+Web poll progress khoảng 4 giây khi RUNNING, Expo khoảng 5 giây; cả hai chỉ gọi `/tick` khi còn QUEUED và không có job đang claim/submit/process, với foreground/visibility và một request tại một thời điểm. `/tick` vẫn là route backend có giới hạn để operator kích hoạt thủ công. STORY-01C bổ sung completion destination để M5 cấp segment tiếp theo khi callback được giao.
+
+<a id="story-05--mp3-hoàn-chỉnh-của-một-chương"></a>
+
+### MP3 hoàn chỉnh của một chương
+
+Khi mọi segment đã `DONE`, `GET/POST C/audio-plans/{planId}/chapter-audio` cho phép theo dõi và ghép các phần theo từng lượt có giới hạn. Hệ thống lưu MP3 hoàn chỉnh vào audio bucket và cấp URL nghe/tải có thời hạn. `Content-Disposition` đặt tên `chuong XX - <tên truyện>.mp3` với tên UTF-8 và fallback ASCII. Bước ghép đối chiếu plan, revision và ETag của audio rồi ghi có điều kiện, sử dụng lại MP3 đã có. Kiểm thử local dùng fake S3/Lambda/provider. [Kết quả Audio Truyện trên Sydney](AWS-SYDNEY.md#cập-nhật-đã-kiểm-ngày-20122026)
 
 ## Audio Truyện STORY-01C — Pause, Resume, Retry và headless (15/11/2026)
 
@@ -423,6 +429,8 @@ Run lưu `desiredState`, `status`, `dispatchLease`, pause/resume time và recove
 Headless bình thường dùng đúng một M2 `AWS::Lambda::EventInvokeConfig` với OnSuccess/OnFailure destination tới M5. M5 kiểm context, đọc job/queue/audio qua M3, rồi gọi dispatcher có CAS lease và giới hạn một item mỗi invocation. Event lặp không được tạo thêm job; completion của segment sau Pause vẫn được ghi nhận nhưng không dispatch tiếp. Nếu callback báo hết retry mà job vẫn `PENDING`, attempt 0 và chưa có lease, M5 được redrive đúng một lần; trạng thái khác thành `UNCERTAIN`/`NEEDS_ATTENTION`. Lỗi quota/throttle chuyển run sang `BLOCKED_QUOTA`; lỗi cấu hình/provider dùng chung chuyển sang `NEEDS_ATTENTION`; cả hai đều dừng cấp đoạn mới. Lỗi riêng một segment được ghi nhận, nhưng các đoạn khác vẫn có thể chạy để giữ phần thành công. `UNCERTAIN` không được tự retry.
 
 Đây **chưa phải headless recovery đầy đủ**: không có trigger định kỳ độc lập. Nếu callback destination bị mất sau cơ chế delivery của Lambda, hoặc Lab dừng/reset, không có tiến trình tự quét và cấp lại; GET progress có thể đối soát trạng thái nhưng không tự dispatch. Với run vẫn RUNNING, operator có thể gọi route `/tick` đã có: M1 yêu cầu demo token, CAS/quota vẫn áp dụng và mỗi request cấp tối đa một item. Resume chỉ dành cho run đã Pause/Blocked. Local integration test mô phỏng destination callback qua fake; chưa chứng minh IAM permission, Lambda destination delivery, retry thực hoặc MP3 trên AWS Academy. Nghiệm thu hiện tại: **IMPLEMENTED LOCAL; DEPLOYABLE chưa xác minh; VERIFIED ON AWS chưa đạt**. Không gọi cấu hình này là exactly-once execution/billing.
+
+<a id="story-02--dịch-truyện-theo-chương-và-tạo-audio-tiếng-việt-16112026"></a>
 
 ## Dịch và duyệt chương Audio Truyện — tích hợp 16/11/2026
 
@@ -448,8 +456,8 @@ Duyệt kiểm lại source/glossary revision; dữ liệu đổi trả 409. Cá
 
 ## VieNeu nhại giọng — VOICE-02 (16/11/2026)
 
-Đây là provider thử nghiệm riêng, không thay Azure/Gemini. Web nhận MP3 hoặc WAV dài 3–60 giây, tối đa 10 MiB; chuyển toàn bộ mẫu thành WAV PCM 16 kHz mono trước khi gửi. `POST /voice-profiles` nhận WAV base64 tối đa 2 MiB; `consent=true` là xác nhận của client. Mẫu vượt 60 giây trả `REFERENCE_AUDIO_TOO_LONG` với thông báo vượt thời lượng; mẫu quá lớn có lỗi dung lượng riêng. Router M1 cho body route này tối đa 3 MiB, kiểm demo token rồi chuyển M5. M5 kiểm WAV/metadata; M3 lưu WAV và hồ sơ private trong Jobs bucket. VieNeu SDK v3 Turbo tự cắt mẫu tham chiếu còn tối đa 8 giây đầu khi suy luận, dù API lưu toàn bộ mẫu gửi lên. API từ chối thêm khi danh sách đạt 50 hồ sơ (kiểm tra count trước khi ghi; chưa kiểm race của nhiều POST đồng thời). `GET` chỉ trả metadata; `DELETE` xóa hồ sơ và WAV tương ứng. Scope hiện tại là `demo` dùng chung, không phải tài khoản riêng: người có cùng mã có thể xem/xóa các hồ sơ đó.
+VieNeu là nguồn giọng tùy chọn bên cạnh Azure và Gemini. Web nhận MP3 hoặc WAV dài 3–60 giây, tối đa 10 MiB, rồi chuyển mẫu thành WAV PCM 16 kHz mono trước khi gửi. `POST /voice-profiles` nhận WAV base64 tối đa 2 MiB và yêu cầu `consent=true`. Mẫu vượt 60 giây trả `REFERENCE_AUDIO_TOO_LONG`. Router giới hạn body ở 3 MiB, xác thực mã truy cập và gán scope. Backend kiểm WAV và lưu hồ sơ cùng mẫu private trong Jobs bucket. VieNeu SDK v3 Turbo dùng tối đa 8 giây đầu khi suy luận. API kiểm hạn mức 50 hồ sơ trước khi ghi. `GET` trả metadata và `DELETE` xóa hồ sơ cùng WAV theo quyền của mã. Những người dùng cùng scope `demo` chia sẻ danh sách hồ sơ.
 
 `POST /synthesize` khi chọn VieNeu phải gửi `provider:"vieneu"`, `voiceProfileId` trùng `voice`, và `voiceClone:{useRefCodes,denoise,temperature}`. Mặc định `true,true,0.8`; temperature nhận 0.4–1.0. Request không nhận `translateTo`, style hoặc cường độ; VieNeu không dùng Azure/Gemini emotion. Các điều khiển frontend tương ứng là **Bám cách nói mẫu**, **Lọc nhiễu mẫu** và **Độ ổn định** (ánh xạ ngược với temperature). Idempotency fingerprint gồm hồ sơ và các thiết lập để request có cấu hình khác tạo job mới; replay cùng nội dung/cấu hình không tạo job thứ hai.
 
-Local dùng model VieNeu-TTS 3.8.4 ONNX int8 đã pin dưới `deployment/local/voice/`; cài packages vào cùng Python local runner và bật `VOICE_CLONE_ENABLED`. AWS candidate tải model pin từ Jobs bucket vào `/tmp`, dùng Lambda layer Python 3.12 x86_64 riêng; worker được cấu hình mặc định 3.072 MiB bộ nhớ, 2.048 MiB `/tmp` và timeout 900 giây khi bật. Model khoảng 312 MiB, không commit Git. Packaging size, quyền LabRole, cold start, S3 và hiệu năng trên AWS Academy chưa xác minh; không gọi là deployable hay AWS verified. Hướng dẫn local nằm trong [README VieNeu](../deployment/local/voice/README.md).
+Local dùng model VieNeu-TTS 3.8.4 ONNX int8 đã khóa phiên bản và cờ `VOICE_CLONE_ENABLED`. Trên Sydney, layer mang metadata phiên bản. Worker tải gói runtime Linux x86_64 và model từ Jobs bucket, kiểm tính toàn vẹn rồi dùng lại bản trong `/tmp` khi môi trường Lambda được giữ ấm. Khi bật, worker mặc định có 3.008 MiB RAM, 6.144 MiB vùng tạm và timeout 900 giây. Quyền LabRole và thời gian khởi động nguội trên AWS Academy cần được kiểm riêng. [Cấu hình local](../deployment/local/voice/README.md) · [Kết quả Sydney đã ghi nhận](AWS-SYDNEY.md#cập-nhật-đã-kiểm-ngày-20122026)

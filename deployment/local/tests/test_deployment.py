@@ -2,6 +2,7 @@ import hashlib
 import io
 import json
 import os
+from functools import partial
 from pathlib import Path
 import shutil
 import sys
@@ -15,7 +16,63 @@ from voice_clone_manifest import ARTIFACTS, CODEC_REVISION, VIE_REVISION, model_
 from voice_runtime import cache_model_file, install
 
 
+def install_fake_wheel(machine, target, *args):
+    target.mkdir(exist_ok=True)
+    (target / "native.so").write_bytes(b"\x7fELF\x02\x01" + bytes(12) + machine)
+
+
 class DeploymentTests(unittest.TestCase):
+    def test_source_hash_tracks_deployment_inputs_only_under_checkout(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder) / "local" / "project"
+            paths = [root / name for name in ("backend/main.py", "deployment/template.yaml",
+                                              "frontend/infra/web.yaml", "deployment/local/voices.json")]
+            for path in paths:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(b"original")
+            with patch.object(azure, "ROOT", root):
+                original = azure.source_hash()
+                paths[-1].write_bytes(b"local only")
+                self.assertEqual(azure.source_hash(), original)
+                for path in paths[:-1]:
+                    with self.subTest(path=path):
+                        path.write_bytes(b"change")
+                        self.assertNotEqual(azure.source_hash(), original)
+                        path.write_bytes(b"original")
+
+    def test_vieneu_runtime_stays_outside_lambda_layer(self):
+        x86_64 = partial(install_fake_wheel, b"\x3e\x00")
+        with tempfile.TemporaryDirectory() as folder, patch.object(azure, "install_linux", x86_64), \
+                patch.object(azure, "aws") as aws, \
+                azure.packaged_template(Path(folder), voice_clone=("bucket", "prefix", {})) as template:
+            layer = template.parent / "voice_clone_layer"
+            child = template.with_name("tts.yaml").read_text(encoding="utf-8")
+            self.assertIn("ContentUri: " + json.dumps(str(layer)), child)
+            self.assertFalse(list(layer.rglob("*.so")))
+            archive = template.parent / "runtime.zip"
+            with zipfile.ZipFile(archive) as bundle:
+                self.assertEqual(bundle.namelist(), ["native.so"])
+            sha = hashlib.sha256(archive.read_bytes()).hexdigest()
+            self.assertIn(f"s3://bucket/prefix/runtime/{sha}.zip", aws.call_args.args)
+            self.assertIn(sha, (layer / "python/tts_vieneu_runtime.py").read_text())
+
+    def test_runtime_rejects_arm64_wheel_before_upload(self):
+        arm64 = partial(install_fake_wheel, b"\xb7\x00")
+        with tempfile.TemporaryDirectory() as folder, patch.object(azure, "install_linux", arm64), \
+                patch.object(azure, "aws") as aws:
+            stage = Path(folder)
+            with self.assertRaisesRegex(ValueError, "Sai kiến trúc"):
+                azure.stage_runtime(stage, stage / "layer", "bucket", "prefix", {})
+            aws.assert_not_called()
+
+    def test_live_flag_is_only_valid_for_plan(self):
+        with patch.object(sys, "argv", ["azure.py", "status", "--enable-live"]), \
+                patch.object(azure, "SYDNEY_ACCOUNT", ""), patch.object(azure, "status") as status, \
+                patch("sys.stderr", new_callable=io.StringIO), self.assertRaises(SystemExit) as error:
+            azure.main()
+        self.assertEqual(error.exception.code, 2)
+        status.assert_not_called()
+
     def test_sync_token_replaces_only_with_valid_router_value(self):
         with tempfile.TemporaryDirectory() as folder, patch.object(azure, "aws") as aws:
             path = Path(folder) / "token"

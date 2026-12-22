@@ -89,30 +89,36 @@ export function createLiveWebAudio(callbacks: LiveAudioCallbacks): LiveAudio {
     callbacks.speaking(false);
   }
 
-  function captureMicrophone() {
-    return navigator.mediaDevices.getUserMedia({ audio: MIC_CONSTRAINTS }).catch(() => {
+  async function captureMicrophone() {
+    const captured = await navigator.mediaDevices.getUserMedia({ audio: MIC_CONSTRAINTS }).catch(() => {
       throw new Error("Chưa mở được micro. Cho phép truy cập micro trong trình duyệt rồi thử lại.");
     });
+    // Phiên có thể đã đóng do lỗi AudioContext trong lúc chờ quyền micro.
+    if (closed) captured.getTracks().forEach((track) => track.stop());
+    else stream = captured;
+  }
+
+  async function loadProcessor() {
+    const script = URL.createObjectURL(new Blob([processorSource], { type: "text/javascript" }));
+    try {
+      await context.audioWorklet.addModule(script);
+    } finally {
+      URL.revokeObjectURL(script);
+    }
   }
 
   return {
     async start() {
-      // Giới hạn tổng đệm trả lời để không giữ âm thanh vô hạn nếu gói về quá nhanh.
-      const script = URL.createObjectURL(new Blob([processorSource], { type: "text/javascript" }));
-      const module = context.audioWorklet.addModule(script).finally(() => URL.revokeObjectURL(script));
-      const [captured] = await Promise.all([captureMicrophone(), context.resume(), module]);
-      if (closed) {
-        captured.getTracks().forEach((track) => track.stop());
-        return;
-      }
-      stream = captured;
-      for (const track of captured.getAudioTracks()) {
+      if (!context.audioWorklet) throw new Error("Trình duyệt chưa hỗ trợ xử lý micro cho Live.");
+      await Promise.all([context.resume(), loadProcessor(), captureMicrophone()]);
+      if (closed || !stream) return;
+      for (const track of stream.getAudioTracks()) {
         track.enabled = !muted;
         track.addEventListener("ended", () => {
           if (!closed && !muted) callbacks.issue("Micro đã bị ngắt. Cấp lại quyền micro rồi thử lại.");
         });
       }
-      input = context.createMediaStreamSource(captured);
+      input = context.createMediaStreamSource(stream);
       worklet = new AudioWorkletNode(context, "tts-live-mic", { outputChannelCount: [1] });
       worklet.port.onmessage = (event) => {
         if (closed || muted) return;
@@ -133,6 +139,7 @@ export function createLiveWebAudio(callbacks: LiveAudioCallbacks): LiveAudio {
     },
     play(pcm) {
       if (closed || pcm.length < 2) return;
+      // Giới hạn tổng đệm trả lời để không giữ âm thanh vô hạn nếu gói về quá nhanh.
       pendingBytes += pcm.length;
       if (pendingBytes > LIVE_OUTPUT_RATE * 2 * 180) {
         pendingBytes = 0;

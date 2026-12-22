@@ -4,7 +4,7 @@ import hashlib
 import json
 import time
 
-from tts_common import config, db, story_batch_store as batches, story_chapter_audio as audio
+from tts_common import db, story_batch_store as batches, story_chapter_audio as audio
 from tts_common.story_mp3 import frames
 from tts_common.story_store import StoryError
 

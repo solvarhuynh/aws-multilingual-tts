@@ -1,6 +1,14 @@
 """Tạo client AWS dùng chung, tái sử dụng giữa các lần Lambda chạy."""
 
+import json
+from contextlib import closing
 from functools import lru_cache
+
+
+def read_json(body):
+    """Đọc qua StreamingBody để kiểm độ dài và đóng luồng cả khi lỗi JSON."""
+    with closing(body):
+        return json.load(body)
 
 
 @lru_cache(maxsize=1)

@@ -5,6 +5,7 @@ import os
 import re
 
 import correction
+from correction_diff import utf16_len
 
 
 LANGUAGE = re.compile(r"^[a-z]{2,4}(?:-[A-Za-z0-9]{2,8}){1,2}$")
@@ -36,11 +37,11 @@ def validate_input(body):
     context = body.get("context", "")
     if not isinstance(text, str) or not text.strip():
         raise ValueError("INVALID_INPUT")
-    if correction._utf16_len(text) > MAX_TEXT_CHARS:
+    if utf16_len(text) > MAX_TEXT_CHARS:
         raise ValueError("TEXT_TOO_LONG")
     if not isinstance(source, str) or not LANGUAGE.fullmatch(source) or not isinstance(target, str) or not LANGUAGE.fullmatch(target) or source == target:
         raise ValueError("INVALID_LANGUAGE")
-    if not isinstance(context, str) or correction._utf16_len(context) > MAX_CONTEXT_CHARS:
+    if not isinstance(context, str) or utf16_len(context) > MAX_CONTEXT_CHARS:
         raise ValueError("INVALID_INPUT")
     return text, source, target, context
 
@@ -65,6 +66,6 @@ def translate(text, source, target, context, cfg, *, local_key=None):
     if not isinstance(response, dict) or set(response) != {"translatedText"}:
         raise ValueError("Invalid translation response")
     translated = response["translatedText"]
-    if not isinstance(translated, str) or not translated.strip() or correction._utf16_len(translated) > MAX_TRANSLATED_CHARS:
+    if not isinstance(translated, str) or not translated.strip() or utf16_len(translated) > MAX_TRANSLATED_CHARS:
         raise ValueError("Invalid translated text")
     return translated

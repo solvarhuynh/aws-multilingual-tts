@@ -6,6 +6,7 @@ import socket
 import urllib.error
 import urllib.request
 import wave
+from importlib import import_module
 
 from tts_common.gemini_rotation import open_request
 from tts_common.expression import reserve_analysis_call
@@ -48,7 +49,7 @@ class GeminiTTSProvider(TTSProvider):
         if not self.settings:
             raise PermanentProviderError("GEMINI_TTS_NOT_CONFIGURED", "Chưa bật Gemini TTS ở máy chủ.")
         try:
-            import lameenc  # Kiểm encoder trước khi gửi request có thể tính phí.
+            import_module("lameenc")  # Kiểm encoder trước khi gửi request có thể tính phí.
             self.daily_limit = int(os.environ.get("GEMINI_TTS_DAILY_CALL_LIMIT", "100"))
             if not 1 <= self.daily_limit <= 10000:
                 raise ValueError("Invalid limit")

@@ -6,7 +6,11 @@ import os
 import unittest
 from unittest import mock
 
+from botocore.exceptions import IncompleteReadError
+from botocore.response import StreamingBody
+
 from story_batch_case import StoryBatchCase
+import story_translation_run as runs
 from tts_common import aws, db, story_chapters, story_content, story_projects, story_translation_store as store
 from story_translation_text import split, protect, restore, MAX_BYTES, MAX_UNITS
 
@@ -61,8 +65,26 @@ class StoryTranslationTest(StoryBatchCase):
                           for index in range(approved["segmentCount"]))
         self.assertEqual(content, "\n\n".join(texts))
 
+    def test_worker_function_error_marks_chunk_uncertain(self):
+        plan = self.create()
+        response = {"StatusCode": 200, "FunctionError": "Unhandled", "Payload": io.BytesIO(b"PRIVATE")}
+        with mock.patch.object(self.translator, "invoke", return_value=response) as invoke:
+            result = self.call("POST", f"/translation-plans/{plan['planId']}/start", {})[1]
+        self.assertEqual(result["counts"]["UNCERTAIN"], 1)
+        self.assertEqual(result["items"][0]["errorCode"], "TRANSLATION_UNCERTAIN")
+        self.assertTrue(response["Payload"].closed)
+        invoke.assert_called_once()
+
+    def test_worker_rejects_truncated_stream_even_with_valid_json(self):
+        data = json.dumps({"sourceLang": "cmn-CN", "targetLang": "vi-VN", "translatedText": "Xin chào"}).encode()
+        body = io.BytesIO(data)
+        response = {"StatusCode": 200, "Payload": StreamingBody(body, len(data) + 1)}
+        with mock.patch.object(self.translator, "invoke", return_value=response):
+            with self.assertRaises(IncompleteReadError):
+                runs._worker("你好", "cmn-CN", "vi-VN")
+        self.assertTrue(body.closed)
+
     def test_glossary_pause_resume_approve_and_audio(self):
-        path = f"/audiobooks/{self.pid}/glossary"
         glossary = store.save_glossary("demo", self.pid, 0, [{"source": "林风", "target": "Lâm Phong"}])
         self.assertEqual(glossary["revision"], 1)
         plan = self.create()
@@ -219,7 +241,6 @@ class StoryTranslationTest(StoryBatchCase):
         self.assertEqual(store.get_run("demo", self.pid, self.cid, plan["planId"])[0]["desiredState"], "PAUSED")
 
     def test_expired_run_lease_marks_inflight_provider_call_uncertain(self):
-        import story_translation_run as runs
         plan = self.create()
         store.start_run("demo", self.pid, self.cid, plan["planId"])
         store.update_chunk("demo", self.pid, self.cid, plan["planId"], 0,
@@ -233,7 +254,6 @@ class StoryTranslationTest(StoryBatchCase):
         self.assertEqual(len(self.translator.calls), 0)
 
     def test_active_translation_lease_allows_only_one_tick_owner(self):
-        import story_translation_run as runs
         plan = self.create()
         store.start_run("demo", self.pid, self.cid, plan["planId"])
         first = runs._claim("demo", self.pid, self.cid, plan["planId"])
@@ -242,7 +262,6 @@ class StoryTranslationTest(StoryBatchCase):
         self.assertIsNone(second)
 
     def test_late_provider_response_cannot_overwrite_reconciled_chunk(self):
-        import story_translation_run as runs
         plan = self.create()
 
         def late_result(text, _source, _target):

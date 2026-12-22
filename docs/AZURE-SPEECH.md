@@ -85,9 +85,9 @@ Worker đọc key từ SSM SecureString rồi gọi Azure. Backend tạo job, tr
 
 Azure `eastasia` và AWS `us-east-1` là hai vùng của hai nhà cung cấp khác nhau, dùng được cùng nhau trong cấu hình này.
 
-**Giới hạn ứng dụng hiện tại:** 2.000 ký tự/yêu cầu, tốc độ mặc định 0,9×, dải 0,7–1,2×; mặc định 6.000 ký tự/ngày cho scope demo dùng chung. Quota Azure tính riêng. Dịch tự động, Gemini sửa lỗi đánh máy và thống kê đầy đủ chưa được bật bởi việc chuyển Azure.
+Khi tạo stack mới, template mặc định giới hạn 10.000 ký tự mỗi yêu cầu và 30.000 ký tự mỗi ngày UTC dùng chung cho stack. Khi cập nhật, giữ giới hạn đang cấu hình trừ khi truyền giá trị mới. Quota Azure được tính riêng. Azure Translator và Gemini có cấu hình riêng ở backend.
 
-Frontend đã có nhập tệp 20 MiB và chia tài liệu dài thành nhiều bản thu (code/test local). Giới hạn nhập không tự tăng quota server. Khi được giao chuẩn bị phiên demo tài liệu dài, dùng `python3 deployment/scripts/azure.py plan --daily-char-limit N`, thay `N` bằng số ký tự/ngày đã thống nhất với chủ resource/quota Azure; review changeset rồi mới `apply`. Không truyền flag thì CREATE giữ mặc định 6.000 và UPDATE giữ giá trị cũ. Đợt sửa này chưa chạy plan/apply thật.
+Studio nhập tệp tối đa 50 MiB và chia tài liệu dài thành nhiều bản thu. Giới hạn tệp và quota tạo giọng được kiểm riêng. Để đổi hạn mức ngày, truyền `--daily-char-limit N` khi lập change set ở bước 9, với `N` là hạn mức đã thống nhất với chủ tài nguyên Azure. [Giới hạn tài liệu và luồng Dịch và đọc](#dịch-và-đọc--azure-translator)
 
 <a id="azure"></a>
 

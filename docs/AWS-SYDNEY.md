@@ -1,6 +1,6 @@
 # Triển khai và nghiệm thu AWS Sydney
 
-Bản cập nhật ngày 28/11/2026 đưa ba dịch vụ bắt buộc của đề bài vào stack `tts-sydney`. Đợt cập nhật đã ghi nhận stack `UPDATE_COMPLETE`, API Gateway và CloudFront trả catalog Azure/Polly, bảng DynamoDB `ACTIVE`. Nhóm còn cần tạo và nghe một bản thu Polly mới, sau đó đối chiếu item DynamoDB và MP3 trong S3. [Bằng chứng triển khai](../frontend/CHANGELOG.md#2026-11-28--triển-khai-bản-liquid-glass-lên-sydney) · [Dự toán chi phí](REPORT.md#chi-phi) · [Các bước nghiệm thu](#4-nghiệm-thu-và-chia-việc)
+Stack `tts-sydney` dùng API Gateway, Amazon Polly và DynamoDB để đáp ứng luồng theo đề bài. Lần nghiệm thu ngày 20/12/2026 ghi nhận bản thu Polly phát được qua CloudFront và một job `DONE` đã được đối chiếu với DynamoDB. Lặp lại nghiệm thu khi triển khai phiên bản mới. [Kết quả nghiệm thu đã ghi nhận](#cập-nhật-đã-kiểm-ngày-20122026) · [Dữ liệu chi phí AWS](cost-report/aws-cost-report.json) · [Các bước nghiệm thu](#4-nghiệm-thu-và-chia-việc)
 
 ## 1. Luồng chạy và các phần đã đổi
 
@@ -281,8 +281,18 @@ Chạy bằng tài khoản Sydney đã cấu hình Gemini TTS và Gemini SecureS
 export TTS_SYDNEY_ACCOUNT=TAI_KHOAN_SYDNEY
 bash deployment/live/deploy.sh SUBNET_ID
 python3 deployment/scripts/azure.py plan --enable-aws-services --enable-live
+```
+
+`deploy.sh` tạo hoặc cập nhật stack `tts-sydney-live` và đưa gói relay lên S3. `plan` chuẩn bị change set nối VPC Origin vào CloudFront. Kiểm tra change set và xác nhận distribution hiện có được giữ. Nếu `plan` báo không có thay đổi, bỏ qua bước `apply`.
+
+```bash
 python3 deployment/scripts/azure.py apply
+```
+
+Chờ CloudFront cập nhật xong rồi xuất bản web từ cùng bản mã.
+
+```bash
 bash deployment/scripts/sandbox.sh web
 ```
 
-Lệnh đầu tạo hoặc cập nhật stack `tts-sydney-live` và đưa bản relay lên S3 riêng cho gói triển khai. Lệnh `plan` nối VPC Origin vào CloudFront hiện có. Chờ CloudFront hoàn tất cập nhật trước khi mở Live. Mở web Sydney hoặc chạy app bằng `npm run dev -- --api-url https://<WebDomain>`. Truy cập `https://<WebDomain>/live` qua HTTP trả tình trạng relay. Phiên WebSocket còn cần mã hợp lệ và Gemini Live hoạt động. Relay dùng tối đa hai phiên đồng thời, tối đa 10 phút mỗi phiên và mặc định 20 phút mỗi ngày UTC, tính trong bộ nhớ tiến trình. Khởi động lại relay sẽ đặt lại giới hạn Live; giới hạn tạo MP3 vẫn do backend TTS quản lý.
+Mở web Sydney hoặc chạy app bằng `npm run dev -- --api-url https://<WebDomain>`. Truy cập `https://<WebDomain>/live` qua HTTP để xem tình trạng relay. Phiên WebSocket cần mã hợp lệ và Gemini Live hoạt động. Relay dùng tối đa hai phiên đồng thời, tối đa 10 phút mỗi phiên và mặc định 20 phút mỗi ngày UTC, tính trong bộ nhớ tiến trình. Khởi động lại relay sẽ đặt lại giới hạn Live. Backend TTS quản lý giới hạn tạo MP3 riêng.

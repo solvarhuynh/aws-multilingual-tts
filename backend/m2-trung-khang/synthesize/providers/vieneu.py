@@ -40,7 +40,7 @@ def _fetch_model():
     except (ValueError, BadZipFile):
         raise PermanentProviderError("VOICE_CLONE_RUNTIME_CHECKSUM", "Gói thư viện VieNeu tải về không hợp lệ.") from None
     for folder, files in ARTIFACTS.items():
-        destination = model_dir if folder == "model" else cache_dir / "hub" / f"models--OpenMOSS-Team--MOSS-Audio-Tokenizer-Nano-ONNX" / "snapshots" / CODEC_REVISION
+        destination = model_dir if folder == "model" else cache_dir / "hub" / "models--OpenMOSS-Team--MOSS-Audio-Tokenizer-Nano-ONNX" / "snapshots" / CODEC_REVISION
         for name in files:
             key = f"{prefix}/{folder}/{name}"
             path = destination / name

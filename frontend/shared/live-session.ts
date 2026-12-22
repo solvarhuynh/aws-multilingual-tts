@@ -3,7 +3,7 @@ import {
   type LiveEvent, type LivePreferences, type LiveSpeech, type LiveTurn,
 } from "./live";
 import { decodeBase64, encodeBase64 } from "./live-pcm";
-import type { LiveAudio } from "./live-web-audio";
+import type { LiveAudio, LiveAudioCallbacks } from "./live-web-audio";
 
 export type LivePhase = "idle" | "connecting" | "live";
 
@@ -18,12 +18,7 @@ export type LiveSessionState = {
   ended: string;
 };
 
-export type LiveSessionCallbacks = {
-  microphone: (pcm: Uint8Array, rate: number) => void;
-  level: (rms: number) => void;
-  speaking: (playing: boolean) => void;
-  issue: (message: string) => void;
-};
+export type LiveSessionCallbacks = LiveAudioCallbacks;
 
 export type LiveSessionOptions = {
   preferences: LivePreferences;
@@ -183,7 +178,7 @@ export class LiveSession {
     try {
       audio = this.options.createAudio({
         microphone: (pcm, rate) => {
-          if (!this.ready || this.phase !== "live") return;
+          if (session !== this.session || this.muted || !this.ready || this.phase !== "live") return;
           this.send({ type: "audio", data: encodeBase64(pcm), rate });
         },
         level: (rms) => this.options.onLevel?.(rms),
@@ -197,6 +192,7 @@ export class LiveSession {
       return;
     }
     this.audio = audio;
+    if (this.muted) audio.mute(true);
 
     const Socket = this.options.WebSocketImpl ?? WebSocket;
     let ws: WebSocket;

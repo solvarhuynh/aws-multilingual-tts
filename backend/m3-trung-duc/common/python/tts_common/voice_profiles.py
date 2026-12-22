@@ -29,10 +29,7 @@ def _read(key):
         response = client.get_object(Bucket=config.JOBS_BUCKET, Key=key)
     except client.exceptions.NoSuchKey:
         return None
-    try:
-        return json.loads(response["Body"].read())
-    finally:
-        response["Body"].close()
+    return aws.read_json(response["Body"])
 
 
 def get(user_id, profile_id):

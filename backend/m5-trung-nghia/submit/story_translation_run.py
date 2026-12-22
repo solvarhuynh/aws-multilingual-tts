@@ -78,8 +78,10 @@ def _worker(text, source, target):
         InvocationType="RequestResponse", Payload=json.dumps({"operation": "previewTranslation",
             "text": text, "sourceLang": source, "targetLang": target}, ensure_ascii=False).encode())
     if response.get("StatusCode") != 200 or response.get("FunctionError"):
+        if response.get("Payload") is not None:
+            response["Payload"].close()
         raise StoryError(503, "TRANSLATION_UNCERTAIN", "Chưa xác định được kết quả Azure.")
-    payload = json.loads(response["Payload"].read())
+    payload = aws.read_json(response["Payload"])
     if not isinstance(payload, dict):
         raise StoryError(503, "TRANSLATION_INVALID_RESPONSE", "Bản dịch không hợp lệ.")
     if "error" in payload:

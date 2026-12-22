@@ -155,14 +155,15 @@ npm --prefix frontend/app run lint
 npm --prefix frontend/app test
 ```
 
-Khi thay đổi cấu hình, route hoặc asset của app, có thể kiểm đóng gói bằng `npx expo export --platform ios --platform android` trong `frontend/app`. Kiểm template hạ tầng bằng `cfn-lint deployment/template.yaml backend/*/infra/*.yaml frontend/infra/*.yaml`. Nghiệm thu phát âm thanh trên AWS và thiết bị thật được thực hiện riêng.
+Khi thay đổi cấu hình, route hoặc asset của app, có thể kiểm đóng gói bằng `npx expo export --platform ios --platform android` trong `frontend/app`. Với `cfn-lint` đã cài, kiểm template hạ tầng từ gốc repo bằng `cfn-lint -t deployment/template.yaml deployment/live/template.yaml backend/*/infra/*.yaml frontend/infra/*.yaml`. Nghiệm thu phát âm thanh trên AWS và thiết bị thật được thực hiện riêng.
 
 </details>
 
 | Tài liệu | Nội dung |
 | --- | --- |
 | [Hợp đồng API](docs/CONVENTIONS.md) | Endpoint, dữ liệu, xác thực, giới hạn và cách xử lý lỗi |
-| [Báo cáo dự án](docs/REPORT.md) | Báo cáo, tiêu chí nghiệm thu và chi phí vận hành |
+| [Báo cáo dự án](docs/REPORT.md) | Phân chia nội dung báo cáo và tiêu chí nghiệm thu |
+| [Chi phí AWS](docs/cost-report/aws-cost-report.json) · [Chi phí dịch vụ bổ sung](docs/cost-report/cost-report-additional-services.json) | Dữ liệu theo kỳ dùng để đối chiếu chi phí vận hành |
 | [Vấn đáp và demo](docs/VAN-DAP.md) | Câu hỏi ôn tập và các bước kiểm tra trước demo |
 | [Quy ước đóng góp](AGENTS.md) | Phạm vi mô-đun, ranh giới tích hợp và bàn giao · [Mẫu pull request](.github/PULL_REQUEST_TEMPLATE.md) |
 

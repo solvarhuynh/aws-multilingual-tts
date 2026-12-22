@@ -12,7 +12,7 @@ from pathlib import Path
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(ROOT / "backend/m2-trung-khang/synthesize"))
+sys.path[:0] = [str(ROOT / "backend/m2-trung-khang/synthesize"), str(ROOT / "backend/m3-trung-duc/common/python")]
 
 from providers import common, elevenlabs, get_provider  # noqa: E402
 from providers.base import PermanentProviderError, TransientProviderError  # noqa: E402
@@ -82,11 +82,13 @@ class ElevenLabsTest(unittest.TestCase):
         cases = [(400, "PROVIDER_REJECTED"), (401, "PROVIDER_AUTH"), (402, "PROVIDER_QUOTA"),
                  (403, "PROVIDER_AUTH"), (404, "PROVIDER_REJECTED"), (422, "PROVIDER_REJECTED")]
         for status, code in cases:
-            adapter, _ = provider(http_error(status))
+            failure = http_error(status)
+            adapter, _ = provider(failure)
             with self.subTest(status=status):
                 with self.assertRaises(PermanentProviderError) as caught:
                     adapter.synthesize("Hi", "v", 1.0)
                 self.assertEqual(caught.exception.code, code)
+                self.assertTrue(failure.closed)
 
     def test_transient_statuses(self):
         for status in (429, 500, 503):
@@ -129,6 +131,7 @@ class ElevenLabsTest(unittest.TestCase):
         class Handler(http.server.BaseHTTPRequestHandler):
             def do_POST(self):
                 hits.append(self.path)
+                self.rfile.read(int(self.headers["Content-Length"]))
                 self.send_response(302)
                 self.send_header("Location", "/khac")
                 self.end_headers()

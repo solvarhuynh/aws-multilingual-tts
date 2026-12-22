@@ -1,4 +1,5 @@
 import importlib.util
+import io
 import json
 import sys
 import time
@@ -111,6 +112,19 @@ class RepositoryTest(JobsTestCase):
             db.update_idempotency_by_digest("demo", digest, record, "RESERVED")
         with self.assertRaises(ValueError):
             db.get_idempotency_by_digest("demo", "../bad")
+
+    def test_corrupt_mapping_or_counter_is_never_overwritten(self):
+        from tts_common.expression import reserve_analysis_call
+        for read, args in ((db.get_idempotency, ("demo", "request-1")),
+                           (db.get_idempotency_by_digest, ("demo", "a" * 64)),
+                           (db.reserve_chars, (1,)), (reserve_analysis_call, (1,))):
+            stream = io.BytesIO(b'{"broken"')
+            with self.subTest(read=read.__name__), mock.patch.object(
+                    self.s3, "get_object", return_value={"Body": stream, "ETag": "old"}):
+                with self.assertRaises(json.JSONDecodeError):
+                    read(*args)
+                self.assertFalse(self.s3.puts)
+                self.assertTrue(stream.closed)
 
     def test_hidden_when_expired_or_deleting(self):
         expired = self.job(expiresAt=1)["jobId"]

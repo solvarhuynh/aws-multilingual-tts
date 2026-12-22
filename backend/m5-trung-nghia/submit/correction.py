@@ -13,7 +13,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 from tts_common.gemini_rotation import open_request, parse_keys
 from tts_common import aws, config
 from tts_common.errors import log_json
-from correction_diff import UnsafeSuggestion, review, utf16_len as _utf16_len
+from correction_diff import UnsafeSuggestion, review
 
 
 API_URL = "https://generativelanguage.googleapis.com/v1beta/interactions"
@@ -150,7 +150,7 @@ def _reserve_call(limit, prefix="typo-usage", *, deadline=None):
         _check_budget(deadline)
         try:
             response = client.get_object(Bucket=config.JOBS_BUCKET, Key=key)
-            used = json.loads(response["Body"].read())["calls"]
+            used = aws.read_json(response["Body"])["calls"]
             condition = {"IfMatch": response["ETag"]}
         except client.exceptions.NoSuchKey:
             used, condition = 0, {"IfNoneMatch": "*"}

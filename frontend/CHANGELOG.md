@@ -1,5 +1,10 @@
 # CHANGELOG — M4
 
+## Rà soát Live web cục bộ
+
+- Kiểm tra AudioWorklet trước khi xin quyền micro. Ca hồi quy xác nhận bản cleanup gọi `getUserMedia()` một lần khi thiếu AudioWorklet, còn bản sửa không gọi.
+- Kiểm tra 16 ca Live dùng chung bằng fixture. Đợt rà soát này chưa kiểm microphone trên thiết bị thật hoặc gọi Gemini Live.
+
 ## 2026-12-21 - Trợ lý TTS trên AWS Sydney
 
 - Khung lời thoại của Trợ lý TTS dùng hai phía hội thoại. Bản thu từ Gemini TTS được gửi tới trình phát chung trên web và app. Phiên dịch giữ bố cục riêng.

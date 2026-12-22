@@ -6,7 +6,7 @@ import hmac
 import json
 import os
 import re
-import sys
+from functools import lru_cache
 
 
 MAX_BODY_BYTES = int(os.environ.get("MAX_BODY_BYTES", str(250 * 1024)))
@@ -156,20 +156,27 @@ def set_lambda_invoker(fn):
     _invoker_fn = fn
 
 
-def default_boto3_invoker(function_name: str, payload: dict) -> dict:
+@lru_cache(maxsize=1)
+def _lambda_client(region: str):
     import boto3
 
+    return boto3.client("lambda", region_name=region)
+
+
+def default_boto3_invoker(function_name: str, payload: dict) -> dict:
     region = os.environ.get("AWS_REGION", "us-east-1")
-    client = boto3.client("lambda", region_name=region)
-    response = client.invoke(
+    response = _lambda_client(region).invoke(
         FunctionName=function_name,
         InvocationType="RequestResponse",
         Payload=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
     )
-    if response.get("FunctionError") or response.get("StatusCode") != 200:
-        raise RuntimeError("Downstream execution failed")
-    raw_payload = response["Payload"].read().decode("utf-8")
-    return json.loads(raw_payload)
+    try:
+        if response.get("FunctionError") or response.get("StatusCode") != 200:
+            raise RuntimeError("Downstream execution failed")
+        return json.loads(response["Payload"].read().decode("utf-8"))
+    finally:
+        if response.get("Payload") is not None:
+            response["Payload"].close()
 
 
 def invoke_downstream(function_name: str, payload: dict) -> dict:

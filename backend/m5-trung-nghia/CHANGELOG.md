@@ -1,5 +1,10 @@
 # CHANGELOG — M5
 
+## Rà soát tích hợp cục bộ
+
+- Bỏ import và biến cục bộ không dùng. Đọc phản hồi JSON qua Common Layer để đóng luồng S3 và Lambda cả khi phân tích thất bại. Giữ định dạng phản hồi, thứ tự xử lý và quy tắc thử lại.
+- `python -m unittest discover -s backend/m5-trung-nghia/tests` đạt 195 ca với fixture và dịch vụ giả lập, gồm kiểm tra đóng luồng khi preview dịch và khi không đọc được metadata. Chưa nghiệm thu phiên bản này trên AWS hoặc gọi provider thật.
+
 ## Tách model và thời gian chờ sửa chính tả
 
 - Bỏ giới hạn gọi Gemini cứng 5 giây. Chính tả có model `gemini-3.1-flash-lite` với `thinking_level=minimal` và timeout riêng mặc định 12 giây. Web/app chờ tối đa 20 giây, cho bỏ qua và giữ khả năng kiểm lại khi nhận `skipped`.

@@ -5,6 +5,7 @@ import binascii
 import os
 
 import correction
+from correction_diff import utf16_len
 
 MAX_IMAGE_BYTES = 2 * 1024 * 1024
 MAX_TEXT_CHARS = 20000
@@ -66,7 +67,7 @@ def recognize(encoded, mime, cfg):
     if not isinstance(result, dict) or set(result) != {"text", "warnings", "unclear"}:
         raise ValueError("Invalid document output")
     text, warnings, unclear = result["text"], result["warnings"], result["unclear"]
-    if (not isinstance(text, str) or correction._utf16_len(text) > MAX_TEXT_CHARS or
+    if (not isinstance(text, str) or utf16_len(text) > MAX_TEXT_CHARS or
             not isinstance(unclear, bool) or not isinstance(warnings, list) or len(warnings) > 8 or
             any(not isinstance(item, str) or len(item) > 200 for item in warnings)):
         raise ValueError("Invalid document output")

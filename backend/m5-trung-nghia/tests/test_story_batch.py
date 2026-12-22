@@ -3,7 +3,6 @@
 from unittest import mock
 from story_batch_case import StoryBatchCase
 from tts_common import db, story_batch_store, story_chapters, story_content
-import story_runner
 import story_run_recovery as recovery
 import story_run_state as run_state
 

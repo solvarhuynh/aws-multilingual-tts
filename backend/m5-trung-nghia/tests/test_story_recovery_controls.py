@@ -111,7 +111,7 @@ class StoryRecoveryControlsTest(StoryBatchCase):
                     'requestPayload': event, 'responseContext': {'functionError': 'Unhandled'}}
         self.assertEqual(app.handler(envelope, None)['status'], 'REQUEUED_UNCLAIMED_JOB')
         self.assertEqual(len(self.lambdas.events), 2)
-        job = db.get_job('demo', event['jobId'])
+        self.assertEqual(db.get_job('demo', event['jobId'])['status'], 'PENDING')
         item = story_batch_store.get_item('demo', self.pid, self.cid, plan['planId'], 0)[0]
         with mock.patch.object(story_events.time, 'time', return_value=item['redriveRequestedAt'] + 61):
             result = app.handler(envelope, None)

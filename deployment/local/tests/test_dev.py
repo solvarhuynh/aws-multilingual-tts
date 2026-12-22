@@ -109,7 +109,9 @@ class LauncherTests(unittest.TestCase):
                 self.assertNotIn('private-fixture', str(caught.exception))
 
     def test_cloud_mode_never_reads_local_keys_or_starts_python_api(self):
-        with patch.object(sys, 'argv', ['dev.py', '--api-url', 'https://demo.cloudfront.net']), \
+        with patch.dict(os.environ, {'GEMINI_API_KEY': 'fixture', 'AWS_SESSION_TOKEN': 'fixture'}, clear=True), \
+             patch.object(sys, 'argv', ['dev.py', '--api-url', 'https://demo.cloudfront.net']), \
+             patch.object(dev.subprocess, 'run') as prepare, \
              patch('sys.stdout', new_callable=io.StringIO), patch.object(dev, 'check_dependencies') as dependencies, \
              patch.object(dev, 'node_interfaces', return_value={}), patch.object(dev, 'check_ports') as ports, \
              patch.object(dev.server, 'settings') as settings, patch.object(dev.server, 'fetch_voices') as fetch, \
@@ -122,9 +124,14 @@ class LauncherTests(unittest.TestCase):
                 for name, handler in before.items():
                     signal.signal(name, handler)
             dependencies.assert_called_once_with(local=False)
-            settings.assert_not_called(); fetch.assert_not_called()
+            settings.assert_not_called()
+            fetch.assert_not_called()
             ports.assert_called_once_with([5173, 8081])
             self.assertEqual([call.args[0] for call in start.call_args_list], ['WEB', 'EXPO'])
+            env = start.call_args_list[0].kwargs['env']
+            prepare.assert_called_once_with(['node', 'scripts/prepare-mobile.mjs'], cwd=dev.WEB, env=env, check=True)
+            self.assertNotIn('GEMINI_API_KEY', env)
+            self.assertNotIn('AWS_SESSION_TOKEN', env)
             for call in start.call_args_list:
                 self.assertEqual(call.kwargs['env']['EXPO_PUBLIC_API_BASE_URL'], 'https://demo.cloudfront.net')
                 self.assertEqual(call.kwargs['env']['LOCAL_API_TARGET'], 'https://demo.cloudfront.net')

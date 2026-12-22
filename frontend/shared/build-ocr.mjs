@@ -1,4 +1,4 @@
-import { copyFile, cp, mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
+import { copyFile, cp, mkdir, open, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { createWriteStream } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
@@ -10,10 +10,34 @@ import path from 'node:path';
 const shared = path.dirname(fileURLToPath(import.meta.url));
 const spec = JSON.parse(await readFile(path.join(shared, 'ocr-models.json'), 'utf8'));
 const cache = path.join(shared, '../.cache/ocr', spec.release);
-const valid = async (file, expected) => {
-  try { const bytes = await readFile(file); return bytes.length === expected.bytes && createHash('sha256').update(bytes).digest('hex') === expected.sha256; }
-  catch { return false; }
-};
+
+async function modelInfo(file) {
+  const hash = createHash('sha256');
+  // Dùng lại một vùng đệm để không nạp cả model ONNX vào RAM khi build.
+  const buffer = Buffer.alloc(2 * 1024 * 1024);
+  const handle = await open(file, 'r');
+  let bytes = 0;
+  try {
+    while (true) {
+      const { bytesRead } = await handle.read(buffer);
+      if (!bytesRead) break;
+      bytes += bytesRead;
+      hash.update(buffer.subarray(0, bytesRead));
+    }
+  } finally {
+    await handle.close();
+  }
+  return { bytes, sha256: hash.digest('hex') };
+}
+
+async function valid(file, expected) {
+  try {
+    const actual = await modelInfo(file);
+    return actual.bytes === expected.bytes && actual.sha256 === expected.sha256;
+  } catch {
+    return false;
+  }
+}
 
 async function prepareTesseract(modules, output) {
   for (const name of ['core', 'lang']) await mkdir(path.join(output, name), { recursive: true });
@@ -42,8 +66,7 @@ importScripts(new URL('worker.min.js', self.location.href).href);
   for (const lang of ['eng', 'vie', 'jpn', 'kor', 'chi_sim', 'chi_tra']) {
     const source = path.join(modules, `@tesseract.js-data/${lang}/4.0.0_best_int/${lang}.traineddata.gz`);
     await copyFile(source, path.join(output, 'lang', `${lang}.bin`));
-    const bytes = await readFile(source);
-    manifest[lang] = { bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') };
+    manifest[lang] = await modelInfo(source);
   }
   await writeFile(path.join(output, 'manifest.json'), JSON.stringify(manifest));
 }

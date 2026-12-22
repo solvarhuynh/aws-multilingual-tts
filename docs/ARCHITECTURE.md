@@ -1,17 +1,19 @@
-# Kiến trúc TTS trên AWS Academy Sandbox
+# Kiến trúc TTS Studio
 
-**Cập nhật 2026-11-08.** AWS regional resources dùng `us-east-1`, Lambda dùng LabRole hiện hữu. Root SAM đã ghép cả hosting M4; M4 ghi đã cập nhật một stack/web hiện có sang Azure và thử trên web. Sơ đồ mô tả code/cấu hình hiện tại, không chứng minh stack mới sẽ tạo được trong mọi phiên Academy. [Hướng dẫn Azure](./AZURE-SPEECH.md) là quy trình deploy hiện hành.
+| Môi trường | Điểm vào | Dữ liệu và dịch vụ |
+| --- | --- | --- |
+| AWS Academy | CloudFront → Lambda Function URL với OAC | Lambda dùng LabRole hiện hữu ở `us-east-1`, Azure Speech, S3 jobs và audio. Quyền tạo stack kiểm theo phiên. [Hướng dẫn Academy](AZURE-SPEECH.md) |
+| AWS cá nhân Sydney | CloudFront → HTTP API → Lambda router khi bật `EnableAwsServices` | Job mới trong DynamoDB, metadata cũ vẫn đọc tại S3. MP3 ở S3. Amazon Polly Standard là một nguồn giọng. [Hướng dẫn Sydney](AWS-SYDNEY.md) |
+| Live trên Sydney | CloudFront `/live` → VPC Origin → relay EC2 | Relay kết nối Gemini Live. Yêu cầu tạo bản thu dùng HTTP API Sydney với quyền của mã truy cập đang dùng. [Hướng dẫn Live](AWS-SYDNEY.md#trợ-lý-tts-và-phiên-dịch-live) |
 
-Tài liệu này mô tả baseline AWS Academy. Bản Sydney bổ sung API Gateway, Amazon Polly và DynamoDB qua cờ triển khai riêng. [Kiến trúc và quy trình nghiệm thu Sydney](AWS-SYDNEY.md)
-
-## Luồng hiện tại
+## Luồng AWS Academy
 
 ~~~mermaid
 flowchart LR
     U["Người dùng demo giới hạn"]
-    CF["M4 CloudFront HTTPS - OAC candidate"]
+    CF["M4 CloudFront HTTPS / OAC"]
     W["M4 S3 web private / UI hiện có"]
-    H["M1 Function URL và HTTP router candidate"]
+    H["M1 Function URL và HTTP router"]
     S["M5 tts-submit"]
     X["M2 tts-synthesize"]
     P["Azure Speech / Gemini TTS - ngoài AWS"]
@@ -19,7 +21,7 @@ flowchart LR
     R["M3 tts-history"]
     J["M3 S3 JSON jobs"]
     A["M3 S3 audio MP3"]
-    T["M5 stats MR"]
+    T["M5 thống kê"]
     G["M5 Gemini typo khi bật"]
     Q["M5 chapter translation plans / approval"]
     L["Azure Translator qua adapter M2"]
@@ -43,7 +45,7 @@ flowchart LR
     Q --> L
     Q --> J
     Q --> S
-    S -. "sau MVP, skipped nếu chưa bật" .-> G
+    S -. "kiểm chính tả khi bật" .-> G
     S -->|"application telemetry"| M
     X -->|"worker logs"| M
     classDef m1 fill:#fff0d8,stroke:#c87900,color:#222;
@@ -69,9 +71,9 @@ STORY-02 dùng cùng route CloudFront/router/Submit nhưng lưu translation plan
 
 Chọn async cho mọi job mới: submit tạo PENDING, invoke worker bằng Event rồi trả 202; worker PROCESSING→DONE/FAILED và UI GET /jobs/{id}. Lambda Event dùng hàng đợi nội bộ của dịch vụ, không SQS/DLQ quản lý được. Worker chống event trùng bằng ETag/CAS, tức chỉ ghi khi metadata đã đọc chưa đổi.
 
-Một router M1 xử lý tám paths cũ và `/documents/recognize` từ payload v2.0 rồi RequestResponse invoke đúng Lambda owner. Function URL không tự có API routes. M1 sở hữu URL/resource policy và existing-role wiring; M4 sở hữu CloudFront distribution/OAC associations/behaviors. Multiple URL origins là phương án thay routing cần review riêng, không tự thêm API Gateway.
+Một router nhận sự kiện HTTP v2.0 và gọi đồng bộ Lambda phụ trách từng thao tác. Trên Academy, Function URL là điểm vào Lambda và router phân giải đường dẫn. Trên Sydney, HTTP API khai báo các route và chuyển chúng vào cùng router. M1 sở hữu điểm vào Lambda và resource policy. M4 sở hữu CloudFront, liên kết OAC và cache behaviors.
 
-Default static behavior → S3 REST origin private; /synthesize, /text/*, /documents/*, /voices, /jobs/*, /history, /history/*, /stats → router URL với OriginPath rỗng. Forward query/app headers cần thiết, không viewer Host; API cache disabled, POST/DELETE/OPTIONS được phép. Không rewrite API errors thành static index.html.
+CloudFront phục vụ tệp tĩnh từ S3 private. Các đường dẫn `/synthesize`, `/text/*`, `/documents/*`, `/voices`, `/voice-profiles*`, `/jobs/*`, `/history`, `/history/*`, `/stats` và `/audiobooks*` chuyển đến HTTP API hoặc Function URL tùy môi trường. Các behavior API tắt cache và chuyển tiếp query, method và header cần thiết, ngoại trừ viewer Host. Lỗi HTTP của API giữ định dạng JSON. `/live` có behavior riêng khi VPC Origin được cấu hình.
 
 Lambda OAC cần AWS_IAM Function URL, SourceArn và hai invoke permissions theo [nguồn S1/S7](../backend/m1-minh-ly/reference/SANDBOX-PERMISSIONS.md). POST/PUT cần body SHA-256 header theo cấu hình origin. API dùng `X-Demo-Token` cho demo scope chung; CORS không phải xác thực. Quyền Function URL/OAC cần kiểm lại trong phiên lab.
 
@@ -79,7 +81,7 @@ Lambda OAC cần AWS_IAM Function URL, SourceArn và hai invoke permissions theo
 
 Nhập tệp có hai chế độ. **Gemini · Trực tuyến** gửi từng ảnh/trang scan qua CloudFront → router M1 → submit M5 → Gemini; key chỉ ở SSM/backend, không lưu ảnh vào S3, phải duyệt chữ trước khi thay bản nháp. **Trên thiết bị** chạy cục bộ trên web/WebView bằng PDF.js, Paddle/VietOCR (tiếng Việt) và Tesseract.js (các ngôn ngữ khác). PDF có lớp chữ luôn đọc cục bộ, không gọi Gemini cho trang đó. Ảnh hoặc trang PDF không có chữ được OCR theo Ngôn ngữ tài liệu riêng, mặc định tiếng Việt, không theo giọng đọc; tải core/gói ngôn ngữ cần mạng. Giới hạn 50 MiB, 200.000 ký tự UTF-16, 50.000 từ; PDF 200 trang và tối đa 30 trang OCR. Frontend chia tài liệu thành các phần tối đa 10.000 ký tự và gửi tuần tự qua luồng hiện tại; mỗi phần có job/MP3 riêng. Không thêm service AWS hoặc đường gọi provider trực tiếp từ client; endpoint đọc ảnh dùng Lambda M5 hiện có và quota riêng. Hợp đồng ảnh/giới hạn/lỗi: [CONVENTIONS](CONVENTIONS.md#post-documentsrecognize--đọc-ảnh-trực-tuyến-không-tạo-mp3). Chi tiết dùng/giới hạn ở [README frontend](../frontend/README.md#nhập-tài-liệu-scan-và-tạo-nhiều-bản-thu).
 
-## Typo/language sau MVP
+## Chính tả, ngôn ngữ và dịch
 
 Màn Tạo giọng đọc mặc định đi thẳng tới POST `/synthesize`. Nếu người dùng bật Kiểm tra chính tả bằng AI, web/app gọi POST `/text/correct` một lần rồi cho duyệt đề xuất trước khi tạo job. Có thể bỏ qua lúc chờ; timeout/lỗi dùng bản gốc. Màn Dịch và đọc vẫn duyệt bản dịch rồi kiểm typo trên văn bản đích. Auto Emotion chỉ chạy khi người dùng chọn `style=auto`; nhánh sửa chính tả chỉ sửa typo, không grammar/style.
 
@@ -99,7 +101,7 @@ Kiến trúc cũ có API Gateway/Polly/DynamoDB/SQS/Secrets Manager/Cognito/Comp
 
 ## Hiện trạng
 
-Backend đã có code cho submit, worker, voices, history và router; stats và sửa lỗi đánh máy là MR chưa bật. Root SAM chọn Azure mặc định, `deployment/samconfig.toml` dùng `us-east-1`. Việc tạo mới stack, chạy E2E web/app và dựng lại sau lab reset cần bằng chứng riêng.
+Backend có các luồng submit, worker, catalog giọng, lịch sử, thống kê và sửa chính tả. Sửa chính tả cần bật cờ Gemini riêng. Root SAM chọn Azure mặc định. Việc dựng lại stack sau khi Lab reset cần nghiệm thu theo phiên. Kết quả đã ghi nhận cho stack cá nhân nằm trong [hướng dẫn Sydney](AWS-SYDNEY.md#cập-nhật-đã-kiểm-ngày-20122026).
 
 Phụ thuộc kỹ thuật: M3 giao schema/common/CAS cho M2 và M5; M2 giao worker, voice registry và MP3 cho M5/M4; M5 giao response 202 và event contract cho M1/M4; M1 giao route/URL cho M4. M2 sở hữu một `EventInvokeConfig` của worker, M5 chốt policy nghiệp vụ. Nguồn chuẩn: [API/data](CONVENTIONS.md), [ma trận Sandbox](../backend/m1-minh-ly/reference/SANDBOX-PERMISSIONS.md), [runbook xác minh](../backend/m1-minh-ly/reference/SANDBOX-VALIDATION.md).
 

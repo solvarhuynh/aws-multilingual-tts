@@ -71,13 +71,33 @@ class TestHttpRouter(unittest.TestCase):
             self.assertEqual(response["statusCode"], 503)
             self.assertNotIn("PRIVATE", response["body"])
 
+    def test_boto_invoker_sends_each_request_in_its_region(self):
+        self.addCleanup(app._lambda_client.cache_clear)
+        sdk = mock.Mock()
+        with mock.patch.dict(sys.modules, {"boto3": sdk}), mock.patch.dict(os.environ):
+            for index, region in enumerate(("ap-southeast-2", "ap-southeast-2", "us-east-1")):
+                os.environ["AWS_REGION"] = region
+                payload = {"text": "Tiếng Việt", "index": index}
+                data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+                stream = io.BytesIO(data)
+                invoke = sdk.client.return_value.invoke
+                invoke.return_value = {"StatusCode": 200, "Payload": stream}
+                self.assertEqual(app.default_boto3_invoker("worker", payload), payload)
+                self.assertTrue(stream.closed)
+                sdk.client.assert_called_with("lambda", region_name=region)
+                invoke.assert_called_with(FunctionName="worker", InvocationType="RequestResponse", Payload=data)
+            self.assertEqual(invoke.call_count, 3)
+            self.assertEqual(sdk.client.call_count, 2)
+
     def test_boto_invoker_rejects_function_error_even_with_http_200(self):
+        self.addCleanup(app._lambda_client.cache_clear)
         client = mock.Mock()
         with mock.patch.dict(sys.modules, {"boto3": mock.Mock(client=mock.Mock(return_value=client))}):
             for envelope in ({"StatusCode": 200, "FunctionError": "Unhandled"}, {"StatusCode": 202}):
                 client.invoke.return_value = {**envelope, "Payload": io.BytesIO(b'{"errorMessage":"PRIVATE"}')}
                 with self.assertRaises(RuntimeError):
                     app.default_boto3_invoker("downstream", {})
+                self.assertTrue(client.invoke.return_value["Payload"].closed)
 
     def test_utf8_byte_limit_and_invalid_base64(self):
         event = {"httpMethod": "POST", "path": "/synthesize", "headers": {"X-Demo-Token": "test-secret-token"}}

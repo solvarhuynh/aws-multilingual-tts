@@ -2,7 +2,7 @@
 
 import time
 
-from tts_common import story_batch_store as batches, story_slots
+from tts_common import story_batch_store as batches
 from tts_common.story_store import StoryError
 from tts_common.story_projects import now
 

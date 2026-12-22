@@ -6,7 +6,7 @@ import os
 import unittest
 from unittest import mock
 
-from test_submit import FlowTestCase, submit, worker, Context
+from test_submit import FlowTestCase, worker, Context
 from providers.base import TransientProviderError
 
 
@@ -57,6 +57,15 @@ class AzurePreviewTest(FlowTestCase):
              mock.patch.object(self.lambda_client, 'invoke', return_value=response):
             status, body = self.preview()
         self.assertEqual((status, body['error']['code']), (503, 'TRANSLATION_REJECTED'))
+        self.assertTrue(response['Payload'].closed)
+        self.assertFalse(self.s3.objects)
+
+    def test_worker_function_error_is_unavailable_even_with_status_200(self):
+        response = {"StatusCode": 200, "FunctionError": "Unhandled", "Payload": io.BytesIO(b"PRIVATE")}
+        with mock.patch.dict(os.environ, {"TRANSLATOR_API_PARAMETER_NAME": "/test/translator"}), \
+             mock.patch.object(self.lambda_client, 'invoke', return_value=response):
+            status, body = self.preview()
+        self.assertEqual((status, body['error']['code']), (503, 'TRANSLATION_UNAVAILABLE'))
         self.assertTrue(response['Payload'].closed)
         self.assertFalse(self.s3.objects)
 

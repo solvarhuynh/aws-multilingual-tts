@@ -82,15 +82,16 @@ def _read(user_id, job_id):
         data = job_table.read(user_id, job_id)
         if data is not None:
             return StoredJob(data, str(data["version"]), in_table=True)
+    return _read_s3(key)
+
+
+def _read_s3(key):
     client = aws.s3()
     try:
         response = client.get_object(Bucket=config.JOBS_BUCKET, Key=key)
     except client.exceptions.NoSuchKey:
         return None
-    try:
-        return StoredJob(json.loads(response["Body"].read()), response["ETag"])
-    finally:
-        response["Body"].close()
+    return StoredJob(aws.read_json(response["Body"]), response["ETag"])
 
 
 def _s3_job_keys(user_id, max_pages):
@@ -303,22 +304,12 @@ def _idempotency_digest_key(user_id, digest):
 
 def get_idempotency(user_id, key):
     """Read one persistent mapping with its ETag; return None when absent."""
-    client = aws.s3()
-    try:
-        response = client.get_object(Bucket=config.JOBS_BUCKET, Key=_idempotency_key(user_id, key))
-    except client.exceptions.NoSuchKey:
-        return None
-    return StoredJob(json.loads(response["Body"].read()), response["ETag"])
+    return _read_s3(_idempotency_key(user_id, key))
 
 
 def get_idempotency_by_digest(user_id, digest):
     """Read a mapping found by S3 listing, preserving its ETag for reconciliation."""
-    client = aws.s3()
-    try:
-        response = client.get_object(Bucket=config.JOBS_BUCKET, Key=_idempotency_digest_key(user_id, digest))
-    except client.exceptions.NoSuchKey:
-        return None
-    return StoredJob(json.loads(response["Body"].read()), response["ETag"])
+    return _read_s3(_idempotency_digest_key(user_id, digest))
 
 
 def create_idempotency(user_id, key, fingerprint, job_id):
@@ -344,28 +335,20 @@ def create_idempotency(user_id, key, fingerprint, job_id):
 
 def update_idempotency(user_id, key, record, state):
     """Advance only the ETag version owned by this submit attempt."""
-    data = {**record.data, "dispatchState": state}
-    client = aws.s3()
-    try:
-        response = client.put_object(
-            Bucket=config.JOBS_BUCKET, Key=_idempotency_key(user_id, key),
-            Body=json.dumps(data).encode("utf-8"), ContentType="application/json",
-            ServerSideEncryption="AES256", IfMatch=record.etag,
-        )
-    except client.exceptions.ClientError as error:
-        if error.response["Error"]["Code"] in CONFLICT_CODES:
-            raise JobConflict from None
-        raise
-    return StoredJob(data, response["ETag"])
+    return _update_idempotency(_idempotency_key(user_id, key), record, state)
 
 
 def update_idempotency_by_digest(user_id, digest, record, state):
     """CAS repair of a listed mapping; never overwrite a newer submit state."""
+    return _update_idempotency(_idempotency_digest_key(user_id, digest), record, state)
+
+
+def _update_idempotency(key, record, state):
     data = {**record.data, "dispatchState": state}
     client = aws.s3()
     try:
         response = client.put_object(
-            Bucket=config.JOBS_BUCKET, Key=_idempotency_digest_key(user_id, digest),
+            Bucket=config.JOBS_BUCKET, Key=key,
             Body=json.dumps(data).encode("utf-8"), ContentType="application/json",
             ServerSideEncryption="AES256", IfMatch=record.etag,
         )
@@ -462,10 +445,7 @@ def reserve_chars(chars):
     for _ in range(MAX_USAGE_ATTEMPTS):
         try:
             response = client.get_object(Bucket=config.JOBS_BUCKET, Key=key)
-            try:
-                used = json.loads(response["Body"].read())["chars"]
-            finally:
-                response["Body"].close()
+            used = aws.read_json(response["Body"])["chars"]
             condition = {"IfMatch": response["ETag"]}
         except client.exceptions.NoSuchKey:
             used, condition = 0, {"IfNoneMatch": "*"}
@@ -495,8 +475,5 @@ def remaining_chars():
         response = client.get_object(Bucket=config.JOBS_BUCKET, Key=_usage_key())
     except client.exceptions.NoSuchKey:
         return config.DAILY_CHAR_LIMIT
-    try:
-        used = json.loads(response["Body"].read())["chars"]
-    finally:
-        response["Body"].close()
+    used = aws.read_json(response["Body"])["chars"]
     return max(0, config.DAILY_CHAR_LIMIT - used)

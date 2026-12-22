@@ -7,7 +7,7 @@ import {
 import { encodeBase64, decodeBase64, MicSignal, pcmToWav, replySamples } from '../../shared/live-pcm';
 import { LiveRecordings } from '../../shared/live-recordings';
 import { LiveSession, type LiveSessionState, type LiveSessionCallbacks } from '../../shared/live-session';
-import type { LiveAudio } from '../../shared/live-web-audio';
+import { createLiveWebAudio, type LiveAudio } from '../../shared/live-web-audio';
 
 test('Cài đặt Live: dữ liệu hỏng dùng mặc định, đổi ngôn ngữ tránh trùng nguồn và đích', () => {
   assert.deepEqual(checkedLivePreferences(null), DEFAULT_LIVE_PREFERENCES);
@@ -146,7 +146,6 @@ function sessionFixture() {
   const audioCalls: string[] = [];
   let mic: LiveSessionCallbacks | null = null;
   let interrupted = 0;
-  const sessions: LiveSession[] = [];
   const targets: string[] = [];
   const createAudio = (callbacks: LiveSessionCallbacks): LiveAudio => {
     mic = callbacks;
@@ -167,7 +166,6 @@ function sessionFixture() {
     onChange: (patch) => Object.assign(state, patch),
     onTargetLanguage: (lang) => targets.push(lang),
   });
-  sessions.push(session);
   return { session, state, audioCalls, FakeSocket, mic: () => mic!, targets, interrupted: () => interrupted };
 }
 
@@ -258,6 +256,92 @@ test('Phiên Live: Gemini làm mới phiên thì nối lại và gửi lời tho
   assert.deepEqual(message.history, [{ role: 'user', text: 'Câu một' }, { role: 'assistant', text: 'Sentence one' }]);
   second.message({ type: 'ready', mode: 'interpret', sourceLang: 'vi-VN', targetLang: 'en-US', voice: 'Erinome', remainingSeconds: 55 });
   assert.equal(state.phase, 'live');
+});
+
+test('Phiên Live: nối lại giữ trạng thái tắt micro và bỏ gói âm thanh từ phiên cũ', () => {
+  const { session, state, FakeSocket, mic, audioCalls } = sessionFixture();
+  const ready = { type: 'ready', mode: 'interpret', sourceLang: 'vi-VN', targetLang: 'en-US', voice: 'Erinome', remainingSeconds: 60 };
+  session.start();
+  const first = FakeSocket.instances[0];
+  first.open();
+  first.message(ready);
+  const previous = mic();
+  session.toggleMute();
+  first.message({ type: 'ended', reason: 'provider_restart' });
+  const second = FakeSocket.instances[1];
+  second.open();
+  second.message(ready);
+
+  const pcm = new Uint8Array([1, 0]);
+  const sentAudio = () => second.sentJson.filter(item => item.type === 'audio').length;
+  assert.equal(state.muted, true);
+  mic().microphone(pcm, 16000);
+  assert.equal(sentAudio(), 0);
+  assert.deepEqual(audioCalls.slice(-2), ['mute:true', 'start']);
+  session.toggleMute();
+  previous.microphone(pcm, 16000);
+  assert.equal(sentAudio(), 0);
+  mic().microphone(pcm, 16000);
+  assert.equal(sentAudio(), 1);
+  session.dispose();
+});
+
+test('Live web: thiếu AudioWorklet thì không xin quyền micro', async (t) => {
+  const getUserMedia = t.mock.fn(async () => ({ getTracks: () => [] }));
+  class AudioContext {
+    async resume() {}
+    async close() {}
+  }
+  for (const [name, value] of Object.entries({ AudioContext, navigator: { mediaDevices: { getUserMedia } }, isSecureContext: true })) {
+    const original = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { value, configurable: true });
+    t.after(() => {
+      if (original) Object.defineProperty(globalThis, name, original);
+      else Reflect.deleteProperty(globalThis, name);
+    });
+  }
+
+  const audio = createLiveWebAudio({ microphone() {}, level() {}, speaking() {}, issue() {} });
+  try {
+    await assert.rejects(audio.start());
+    assert.equal(getUserMedia.mock.callCount(), 0);
+  } finally {
+    audio.close();
+  }
+});
+
+test('Live web: khi khởi tạo âm thanh lỗi, micro cấp trước hoặc sau khi đóng đều được dừng', async (t) => {
+  let grant: () => void;
+  let stops = 0;
+  const mediaDevices = {
+    getUserMedia: () => new Promise(resolve => {
+      grant = () => resolve({ getTracks: () => [{ stop: () => stops++ }] });
+    }),
+  };
+  class AudioContext {
+    audioWorklet = { addModule: async () => {} };
+    async resume() { throw new Error('resume failed'); }
+    async close() {}
+  }
+  for (const [name, value] of Object.entries({ AudioContext, navigator: { mediaDevices }, isSecureContext: true })) {
+    const original = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { value, configurable: true });
+    t.after(() => {
+      if (original) Object.defineProperty(globalThis, name, original);
+      else Reflect.deleteProperty(globalThis, name);
+    });
+  }
+  for (const late of [false, true]) {
+    stops = 0;
+    const audio = createLiveWebAudio({ microphone() {}, level() {}, speaking() {}, issue() {} });
+    const starting = audio.start();
+    if (!late) grant!();
+    await assert.rejects(starting, /resume failed/);
+    audio.close();
+    if (late) grant!();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(stops, 1);
+  }
 });
 
 test('Phiên Live: lỗi provider báo rõ và dọn micro; microphone không gửi sau khi đóng', () => {

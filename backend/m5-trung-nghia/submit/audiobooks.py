@@ -6,7 +6,7 @@ import re
 from tts_common import story_chapters as chapters, story_content as content, story_projects as projects
 from tts_common.errors import error_response, json_response, log_json
 from tts_common.utils import valid_scope
-from tts_common.story_store import StoryError, new_id, page
+from tts_common.story_store import StoryError, page
 
 ROUTE = re.compile(r"^/audiobooks(?:/([a-f0-9]{32})(?:/chapters(?:/([a-f0-9]{32})(?:/(segments|source|uploads|commit))?)?)?)?$")
 

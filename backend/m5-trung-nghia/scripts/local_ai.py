@@ -17,6 +17,7 @@ sys.path.insert(0, str(MODULE / "submit"))
 
 import correction  # noqa: E402
 import translation  # noqa: E402
+from correction_diff import utf16_len  # noqa: E402
 
 
 LOCAL_ORIGIN = re.compile(r"^http://(?:127\.0\.0\.1|localhost):[0-9]{2,5}$")
@@ -85,7 +86,7 @@ class LocalAiHandler(BaseHTTPRequestHandler):
         text, lang = body.get("text"), body.get("lang")
         if not isinstance(lang, str) or lang not in {"vi-VN", "en-US", "ja-JP"}:
             raise ValueError("Invalid correction language")
-        if not isinstance(text, str) or not text.strip() or correction._utf16_len(text) > 2000:
+        if not isinstance(text, str) or not text.strip() or utf16_len(text) > 2000:
             raise ValueError("Invalid correction input")
         payload = {"status": "skipped", "language": lang, "hasTypos": False,
                    "originalText": text, "correctedText": text, "changes": []}

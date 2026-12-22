@@ -61,6 +61,7 @@ class ElevenLabsProvider(TTSProvider):
                 content_type = response.headers.get("Content-Type", "")
                 data = response.read(MAX_AUDIO_BYTES + 1)
         except urllib.error.HTTPError as error:
+            error.close()
             raise error_for_status(error.code) from None
         except (urllib.error.URLError, TimeoutError, OSError):
             raise TransientProviderError(

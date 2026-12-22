@@ -52,7 +52,7 @@ def reserve_analysis_call(limit, prefix="emotion-usage"):
     for _ in range(3):
         try:
             response = client.get_object(Bucket=config.JOBS_BUCKET, Key=key)
-            used = json.loads(response["Body"].read())["calls"]
+            used = aws.read_json(response["Body"])["calls"]
             condition = {"IfMatch": response["ETag"]}
         except client.exceptions.NoSuchKey:
             used, condition = 0, {"IfNoneMatch": "*"}
@@ -76,8 +76,5 @@ def remaining_gemini_calls(limit):
         response = client.get_object(Bucket=config.JOBS_BUCKET, Key=key)
     except client.exceptions.NoSuchKey:
         return limit
-    try:
-        used = json.loads(response["Body"].read())["calls"]
-    finally:
-        response["Body"].close()
+    used = aws.read_json(response["Body"])["calls"]
     return max(0, limit - used)

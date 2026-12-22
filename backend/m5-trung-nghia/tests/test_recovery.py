@@ -6,7 +6,6 @@ import json
 import sys
 import time
 import unittest
-from pathlib import Path
 from unittest import mock
 
 from test_submit import Context, FlowTestCase, ROOT, submit, worker

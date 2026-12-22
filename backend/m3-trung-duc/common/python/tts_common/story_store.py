@@ -55,10 +55,7 @@ def read(key):
         return None
     except client.exceptions.ClientError as error:
         raise _storage_error(error) from None
-    try:
-        return json.loads(response["Body"].read()), response["ETag"]
-    finally:
-        response["Body"].close()
+    return aws.read_json(response["Body"]), response["ETag"]
 
 
 def write(key, value, etag=None, create=False):

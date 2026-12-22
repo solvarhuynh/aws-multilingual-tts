@@ -14,7 +14,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[3]
 sys.path[:0] = [str(ROOT / "backend/m2-trung-khang/synthesize"), str(ROOT / "backend/m3-trung-duc/common/python")]
 from providers import get_provider, common  # noqa: E402
-from providers.azure import AzureSpeechProvider, error_for_status  # noqa: E402
+from providers.azure import AzureSpeechProvider  # noqa: E402
 from providers.base import PermanentProviderError, TransientProviderError  # noqa: E402
 from tts_common import voices  # noqa: E402
 
