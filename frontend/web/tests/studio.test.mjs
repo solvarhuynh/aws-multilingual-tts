@@ -250,16 +250,36 @@ test("Luồng tạo giọng và dữ liệu đến không đúng thứ tự", as
       assert.equal(submitted[3].text, 'c'.repeat(900));
       assert.equal(studio.text.length, 20900);
     });
-    await suite.test("dừng sau phần hiện tại và giữ các phần lặp là các bản thu riêng", async () => {
-      await mount('a'.repeat(20000) + 'tail');
-      api.synthesize = async input => { submitted.push(input); studio.stopBatch(); return recording(); };
-      await act(async () => { await studio.generateAll(); });
-      assert.equal(submitted.length, 1);
-      api.synthesize = async input => { submitted.push(input); return recording(); };
-      await act(async () => { await studio.generateAll(); });
-      assert.equal(submitted.length, 3);
-      assert.equal(submitted[0].text, submitted[1].text);
-      assert.equal(submitted[2].text, 'tail');
+    await suite.test("dừng batch ngay, bỏ phản hồi muộn và giữ kết quả các phần đã hoàn tất", async () => {
+      await mount('a'.repeat(20000) + 'tail', null, false);
+      let batch, next;
+      const requests = [];
+      api.synthesize = (input, context, signal) => {
+        requests.push({ input, context, signal });
+        if (requests.length === 1) return Promise.resolve(recording('previous'));
+        return new Promise(resolve => { requests.at(-1).resolve = resolve; });
+      };
+      await act(async () => { batch = studio.generateAll(); await settle(); });
+      assert.equal(studio.busy, true);
+      assert.equal(studio.batch.done, 1);
+      assert.equal(requests.length, 2);
+      assert.equal(requests[0].input.text, requests[1].input.text);
+      assert.notEqual(requests[0].context, requests[1].context);
+      await act(() => studio.stopGeneration());
+      assert.equal(requests[1].signal.aborted, true);
+      assert.equal(studio.busy, false);
+      assert.equal(studio.batch, null);
+      assert.match(notices.at(-1), /Lịch sử/);
+
+      await act(() => studio.setPartIndex(2));
+      await act(async () => { next = studio.generate(); await settle(); });
+      assert.equal(requests[2].input.text, 'tail');
+      await act(async () => { requests[1].resolve(recording('late')); await batch; });
+      assert.equal(studio.busy, true);
+      assert.equal(studio.currentAudio.jobId, 'previous');
+      assert.equal(requests.length, 3);
+      await act(async () => { requests[2].resolve(recording('current')); await next; });
+      assert.equal(studio.currentAudio.jobId, 'current');
     });
     await suite.test("sửa chính tả phần đã chọn giữ nguyên các phần khác", async () => {
       await mount('a'.repeat(10000) + 'toi muon nghe');

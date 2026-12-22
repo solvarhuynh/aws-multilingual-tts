@@ -706,8 +706,7 @@ export default function App({ visible = true }: { visible?: boolean }) {
                         {studio.parts.map((part, index) => <option value={index} key={index}>Phần {index + 1}/{studio.parts.length} · {formatNumber(part.length)} ký tự</option>)}
                       </select></label>
                       <Button type="button" disabled={studio.busy || studio.readingFile} onClick={() => void studio.generateAll()}>{page === 'translation' ? 'Duyệt phần kế tiếp' : 'Tạo các phần còn lại'}</Button>
-                      {studio.batch && <><span role="status">Đã xong {studio.batch.done}/{studio.batch.total} phần</span>
-                        <Button type="button" onClick={studio.stopBatch}>Dừng sau phần hiện tại</Button></>}
+                      {studio.batch && <span role="status">Đã xong {studio.batch.done}/{studio.batch.total} phần</span>}
                       <details><summary>Xem phần {studio.partIndex + 1} sẽ được đọc</summary><p className="part-preview">{studio.parts[studio.partIndex]}</p></details>
                     </div>}
                     <label className="sr-only" htmlFor="editor">
@@ -809,18 +808,18 @@ export default function App({ visible = true }: { visible?: boolean }) {
                           <Icon name="trash" size={15} />
                         </Button>
                         <Button
-                          type="submit"
+                          type={studio.busy ? 'button' : 'submit'}
                           className="primary-button"
+                          onClick={studio.busy ? studio.stopGeneration : undefined}
                           disabled={
-                            studio.busy ||
-                            studio.readingFile ||
+                            !studio.busy && (studio.readingFile ||
                             studio.loadingVoices || !!studio.voiceError || !studio.voice ||
-                            (page === "translation" && !studio.text.trim())
+                            (page === "translation" && !studio.text.trim()))
                           }
                         >
-                          {studio.busy ? <Spinner /> : <Icon name="wave" size={17} />}
+                          {!studio.busy && <Icon name="wave" size={17} />}
                           {studio.busy
-                            ? "Đang tạo âm thanh…"
+                            ? "Dừng"
                             : page === "translation" ? "Xem bản dịch trước khi tạo giọng"
                             : studio.parts.length > 1 ? `Tạo phần ${studio.partIndex + 1}` : "Tạo giọng đọc"}
                         </Button>

@@ -144,6 +144,30 @@ test("Ứng dụng: điều hướng, sidebar, loading và modal", async (suite)
       }
       await click(env.mount.querySelector('[aria-label="Hướng dẫn"]'));
     });
+    await suite.test('nút Tạo giọng đọc chuyển thành Dừng, dừng xong có thể thao tác ngay', async () => {
+      await click(env.mount.querySelector('.sidebar a[href="#studio"]'));
+      const button = env.mount.querySelector('.composer .primary-button');
+      const editor = env.mount.querySelector('.composer textarea');
+      const originalSynthesize = api.synthesize;
+      let release, signal;
+      api.synthesize = (_input, _context, requestSignal) => new Promise(resolve => { release = resolve; signal = requestSignal; });
+      try {
+        await type(editor, 'Nội dung cần giữ khi dừng.');
+        await click(button);
+        assert.equal(button.textContent.trim(), 'Dừng');
+        assert.equal(button.disabled, false);
+        assert.equal(button.type, 'button');
+        await click(button);
+        assert.equal(signal.aborted, true);
+        assert.equal(button.textContent.trim(), 'Tạo giọng đọc');
+        assert.equal(editor.readOnly, false);
+        assert.equal(editor.value, 'Nội dung cần giữ khi dừng.');
+        await act(async () => { release(recording('late')); await settle(); });
+        assert.equal(button.textContent.trim(), 'Tạo giọng đọc');
+      } finally {
+        api.synthesize = originalSynthesize;
+      }
+    });
     await suite.test("đợi Speech không hiện 0% giả; lỗi polling dừng trạng thái bận và giữ nội dung", async () => {
       await click(env.mount.querySelector('.sidebar a[href="#studio"]'));
       const originalCorrect = api.correct, originalSynthesize = api.synthesize, originalJob = api.job;

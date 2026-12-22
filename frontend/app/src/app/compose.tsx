@@ -95,7 +95,8 @@ function ComposeBody({ keyboard }: { keyboard: { visible: boolean; height: numbe
   const [review, setReview] = useState<Correction | null>(null);
   const [translationReview, setTranslationReview] = useState<{ source: string; translated: string; input: Input; document: string; index: number; approvalKey: string } | null>(null);
   const [batchProgress, setBatchProgress] = useState('');
-  const stopBatch = useRef(false);
+  const generation = useRef<AbortController | null>(null);
+  const sent = useRef(false);
   const previews = studio.translationPreviews;
   const approved = studio.translationApproved;
   const token = useRef(0);
@@ -132,12 +133,13 @@ function ComposeBody({ keyboard }: { keyboard: { visible: boolean; height: numbe
     }, 320);
     return () => { active = false; clearTimeout(timer); };
   }, [draft, autoLanguage, languages, lang, selectVoice, setTranslationLang, mode]);
-  useEffect(() => () => { token.current++; correctionWait.current?.abort(); importRevision.current++; if (pdfTimer.current) clearTimeout(pdfTimer.current); }, []);
-  const readyLanguage = async (): Promise<string | null> => {
+  useEffect(() => () => { token.current++; generation.current?.abort(); correctionWait.current?.abort(); importRevision.current++; if (pdfTimer.current) clearTimeout(pdfTimer.current); }, []);
+  const readyLanguage = async (id: number): Promise<string | null> => {
     if (!autoLanguage) return lang;
     let found: LanguageDetection;
     try { found = await detectLanguage(draft); }
-    catch { setError('Chưa tải được bộ nhận diện. Hãy chọn ngôn ngữ thủ công.'); return null; }
+    catch { if (id === token.current) setError('Chưa tải được bộ nhận diện. Hãy chọn ngôn ngữ thủ công.'); return null; }
+    if (id !== token.current) return null;
     setDetectedDraft(draft);
     setLanguageDetection(found);
     if (found.status !== 'detected' || !found.language) {
@@ -160,9 +162,47 @@ function ComposeBody({ keyboard }: { keyboard: { visible: boolean; height: numbe
   const expression = { ...(style === 'neutral' ? {} : { style, ...(styleIntensity !== 1 ? { styleIntensity } : {}) }), ...synthesisProvider(voiceLanguage?.provider) };
   const previewKey = (index: number, source: string, sourceLang = lang) => JSON.stringify([index, source, sourceLang, target]);
   const approvalKey = (index: number, source: string, sourceLang = lang) => JSON.stringify([previewKey(index, source, sourceLang), selectedTargetVoice, speed, expression, voiceClone]);
-  const finish = () => { locked.current = false; submitting.current = false; setBusy(false); setChecking(false); setStage(''); };
+  const finish = () => {
+    generation.current = null;
+    locked.current = false; submitting.current = false;
+    setBusy(false); setChecking(false); setStage(''); setBatchProgress('');
+  };
+  const stopGeneration = () => {
+    if (!locked.current && !languageLock.current) return;
+    token.current++;
+    languageLock.current = false;
+    generation.current?.abort();
+    correctionWait.current?.abort();
+    correctionWait.current = null;
+    pendingInput.current = null;
+    setReview(null); setTranslationReview(null);
+    finish();
+    setNotice(sent.current ? 'Đã dừng chờ. Yêu cầu đã gửi có thể hoàn tất. Xem trong Bản thu.' : 'Đã dừng.');
+  };
+  const prepareLanguage = async () => {
+    const id = ++token.current;
+    languageLock.current = true;
+    sent.current = false;
+    setBusy(true); setError(''); setStage('Đang chuẩn bị…');
+    try {
+      const source = await readyLanguage(id);
+      return id === token.current ? source : null;
+    } finally {
+      if (id === token.current) {
+        languageLock.current = false;
+        setBusy(false); setStage('');
+      }
+    }
+  };
+  const beginGeneration = () => {
+    generation.current = new AbortController();
+    locked.current = true; sent.current = false;
+    setBusy(true); setError(''); Keyboard.dismiss(); stop();
+    return ++token.current;
+  };
   const submit = async (input: Input, id: number, batchMode = false, index = selectedPart) => {
-    if (submitting.current) return;
+    const signal = generation.current?.signal;
+    if (!signal || signal.aborted || id !== token.current || submitting.current) return;
     const submitStartedAt = ttsNow();
     submitting.current = true;
     try {
@@ -173,7 +213,9 @@ function ComposeBody({ keyboard }: { keyboard: { visible: boolean; height: numbe
         record = deviceRecording(input);
       } else {
         const submitStarted = ttsNow();
-        let job = await api.synthesize(input, `part-${index}`);
+        sent.current = true;
+        let job = await api.synthesize(input, `part-${index}`, signal);
+        if (id !== token.current) return;
         ttsTiming('submit_api', submitStarted, voiceLanguage?.provider ?? '', job.status);
         const acceptedAt = ttsNow();
         let processingSeen = job.status === 'PROCESSING';
@@ -185,7 +227,8 @@ function ComposeBody({ keyboard }: { keyboard: { visible: boolean; height: numbe
           if (ttsNow() > deadline) throw new Error('Bản thu vẫn đang xử lý. Hãy mở Bản thu để kiểm tra sau.');
           await new Promise(resolve => setTimeout(resolve, Math.min(3000, Math.round(800 * 1.5 ** attempt++))));
           if (id !== token.current) return;
-          job = await api.job(job.jobId);
+          job = await api.job(job.jobId, signal);
+          if (id !== token.current) return;
           if (!processingSeen && job.status === 'PROCESSING') {
             processingSeen = true;
             ttsTiming('pending_to_processing_seen', acceptedAt, voiceLanguage?.provider ?? '', job.status);
@@ -194,7 +237,8 @@ function ComposeBody({ keyboard }: { keyboard: { visible: boolean; height: numbe
         ttsTiming('submit_to_terminal_seen', acceptedAt, voiceLanguage?.provider ?? '', job.status);
         if (job.status === 'FAILED') throw new Error(typeof job.error === 'string' ? job.error : job.error?.message || 'Chưa tạo được bản thu.');
         if (!job.audioUrl) throw new Error('Bản thu chưa có link nghe. Hãy mở Bản thu để kiểm tra lại.');
-        if (input.translateTo && !job.translated) job = await api.job(job.jobId);
+        if (input.translateTo && !job.translated) job = await api.job(job.jobId, signal);
+        if (id !== token.current) return;
         if (input.translateTo && (!job.translated || !job.text)) throw new Error('Chưa có bản dịch hợp lệ. Hãy kiểm tra lại trong Bản thu.');
         if (job.audioUrl) markTtsDone(job.jobId, voiceLanguage?.provider ?? '');
         record = { ...input, ...job, lang: input.translateTo ?? input.lang, text: job.translated && job.text ? job.text : input.text, charCount: (job.translated && job.text ? job.text : input.text).length, createdAt: new Date().toISOString() };
@@ -220,7 +264,7 @@ function ComposeBody({ keyboard }: { keyboard: { visible: boolean; height: numbe
       let correction: Correction | null = null;
       try { correction = await waiting.result; }
       catch { if (id === token.current) setNotice(correctionFailureNotice()); }
-      finally { correctionWait.current = null; if (id === token.current) setChecking(false); ttsTiming('correction_api', correctionStarted, voiceLanguage?.provider ?? '', correction?.status ?? 'SKIPPED'); }
+      finally { if (correctionWait.current === waiting) correctionWait.current = null; if (id === token.current) setChecking(false); ttsTiming('correction_api', correctionStarted, voiceLanguage?.provider ?? '', correction?.status ?? 'SKIPPED'); }
       if (id !== token.current) return;
       if (draftRef.current !== draft) { finish(); return; }
       if (waiting.timedOut) setNotice(correctionFailureNotice('GEMINI_TIMEOUT'));
@@ -237,8 +281,12 @@ function ComposeBody({ keyboard }: { keyboard: { visible: boolean; height: numbe
       const key = previewKey(index, input.text, sourceLang);
       try {
         let translated = previews.current.get(key);
-        if (!translated) { translated = (await api.previewTranslation(input.text, sourceLang, target)).translatedText; previews.current.set(key, translated); }
-        if (id !== token.current || draftRef.current !== draft) { finish(); return; }
+        if (!translated) {
+          translated = (await api.previewTranslation(input.text, sourceLang, target, generation.current?.signal)).translatedText;
+          if (id !== token.current) return;
+          previews.current.set(key, translated);
+        }
+        if (draftRef.current !== draft) { finish(); return; }
         translationDecisionLock.current = false;
         const approval = approvalKey(index, splitDocument(draft, partLimit)[index], sourceLang);
         setTranslationReview({ source: input.text, translated: approved.current.get(approval)?.text ?? translated,
@@ -256,9 +304,7 @@ function ComposeBody({ keyboard }: { keyboard: { visible: boolean; height: numbe
     const currentDraft = draft;
     const currentChoice = languageChoiceRevision.current;
     const currentProvider = provider;
-    languageLock.current = true;
-    let sourceLang: string | null;
-    try { sourceLang = await readyLanguage(); } finally { languageLock.current = false; }
+    const sourceLang = await prepareLanguage();
     if (!sourceLang || draftRef.current !== currentDraft || currentChoice !== languageChoiceRevision.current || currentProvider !== providerRef.current) return;
     if (mode === 'translation' && sourceLang === target) { setError('Hãy chọn ngôn ngữ đích khác với ngôn ngữ gốc.'); return; }
     if (mode === 'translation' && languages.find(item => item.lang === target)?.translationEnabled === false) {
@@ -276,8 +322,7 @@ function ComposeBody({ keyboard }: { keyboard: { visible: boolean; height: numbe
     const invalid = validate(input);
     if (invalid) { setError(invalid); return; }
     ttsTiming('frontend_preprocessing', preprocessingStarted, voiceLanguage?.provider ?? '', 'READY');
-    locked.current = true; setBusy(true); setError(''); Keyboard.dismiss(); stop();
-    const id = ++token.current;
+    const id = beginGeneration();
     await checkAndSubmit(input, id, index);
   };
   const generateAll = async () => {
@@ -287,9 +332,7 @@ function ComposeBody({ keyboard }: { keyboard: { visible: boolean; height: numbe
     const currentDraft = draft;
     const currentChoice = languageChoiceRevision.current;
     const currentProvider = provider;
-    languageLock.current = true;
-    let sourceLang: string | null;
-    try { sourceLang = await readyLanguage(); } finally { languageLock.current = false; }
+    const sourceLang = await prepareLanguage();
     if (!sourceLang || draftRef.current !== currentDraft || currentChoice !== languageChoiceRevision.current || currentProvider !== providerRef.current) return;
     const activeLanguage = languages.find(item => item.lang === (mode === 'translation' ? target : sourceLang));
     if (mode === 'translation' && activeLanguage?.provider === 'vieneu') { setError('VieNeu hiện chỉ tạo giọng tiếng Việt trực tiếp; hãy chọn Azure hoặc Gemini cho Dịch và đọc.'); return; }
@@ -302,19 +345,18 @@ function ComposeBody({ keyboard }: { keyboard: { visible: boolean; height: numbe
       const inputs = activeParts.map((text, index) => ({ index, input: { text, lang: sourceLang, voice: activeVoice, speed, translateTo: null, ...activeExpression, ...activeClone } })).filter(({ input }) => input.text.trim());
       const invalid = inputs.map(({ input }) => validate(input)).find(Boolean);
       if (invalid) { setError(invalid); return; }
-      locked.current = true; stopBatch.current = false; setBusy(true); setError(''); Keyboard.dismiss(); stop();
-      const id = ++token.current;
+      const id = beginGeneration();
       let done = inputs.filter(({ index, input }) => completed.current.has(JSON.stringify([index, input]))).length;
       try {
         for (const { index, input } of inputs) {
-          if (id !== token.current || stopBatch.current) break;
+          if (id !== token.current) break;
           if (completed.current.has(JSON.stringify([index, input]))) continue;
           setBatchProgress(`Đã xong ${done}/${inputs.length} phần`);
           if (!await submit(input, id, true, index)) break;
           done++;
         }
         if (id === token.current) setNotice(`Đã tạo ${done}/${inputs.length} phần. Xem trong Bản thu.`);
-      } finally { if (id === token.current) { finish(); setBatchProgress(''); } }
+      } finally { if (id === token.current) finish(); }
       return;
     }
     const next = activeParts.findIndex((part, index) => {
@@ -499,11 +541,11 @@ function ComposeBody({ keyboard }: { keyboard: { visible: boolean; height: numbe
             onPress={() => correctionWait.current?.skip()} style={{ minHeight: 44, justifyContent: 'center' }}>
             <Label size={13} style={{ color: colors.blue }}>Bỏ qua kiểm tra</Label>
           </Pressable>}</View>}
-        {!!batchProgress && <View style={styles.progress}><Label size={13} muted>{batchProgress}</Label>
-          <Action onPress={() => { stopBatch.current = true; }}>Dừng sau phần này</Action></View>}
+        {!!batchProgress && <View style={styles.progress}><Label size={13} muted>{batchProgress}</Label></View>}
         <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}><Glass interactive style={{ borderRadius: 30 }}><Pressable accessibilityRole="button" accessibilityLabel="Cài đặt giọng đọc" disabled={busy || importing}
           onPress={() => { Keyboard.dismiss(); setSheet('settings'); }} style={{ width: keyboard.visible ? 48 : 56, height: keyboard.visible ? 48 : 56, justifyContent: 'center', alignItems: 'center' }}><Icon name="settings" /></Pressable></Glass>
-          <Action primary style={{ flex: 1 }} disabled={busy || importing || loadingVoices || !availableVoice || !draft.trim()} icon="wave" onPress={() => void generate()}>{busy ? 'Đang xử lý…' : mode === 'translation' ? 'Xem bản dịch' : parts.length > 1 ? `Tạo phần ${selectedPart + 1}` : 'Tạo giọng đọc'}</Action>
+          <Action primary style={{ flex: 1 }} disabled={!busy && (importing || loadingVoices || !availableVoice || !draft.trim())}
+            icon={busy ? 'stop' : 'wave'} onPress={busy ? stopGeneration : () => void generate()}>{busy ? 'Dừng' : mode === 'translation' ? 'Xem bản dịch' : parts.length > 1 ? `Tạo phần ${selectedPart + 1}` : 'Tạo giọng đọc'}</Action>
         </View>
       </View>
     </KeyboardArea>

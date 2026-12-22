@@ -129,7 +129,7 @@ export async function request<T>(path: string, init?: RequestInit, timeout = 450
     }
     return body as T;
   } catch (error) {
-    if (init?.signal?.aborted) throw new ApiError('Đã hủy đọc tài liệu.', 'CANCELLED');
+    if (init?.signal?.aborted) throw new ApiError('Đã dừng yêu cầu.', 'CANCELLED');
     if (error instanceof ApiError) throw error;
     if (error instanceof DOMException && error.name === "AbortError")
       throw new ApiError("Kết nối mất quá nhiều thời gian. Vui lòng thử lại.", "TIMEOUT");
@@ -175,10 +175,10 @@ export const api = {
       throw new ApiError("Bản dịch trả về không hợp lệ.", "INVALID_RESPONSE");
     return result;
   },
-  async previewTranslation(text: string, sourceLang: string, targetLang: string): Promise<Translation> {
+  async previewTranslation(text: string, sourceLang: string, targetLang: string, signal?: AbortSignal): Promise<Translation> {
     if (DEMO) throw new ApiError("Cần kết nối backend để dùng Azure Translator.", "TRANSLATION_NOT_CONFIGURED");
     const result = await request<Translation>("/text/preview-translation", {
-      method: "POST", body: JSON.stringify({ text, sourceLang, targetLang }),
+      method: "POST", body: JSON.stringify({ text, sourceLang, targetLang }), signal,
     });
     if (!result || result.sourceLang !== sourceLang || result.targetLang !== targetLang ||
       typeof result.translatedText !== "string" || !result.translatedText.trim() || result.translatedText.length > MAX_CHARS)
@@ -234,13 +234,14 @@ export const api = {
     const result = await request<{ deleted: boolean }>(`/voice-profiles/${encodeURIComponent(id)}`, { method: 'DELETE' });
     if (result?.deleted !== true) throw new ApiError('Máy chủ chưa xác nhận xóa hồ sơ giọng.', 'INVALID_RESPONSE');
   },
-  async synthesize(input: SynthesizeInput, context = ''): Promise<Job> {
+  async synthesize(input: SynthesizeInput, context = '', signal?: AbortSignal): Promise<Job> {
     if (!DEMO) {
       const digest = await bodyHash(JSON.stringify([API_BASE, getDemoToken(), context, input]));
       if (!digest) throw new ApiError('Cần HTTPS để gửi yêu cầu an toàn.', 'HASH_UNAVAILABLE');
+      if (signal?.aborted) throw new ApiError('Đã dừng yêu cầu.', 'CANCELLED');
       const key = await submissions.reserve(digest);
       try {
-        const result = checkedJob(await request('/synthesize', { method: 'POST', body: JSON.stringify(input), headers: { 'Idempotency-Key': key } }));
+        const result = checkedJob(await request('/synthesize', { method: 'POST', body: JSON.stringify(input), headers: { 'Idempotency-Key': key }, signal }));
         await submissions.accepted(digest, result.jobId);
         if (result.status === 'DONE' || result.status === 'FAILED') await submissions.finish(result.jobId);
         return result;
@@ -256,11 +257,12 @@ export const api = {
       );
     const jobId = `${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
     pending.set(jobId, { input, started: Date.now() });
+    signal?.addEventListener('abort', () => { pending.delete(jobId); }, { once: true });
     return { jobId, status: "PENDING", audioUrl: null, cached: false };
   },
-  async job(jobId: string): Promise<Job> {
+  async job(jobId: string, signal?: AbortSignal): Promise<Job> {
     if (!DEMO) {
-      const job = checkedJob(await request(`/jobs/${encodeURIComponent(jobId)}`));
+      const job = checkedJob(await request(`/jobs/${encodeURIComponent(jobId)}`, { signal }));
       if (job.status === 'DONE' || job.status === 'FAILED') await submissions.finish(job.jobId);
       return job;
     }

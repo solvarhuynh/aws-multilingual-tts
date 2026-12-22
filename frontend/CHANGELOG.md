@@ -1,5 +1,10 @@
 # CHANGELOG — M4
 
+## Dừng chờ trong màn tạo giọng
+
+- Nút chính trên web/app chuyển thành **Dừng** khi xử lý. Dừng ngắt yêu cầu đang chờ, bỏ phản hồi muộn, giữ nội dung và các phần đã xong, đồng thời dừng gửi các phần còn lại. Tác vụ máy chủ đã nhận có thể xuất hiện trong lịch sử.
+- Web `test:ui` đạt 170 ca, gồm kiểm nút Dừng và phản hồi batch đến muộn. App đạt 140 ca, typecheck và lint. Production build gồm bản web desktop và Expo web đạt. Chưa nghiệm thu trên CloudFront hoặc thiết bị native.
+
 ## Rà soát Live web cục bộ
 
 - Kiểm tra AudioWorklet trước khi xin quyền micro. Ca hồi quy xác nhận bản cleanup gọi `getUserMedia()` một lần khi thiếu AudioWorklet, còn bản sửa không gọi.

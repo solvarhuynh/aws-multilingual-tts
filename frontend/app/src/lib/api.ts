@@ -33,7 +33,7 @@ export async function request<T>(path: string, init?: RequestInit, timeout = 450
     if (!response.ok) throw new ApiError(body?.error?.message || `Không hoàn tất được yêu cầu (${response.status}).`, body?.error?.code ?? 'INTERNAL');
     return body as T;
   } catch (error) {
-    if (init?.signal?.aborted) throw new Error('Đã hủy đọc tài liệu.');
+    if (init?.signal?.aborted) throw new Error('Đã dừng yêu cầu.');
     if (controller.signal.aborted) throw new Error('Kết nối quá lâu. Bạn hãy thử lại.');
     if (error instanceof TypeError) throw new Error('Không kết nối được máy chủ. Hãy kiểm tra mạng.');
     throw error;
@@ -95,20 +95,20 @@ export const api = {
       throw new ApiError('Bản dịch trả về không hợp lệ.', 'INVALID_RESPONSE');
     return result;
   },
-  async previewTranslation(text: string, sourceLang: string, targetLang: string) {
+  async previewTranslation(text: string, sourceLang: string, targetLang: string, signal?: AbortSignal) {
     if (DEMO) throw new ApiError('Cần kết nối backend để dùng Azure Translator.', 'TRANSLATION_NOT_CONFIGURED');
     const result = await request<{ sourceLang: string; targetLang: string; translatedText: string }>(
-      '/text/preview-translation', { method: 'POST', body: JSON.stringify({ text, sourceLang, targetLang }) });
+      '/text/preview-translation', { method: 'POST', body: JSON.stringify({ text, sourceLang, targetLang }), signal });
     if (!result || result.sourceLang !== sourceLang || result.targetLang !== targetLang ||
         typeof result.translatedText !== 'string' || !result.translatedText.trim() || result.translatedText.length > MAX_CHARS)
       throw new ApiError('Bản dịch Azure trả về không hợp lệ.', 'INVALID_RESPONSE');
     return result;
   },
-  async synthesize(input: Input, context = '') {
+  async synthesize(input: Input, context = '', signal?: AbortSignal) {
     const digest = sha256Hex(JSON.stringify([API_BASE, demoToken, context, input]));
     const key = await submissions.reserve(digest);
     try {
-      const result = checkedJob(await request<Job>('/synthesize', { method: 'POST', body: JSON.stringify(input), headers: { 'Idempotency-Key': key } }));
+      const result = checkedJob(await request<Job>('/synthesize', { method: 'POST', body: JSON.stringify(input), headers: { 'Idempotency-Key': key }, signal }));
       await submissions.accepted(digest, result.jobId);
       if (result.status === 'DONE' || result.status === 'FAILED') await submissions.finish(result.jobId);
       return result;
@@ -117,8 +117,8 @@ export const api = {
       throw error;
     }
   },
-  async job(id: string) {
-    const job = checkedJob(await request<Job>(`/jobs/${encodeURIComponent(id)}`));
+  async job(id: string, signal?: AbortSignal) {
+    const job = checkedJob(await request<Job>(`/jobs/${encodeURIComponent(id)}`, { signal }));
     if (job.status === 'DONE' || job.status === 'FAILED') await submissions.finish(job.jobId);
     return job;
   },

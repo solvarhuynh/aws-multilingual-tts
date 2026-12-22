@@ -286,15 +286,12 @@ export function useEditor(
   const [partIndex, setPartIndex] = useState(0);
   const selectedPart = Math.min(partIndex, Math.max(0, parts.length - 1));
   const [batch, setBatch] = useState<{ done: number; total: number } | null>(null);
-  const batchLock = useRef(false);
-  const stopBatch = useRef(false);
   const [fileName, setFileName] = useState("");
   const [error, setError] = useState("");
   const [job, setJob] = useState<Job | null>(null);
   const [translationResult, setTranslationResult] = useState<{ jobId: string } | null>(null);
   const mounted = useRef(true);
-  const submitLock = useRef(false);
-  const languageLock = useRef(false);
+  const generation = useRef<{ controller: AbortController; sent: boolean } | null>(null);
   const fileLock = useRef(false);
   const editorRef = useRef<HTMLTextAreaElement>(null);
   const completionKey = (index: number, input: SynthesizeInput) => JSON.stringify([draftKey, index, input]);
@@ -305,7 +302,8 @@ export function useEditor(
     mounted.current = true;
     return () => {
       mounted.current = false;
-      stopBatch.current = true;
+      generation.current?.controller.abort();
+      generation.current = null;
       importController.current?.abort();
       correctionWait.current?.abort();
     };
@@ -384,17 +382,47 @@ export function useEditor(
       JSON.stringify(pending.voiceClone) !== JSON.stringify(language?.provider === 'vieneu' ? voiceClone : undefined) || current?.partLimit !== partLimit)) cancelReview();
   }, [text, lang, voice, speed, style, styleIntensity, translateTo, partLimit, expression.provider, voiceClone]);
 
-  async function generate() {
+  async function withGeneration(action: (run: NonNullable<typeof generation.current>) => Promise<unknown>) {
+    if (generation.current || fileLock.current || documentReview) return;
+    const run = { controller: new AbortController(), sent: false };
+    generation.current = run;
+    setBusy(true);
+    setError('');
+    setJob(null);
+    try { await action(run); }
+    finally {
+      if (generation.current === run) {
+        generation.current = null;
+        setBusy(false);
+        setChecking(false);
+        setBatch(null);
+      }
+    }
+  }
+
+  function stopGeneration() {
+    const run = generation.current;
+    if (!run) return;
+    generation.current = null;
+    run.controller.abort();
+    correctionWait.current?.abort();
+    correctionWait.current = null;
+    setBusy(false);
+    setChecking(false);
+    setBatch(null);
+    setJob(null);
+    notify(run.sent ? 'Đã dừng chờ. Bản thu đã gửi có thể xuất hiện trong Lịch sử.' : 'Đã dừng.');
+  }
+
+  const generate = () => withGeneration(async run => {
+    const signal = run.controller.signal;
     const preprocessingStarted = performance.now();
     if (language?.available === false) { setError('Nguồn giọng này chưa được bật trên máy chủ.'); return; }
-    if (documentReview) return;
-    if (submitLock.current || languageLock.current || fileLock.current || reviewRef.current || batchLock.current) return;
+    if (reviewRef.current) return;
     try { checkedDocument(text); } catch (reason) { setError((reason as Error).message); return; }
     const beforeDetection = revision.current;
-    languageLock.current = true;
-    let sourceLang: string | null;
-    try { sourceLang = await readyLanguage(); } finally { languageLock.current = false; }
-    if (!sourceLang || beforeDetection !== revision.current || languagesRef.current !== languages) return;
+    const sourceLang = await readyLanguage(signal);
+    if (signal.aborted || !sourceLang || beforeDetection !== revision.current || languagesRef.current !== languages) return;
     const activeLanguage = languages.find(item => item.lang === (translateTo || sourceLang));
     if (translateTo && activeLanguage?.provider === 'vieneu') { setError('VieNeu hiện chỉ tạo giọng tiếng Việt trực tiếp; hãy chọn Azure hoặc Gemini cho Dịch và đọc.'); return; }
     const activeVoice = activeLanguage === language ? voice : activeLanguage?.voices[0]?.id ?? '';
@@ -419,31 +447,32 @@ export function useEditor(
     const cloneOptions = activeLanguage?.provider === 'vieneu' ? { voiceProfileId: activeVoice, voiceClone } : {};
     const input = { text: part, lang: sourceLang, voice: activeVoice, speed, translateTo, ...activeExpression, ...cloneOptions };
     ttsTiming('frontend_preprocessing', preprocessingStarted, language?.provider ?? '', 'READY');
-    return runSynthesis(input, !!translateTo || checkSpelling);
-  }
+    return runSynthesis(run, input, !!translateTo || checkSpelling);
+  });
 
-  async function previewPart(source: SynthesizeInput, index: number) {
+  async function previewPart(source: SynthesizeInput, index: number, signal: AbortSignal) {
     const currentRevision = revision.current;
     const key = previewKey(index, source.text, source.lang);
     try {
       let translated = previews.current.get(key);
       if (!translated) {
-        translated = (await api.previewTranslation(source.text, source.lang, translateTo!)).translatedText;
+        translated = (await api.previewTranslation(source.text, source.lang, translateTo!, signal)).translatedText;
+        if (signal.aborted) return;
         previews.current.set(key, translated);
       }
-      if (!mounted.current || currentRevision !== revision.current) return;
+      if (signal.aborted || !mounted.current || currentRevision !== revision.current) return;
       const input = { ...source, text: translated, lang: translateTo!, translateTo: null };
       const approval = approvalKey(index, splitDocument(text, partLimit)[index], source.lang);
       const correction: TextCorrection = { status: 'checked', language: translateTo!, hasTypos: false,
         originalText: source.text, correctedText: approved.current.get(approval)?.text ?? translated, changes: [] };
       const pending = { input, correction, documentText: text, partIndex: index, partLimit, translation: true, sourceLang: source.lang, approvalKey: approval };
       reviewRef.current = pending; setReview(pending);
-    } catch (reason) { if (mounted.current && currentRevision === revision.current) setError((reason as Error).message); }
+    } catch (reason) { if (!signal.aborted && mounted.current && currentRevision === revision.current) setError((reason as Error).message); }
   }
 
   async function resolveReview(selected: string) {
     const pending = reviewRef.current;
-    if (!pending || submitLock.current) return;
+    if (!pending || generation.current || fileLock.current) return;
     const invalid = validateInput(selected, pending.input.speed);
     if (invalid) { setError(invalid); return; }
     cancelReview();
@@ -458,13 +487,11 @@ export function useEditor(
       try { updateText(checkedDocument(next.join(''))); }
       catch (reason) { reviewRef.current = pending; setReview(pending); setError((reason as Error).message); return; }
     }
-    return runSynthesis({ ...pending.input, text: selected }, false, pending.partIndex, pending.approvalKey);
+    return withGeneration(run => runSynthesis(run, { ...pending.input, text: selected }, false, pending.partIndex, pending.approvalKey));
   }
 
-  async function runSynthesis(input: SynthesizeInput, check: boolean, index = selectedPart, approvalKey?: string) {
-    if (submitLock.current || fileLock.current) return;
-    submitLock.current = true;
-    setBusy(true);
+  async function runSynthesis(run: NonNullable<typeof generation.current>, input: SynthesizeInput, check: boolean, index = selectedPart, approvalKey?: string) {
+    const signal = run.controller.signal;
     const correctionKey = JSON.stringify([input.lang, input.text]);
     const shouldCheck = check && !checkedTexts.current.has(correctionKey);
     setChecking(shouldCheck);
@@ -482,10 +509,10 @@ export function useEditor(
         try { correction = await waiting.result; }
         catch { correctionMessage = correctionFailureNotice(); }
         finally {
-          correctionWait.current = null;
+          if (correctionWait.current === waiting) correctionWait.current = null;
           ttsTiming('correction_api', correctionStarted, language?.provider ?? '', correction?.status ?? 'SKIPPED');
         }
-        if (!mounted.current || currentRevision !== revision.current) return;
+        if (signal.aborted || !mounted.current || currentRevision !== revision.current) return;
         setChecking(false);
         if (waiting.timedOut) correctionMessage = correctionFailureNotice('GEMINI_TIMEOUT');
         if (correction?.status === 'skipped') correctionMessage = correctionFailureNotice(correction.reason);
@@ -501,22 +528,23 @@ export function useEditor(
       }
       if (input.translateTo) {
         if (correctionMessage) notify(correctionMessage);
-        await previewPart(input, index);
+        await previewPart(input, index, signal);
         return;
       }
       const submitStarted = performance.now();
-      let result = await api.synthesize(input, `part-${index}`);
+      run.sent = !DEMO;
+      let result = await api.synthesize(input, `part-${index}`, signal);
       ttsTiming('submit_api', submitStarted, language?.provider ?? '', result.status);
-      if (!mounted.current) return;
+      if (signal.aborted || !mounted.current) return;
       setJob(result);
       const acceptedAt = performance.now();
       let processingSeen = result.status === 'PROCESSING';
       for (let attempt = 0; result.status === "PENDING" || result.status === "PROCESSING"; attempt++) {
         if (attempt >= 360) throw new Error("Bản thu vẫn đang xử lý. Bạn có thể kiểm tra lại trong Lịch sử.");
         await new Promise((resolve) => window.setTimeout(resolve, DEMO ? 700 : Math.min(3000, Math.round(800 * 1.5 ** attempt))));
-        if (!mounted.current) return;
-        result = await api.job(result.jobId);
-        if (!mounted.current) return;
+        if (signal.aborted || !mounted.current) return;
+        result = await api.job(result.jobId, signal);
+        if (signal.aborted || !mounted.current) return;
         if (!processingSeen && result.status === 'PROCESSING') {
           processingSeen = true;
           ttsTiming('pending_to_processing_seen', acceptedAt, language?.provider ?? '', result.status);
@@ -532,7 +560,8 @@ export function useEditor(
         );
       if (!DEMO && !result.audioUrl) throw new Error("Bản thu chưa có link nghe. Vui lòng làm mới lịch sử.");
       if (!DEMO && result.audioUrl) markTtsDone(result.jobId, language?.provider ?? '');
-      if (!DEMO && input.translateTo && !result.translated) result = await api.job(result.jobId);
+      if (!DEMO && input.translateTo && !result.translated) result = await api.job(result.jobId, signal);
+      if (signal.aborted) return;
       if (input.translateTo && !DEMO && (!result.translated || !result.text))
         throw new Error("Bản thu chưa có bản dịch hợp lệ. Hãy kiểm tra lại trong Lịch sử.");
       const recording: HistoryItem = {
@@ -551,27 +580,22 @@ export function useEditor(
       notify(correctionMessage || "Bản thu đã sẵn sàng. Nhấn phát để nghe.");
       return true;
     } catch (error) {
-      if (mounted.current) {
+      if (!signal.aborted && mounted.current) {
         setError((error as Error).message);
         setJob(null);
       }
       return false;
-    } finally {
-      submitLock.current = false;
-      if (mounted.current) { setBusy(false); setChecking(false); }
     }
   }
 
-  async function generateAll() {
+  const generateAll = () => withGeneration(async run => {
+    const signal = run.controller.signal;
     if (language?.available === false) { setError('Nguồn giọng này chưa được bật trên máy chủ.'); return; }
-    if (documentReview) return;
-    if (batchLock.current || submitLock.current || languageLock.current || fileLock.current || reviewRef.current) return;
+    if (reviewRef.current) return;
     try { checkedDocument(text); } catch (reason) { setError((reason as Error).message); return; }
     const beforeDetection = revision.current;
-    languageLock.current = true;
-    let sourceLang: string | null;
-    try { sourceLang = await readyLanguage(); } finally { languageLock.current = false; }
-    if (!sourceLang || beforeDetection !== revision.current || languagesRef.current !== languages) return;
+    const sourceLang = await readyLanguage(signal);
+    if (signal.aborted || !sourceLang || beforeDetection !== revision.current || languagesRef.current !== languages) return;
     const activeLanguage = languages.find(item => item.lang === (translateTo || sourceLang));
     if (translateTo && activeLanguage?.provider === 'vieneu') { setError('VieNeu hiện chỉ tạo giọng tiếng Việt trực tiếp; hãy chọn Azure hoặc Gemini cho Dịch và đọc.'); return; }
     const activeVoice = activeLanguage === language ? voice : activeLanguage?.voices[0]?.id ?? '';
@@ -589,30 +613,28 @@ export function useEditor(
       });
       if (next < 0) { notify('Đã tạo xong tất cả các phần.'); return; }
       setPartIndex(next);
-      await runSynthesis({ text: activeParts[next], lang: sourceLang, voice: activeVoice, speed, translateTo, ...activeExpression }, true, next);
+      await runSynthesis(run, { text: activeParts[next], lang: sourceLang, voice: activeVoice, speed, translateTo, ...activeExpression }, true, next);
       return;
     }
     const inputs = activeParts.map((part, index) => ({ index, input: { text: part, lang: sourceLang, voice: activeVoice, speed, translateTo, ...activeExpression, ...activeClone } })).filter(({ input }) => input.text.trim());
     if (inputs.some(({ input }) => validateInput(input.text, input.speed))) { setError('Thiết lập phần đọc không hợp lệ.'); return; }
-    batchLock.current = true; stopBatch.current = false;
     let done = inputs.filter(({ input, index }) => completed.current.has(completionKey(index, input))).length;
     setBatch({ done, total: inputs.length });
-    try {
-      for (const { index, input } of inputs) {
-        if (!mounted.current || stopBatch.current) break;
-        if (completed.current.has(completionKey(index, input))) continue;
-        // Imported/OCR text stays visible for review; batches use that original text.
-        if (!await runSynthesis(input, checkSpelling, index)) break;
-        setBatch({ done: ++done, total: inputs.length });
-      }
-    } finally { batchLock.current = false; if (mounted.current) setBatch(null); }
-  }
+    for (const { index, input } of inputs) {
+      if (signal.aborted) break;
+      if (completed.current.has(completionKey(index, input))) continue;
+      // Imported/OCR text stays visible for review; batches use that original text.
+      if (!await runSynthesis(run, input, checkSpelling, index) || signal.aborted) break;
+      setBatch({ done: ++done, total: inputs.length });
+    }
+  });
 
-  async function readyLanguage(): Promise<string | null> {
+  async function readyLanguage(signal: AbortSignal): Promise<string | null> {
     if (!autoLanguage) return lang;
     let found: LanguageDetection;
     try { found = await detectLanguage(text); }
-    catch { setError('Chưa tải được bộ nhận diện. Hãy chọn ngôn ngữ thủ công.'); return null; }
+    catch { if (!signal.aborted) setError('Chưa tải được bộ nhận diện. Hãy chọn ngôn ngữ thủ công.'); return null; }
+    if (signal.aborted) return null;
     setLanguageDetection(found);
     if (found.status !== 'detected' || !found.language) {
       setError('Chưa xác định rõ ngôn ngữ. Hãy chọn thủ công.'); return null;
@@ -628,7 +650,7 @@ export function useEditor(
   }
 
   async function importFile(file?: File, scan = false) {
-    if (!file || submitLock.current || fileLock.current || batchLock.current) return;
+    if (!file || generation.current || fileLock.current) return;
     fileLock.current = true;
     setReadingFile(true); setImportWarning('');
     setError("");
@@ -691,10 +713,10 @@ export function useEditor(
     setSpeed,
     style, setStyle, styles, styleIntensity, setStyleIntensity, voiceClone, setVoiceClone,
     checkSpelling, setCheckSpelling,
-    busy: busy || !!batch,
+    busy,
     batch,
     generateAll,
-    stopBatch: () => { stopBatch.current = true; },
+    stopGeneration,
     parts,
     partIndex: selectedPart,
     setPartIndex,
