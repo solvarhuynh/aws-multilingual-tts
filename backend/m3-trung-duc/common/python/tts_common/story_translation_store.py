@@ -2,6 +2,10 @@
 
 import hashlib
 import json
+from concurrent.futures import ThreadPoolExecutor
+
+from . import config
+from .story_text import utf16_length
 
 from . import story_chapters as chapters, story_projects as projects
 from .story_store import StoryError, children, read, require_id, root, write
@@ -307,6 +311,30 @@ def imported_draft_segments(scope, project_id, chapter_id, upload_id, count):
     return result
 
 
+def edit_approved(scope, project_id, chapter_id, manifest, index, body):
+    text, version = body.get("text"), body.get("version")
+    if (not isinstance(text, str) or not text.strip() or "\\x00" in text or
+            any(0xD800 <= ord(char) <= 0xDFFF for char in text) or utf16_length(text) > config.MAX_CHARS):
+        raise StoryError(400, "INVALID_TRANSLATION", f"Đoạn dịch cần từ 1 đến {config.MAX_CHARS:,} ký tự UTF-16.")
+    if type(version) is not int or version != manifest["version"] or body.get("revision") != manifest["revision"]:
+        raise StoryError(409, "REVISION_CONFLICT", "Bản dịch đã thay đổi. Hãy tải lại.")
+    if not 0 <= index < manifest["segmentCount"]:
+        raise StoryError(404, "SEGMENT_NOT_FOUND", "Không tìm thấy đoạn bản dịch.")
+    chapter, _ = chapters.get(scope, project_id, chapter_id)
+    project, _ = projects.get(scope, project_id)
+    if (chapter["contentRevision"] != manifest["sourceContentRevision"] or
+            chapter["sourceLang"] != manifest["sourceLang"] or project["targetLang"] != manifest["targetLang"]):
+        raise StoryError(409, "TRANSLATION_STALE", "Nội dung gốc hoặc ngôn ngữ đã thay đổi. Hãy dịch lại.")
+    with ThreadPoolExecutor(max_workers=10) as pool:
+        segments = list(pool.map(lambda i: approved_segment(scope, project_id, chapter_id, manifest["revision"], i)["text"],
+                                 range(manifest["segmentCount"])))
+    if segments[index] == text:
+        return manifest
+    segments[index] = text
+    plan = {**manifest, "sourceRevision": chapter["revision"], "contentRevision": chapter["contentRevision"]}
+    return approve(scope, project_id, chapter_id, plan, segments, version)
+
+
 def approve(scope, project_id, chapter_id, plan, segments, expected_revision):
     current = approved(scope, project_id, chapter_id)
     old, etag = current if current else ({"version": 0}, None)
@@ -314,14 +342,21 @@ def approve(scope, project_id, chapter_id, plan, segments, expected_revision):
         raise StoryError(409, "REVISION_CONFLICT", "Bản dịch đã duyệt đã đổi.")
     digest = hashlib.sha256(json.dumps([plan["planId"], segments], ensure_ascii=False).encode()).hexdigest()
     revision = digest[:32]
-    for index, text in enumerate(segments):
-        key = base(scope, project_id, chapter_id) + f"translations/revisions/{revision}/{index:04d}.json"
+    revision_prefix = base(scope, project_id, chapter_id) + f"translations/revisions/{revision}/"
+
+    def write_segment(entry):
+        index, text = entry
+        key = revision_prefix + f"{index:04d}.json"
         try:
             write(key, {"index": index, "text": text, "hash": hashlib.sha256(text.encode()).hexdigest()}, create=True)
         except StoryError as error:
             stored = read(key)
             if error.code != "REVISION_CONFLICT" or not stored or stored[0]["text"] != text:
                 raise
+
+    with ThreadPoolExecutor(max_workers=10) as pool:
+        for _ in pool.map(write_segment, enumerate(segments)):
+            pass
     result = {"version": old["version"] + 1, "revision": revision, "planId": plan["planId"],
               "sourceRevision": plan["sourceRevision"], "sourceContentRevision": plan["contentRevision"],
               "sourceLang": plan["sourceLang"], "targetLang": plan["targetLang"],

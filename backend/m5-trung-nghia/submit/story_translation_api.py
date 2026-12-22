@@ -1,6 +1,7 @@
 """HTTP contract for glossary, translation review and bounded chapter runs."""
 
 import re
+from concurrent.futures import ThreadPoolExecutor
 
 from tts_common import story_chapters, story_projects, story_translation_store as store
 from tts_common.utils import valid_scope
@@ -68,17 +69,24 @@ def run(event):
             chunks = store.imported_draft_segments(scope, project_id, chapter_id, upload_id, body.get("count"))
             return 201, plans.restore(scope, project_id, chapter_id, upload_id, body, chunks)
     match = APPROVED.fullmatch(path)
-    if match and method == "GET":
+    if match:
         project_id, chapter_id, index = match.groups()
-        approved = store.approved(scope, project_id, chapter_id)
-        if not approved:
-            raise StoryError(404, "TRANSLATION_NOT_APPROVED", "Chương chưa duyệt bản dịch.")
-        if index is None:
-            return 200, approved[0]
-        number = int(index)
-        if number >= approved[0]["segmentCount"]:
-            raise StoryError(404, "SEGMENT_NOT_FOUND", "Không tìm thấy đoạn bản dịch.")
-        return 200, store.approved_segment(scope, project_id, chapter_id, approved[0]["revision"], number)
+        if method in {"GET", "PUT"} and (index is not None or method == "GET"):
+            saved = store.approved(scope, project_id, chapter_id)
+            if not saved:
+                raise StoryError(404, "TRANSLATION_NOT_APPROVED", "Chương chưa có bản dịch.")
+            manifest = saved[0]
+            if index is None:
+                return 200, manifest
+            number = int(index)
+            if method == "PUT":
+                return 200, store.edit_approved(scope, project_id, chapter_id, manifest, number, _body(event))
+            revision = _query(event).get("revision")
+            if revision is not None and revision != manifest["revision"]:
+                raise StoryError(409, "REVISION_CONFLICT", "Bản dịch đã thay đổi. Hãy tải lại.")
+            if number >= manifest["segmentCount"]:
+                raise StoryError(404, "SEGMENT_NOT_FOUND", "Không tìm thấy đoạn bản dịch.")
+            return 200, store.approved_segment(scope, project_id, chapter_id, manifest["revision"], number)
     match = ROUTE.fullmatch(path)
     if not match:
         raise StoryError(404, "NOT_FOUND", "Không tìm thấy tài nguyên dịch truyện.")
@@ -124,12 +132,15 @@ def run(event):
         body = _body(event)
         chapter, _ = story_chapters.get(scope, project_id, chapter_id)
         glossary = store.glossary(scope, project_id)[0]
-        if (chapter["revision"] != plan["sourceRevision"] or
+        project, _ = story_projects.get(scope, project_id)
+        if (project["targetLang"] != plan["targetLang"] or
+                chapter["revision"] != plan["sourceRevision"] or
                 chapter["contentRevision"] != plan["contentRevision"] or
                 glossary["revision"] != plan["glossaryRevision"]):
             raise StoryError(409, "PLAN_STALE", "Nguồn hoặc thuật ngữ đã đổi; lập kế hoạch mới.")
-        chunks = [store.get_chunk(scope, project_id, chapter_id, plan_id, i)[0]
-                  for i in range(plan["total"])]
+        with ThreadPoolExecutor(max_workers=10) as pool:
+            chunks = list(pool.map(lambda i: store.get_chunk(scope, project_id, chapter_id, plan_id, i)[0],
+                                   range(plan["total"])))
         if any(item["status"] not in {"DONE", "EDITED"} for item in chunks):
             raise StoryError(409, "TRANSLATION_INCOMPLETE", "Cần dịch đủ mọi phần trước khi duyệt.")
         segments = audio_split(join_translations(item["translatedText"] for item in chunks))

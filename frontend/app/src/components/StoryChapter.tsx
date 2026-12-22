@@ -17,7 +17,7 @@ import StoryTranslation from './StoryTranslation';
 import { StoryError, StoryInput, StoryChoices, storyStyles as styles, useStoryAction } from './StoryControls';
 import { usePlayback } from '../state/Playback';
 import { useStudio } from '../state/Studio';
-import { storyApi } from '../lib/story-api';
+import { storyApi, storyTranslationApi } from '../lib/story-api';
 import { extractDocument } from '../lib/document';
 import { shrinkImage } from '../lib/image';
 import { checkStoryAsset, readStoryAsset } from '../lib/story-files';
@@ -25,6 +25,7 @@ import { detectLanguage } from '../lib/language-detection';
 import { checkedDocument } from '../../../shared/documents';
 import { MAX_STORY_CHARS, STORY_CHUNK_CHARS, storyChunks, type StoryChapter as Chapter, type StoryProject } from '../../../shared/story';
 import { languageNames } from '../../../shared/languages';
+import { currentStoryTranslation, type ApprovedTranslation } from '../../../shared/story-translation';
 
 export default function StoryChapter({ project, chapter, close, onSaved, onProject }: {
   project: StoryProject; chapter: Chapter; close: () => void; onSaved: (item: Chapter) => void; onProject: (item: StoryProject) => void;
@@ -49,23 +50,42 @@ export default function StoryChapter({ project, chapter, close, onSaved, onProje
   }, [fade, tab, reducedMotion]);
   const [options, setOptions] = useState<'metadata' | 'language' | 'delete' | 'discard' | 'scan' | null>(null);
   const [translationDirty, setTranslationDirty] = useState(false);
+  const [translationBusy, setTranslationBusy] = useState(false);
+  const [showTranslation, setShowTranslation] = useState(false);
+  const [showSource, setShowSource] = useState(!chapter.contentRevision);
+  const [translationLoad, setTranslationLoad] = useState(0);
+  const [translation, setTranslation] = useState<{ key: string; saved: ApprovedTranslation | null; error: string } | null>(null);
+  const translationKey = current.contentRevision && project.targetLang && current.sourceLang !== project.targetLang
+    ? JSON.stringify([current.chapterId, current.contentRevision, current.sourceLang, project.targetLang, translationLoad]) : '';
   const [page, setPage] = useState(0), [loading, setLoading] = useState(!!chapter.contentRevision);
   const [pendingScan, setPendingScan] = useState<{ base64: string; kind: string; name: string } | null>(null);
   const [recognition, setRecognition] = useState<{ text: string; warning: string } | null>(null);
   const [pdf, setPdf] = useState<{ base64: string; kind: string } | null>(null), [stage, setStage] = useState('');
   const { busy, error, setError, run } = useStoryAction();
   useEffect(() => {
+    if (!showSource) return;
     let live = true;
     const item = initial.current;
     if (item.contentRevision) void storyApi.source(item).then(value => { if (live) { setText(value); setOriginal(value); } })
       .catch(reason => { if (live) setError(reason.message); }).finally(() => { if (live) setLoading(false); });
     return () => { live = false; };
-  }, [setError]);
+  }, [setError, showSource]);
+  useEffect(() => {
+    if (!translationKey) return;
+    const controller = new AbortController();
+    void storyTranslationApi.approvedOrNull(current, controller.signal)
+      .then(value => { if (!controller.signal.aborted) setTranslation({ key: translationKey, saved: value, error: '' }); })
+      .catch(reason => { if (!controller.signal.aborted) setTranslation({ key: translationKey, saved: null, error: reason.message }); });
+    return () => controller.abort();
+  }, [current, translationKey]);
+  const translationLoading = !!translationKey && translation?.key !== translationKey;
+  const translationError = translation?.key === translationKey ? translation.error : '';
+  const savedTranslation = currentStoryTranslation(translation?.saved, current, project.targetLang);
   const parts = text.trim() ? storyChunks(text) : [text];
   const index = Math.min(page, parts.length - 1);
   const dirty = text !== original || title !== current.title || Number(chapterNumber) !== current.chapterNumber || lang !== current.sourceLang;
   usePreventRemove(true, () => {
-    if (busy || pdf) return;
+    if (busy || pdf || translationBusy) return;
     if (options) { closeOptions(); return; }
     if (recognition) { setRecognition(null); setPendingScan(null); return; }
     if (dirty || translationDirty) { leave.current = close; setOptions('discard'); }
@@ -74,12 +94,12 @@ export default function StoryChapter({ project, chapter, close, onSaved, onProje
   useEffect(() => {
     if (!focused || Platform.OS !== 'android') return;
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (busy || pdf) return true;
+      if (busy || pdf || translationBusy) return true;
       if (dirty || translationDirty) setOptions('discard'); else close();
       return true;
     });
     return () => subscription.remove();
-  }, [focused, dirty, translationDirty, busy, pdf, close]);
+  }, [focused, dirty, translationDirty, busy, translationBusy, pdf, close]);
   function closeOptions() {
     if (busy) return;
     if (options === 'discard') leave.current = null;
@@ -119,15 +139,19 @@ export default function StoryChapter({ project, chapter, close, onSaved, onProje
   }
   const availableLangs = [...new Set([...(suggestedLang ? [suggestedLang] : []), 'vi-VN', 'en-US', 'ja-JP', 'ko-KR', 'cmn-CN', 'zh-TW', ...allLanguages.map(item => item.lang)])];
   return <Page title={`Chương ${current.chapterNumber}`} blurTarget close onClose={() => {
-    if (!busy && !pdf) { if (dirty || translationDirty) setOptions('discard'); else close(); }
+    if (!busy && !pdf && !translationBusy) { if (dirty || translationDirty) setOptions('discard'); else close(); }
   }} footer={<View style={{ paddingHorizontal: 16, paddingBottom: 6 }}><PlaybackBar /></View>}>
     <View style={[styles.row, { justifyContent: 'space-between' }]}><Label size={27} weight="700" style={{ flex: 1 }}>{current.title}</Label>
-      <Circle name="more" label="Thông tin chương" disabled={busy || !!pdf} onPress={() => setOptions('metadata')} /></View>
+      <Circle name="more" label="Thông tin chương" disabled={busy || !!pdf || translationBusy || translationDirty} onPress={() => setOptions('metadata')} /></View>
     <View style={[styles.row, { flexWrap: 'nowrap', borderRadius: 28, padding: 4, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, gap: 3 }]}>
       {(['audio', 'text', 'translation'] as const).map(value => <Pressable key={value} accessibilityRole="tab"
-        accessibilityState={{ selected: tab === value, disabled: busy || (value !== 'text' && (dirty || !current.contentRevision)) }}
-        disabled={busy || !!pdf || (value !== 'text' && (dirty || !current.contentRevision)) || (translationDirty && value !== 'translation')}
-        style={{ flex: 1, minHeight: 44, padding: 6, borderRadius: 24, backgroundColor: tab === value ? colors.text : 'transparent', justifyContent: 'center', alignItems: 'center' }} onPress={() => setTab(value)}>
+        accessibilityState={{ selected: tab === value, disabled: busy || translationBusy || (translationDirty && tab !== value) || (value !== 'text' && (dirty || !current.contentRevision)) }}
+        disabled={busy || !!pdf || translationBusy || (value !== 'text' && (dirty || !current.contentRevision)) || (translationDirty && value !== 'translation')}
+        style={{ flex: 1, minHeight: 44, padding: 6, borderRadius: 24, backgroundColor: tab === value ? colors.text : 'transparent', justifyContent: 'center', alignItems: 'center' }} onPress={() => {
+        if (value === 'translation') setShowTranslation(true);
+        if (value === 'text') setShowSource(true);
+        setTab(value);
+      }}>
         <Label size={13} weight="600" style={{ color: tab === value ? colors.bg : colors.secondary }}>{value === 'text' ? 'Nội dung' : value === 'translation' ? 'Bản dịch' : 'Nghe & tạo'}</Label>
       </Pressable>)}
     </View>
@@ -146,8 +170,11 @@ export default function StoryChapter({ project, chapter, close, onSaved, onProje
       {pdf && <><Label size={13} muted>Gemini · Trực tuyến. Kiểm tra chữ trước khi lưu.</Label>
         <Action onPress={() => { setPdf(null); setPendingScan(null); setStage(''); }}>Hủy nhập</Action></>}
     </>}
-    {tab === 'translation' && <StoryTranslation key={`${current.chapterId}/${current.revision}`} chapter={current} targetLang={project.targetLang} onEditing={setTranslationDirty} />}
-    {tab === 'audio' && <StoryAudio key={`${current.chapterId}/${current.revision}`} chapter={current} storyTitle={project.title} targetLang={project.targetLang} />}
+    {showTranslation && <StoryTranslation key={`${current.contentRevision}/${current.sourceLang}/${project.targetLang}`}
+      active={tab === 'translation' && focused} chapter={current} targetLang={project.targetLang} saved={savedTranslation}
+      loading={translationLoading} loadError={translationError} onSaved={value => setTranslation({ key: translationKey, saved: value, error: '' })} onEditing={setTranslationDirty}
+      onBusy={setTranslationBusy} onReload={() => setTranslationLoad(value => value + 1)} />}
+    {tab === 'audio' && <StoryAudio key={`${current.chapterId}/${current.revision}`} chapter={current} storyTitle={project.title} approved={savedTranslation} />}
     </Animated.View>
     <Sheet title={({ metadata: 'Thông tin chương', language: 'Ngôn ngữ chương', delete: 'Xóa chương', discard: 'Chưa lưu thay đổi', scan: 'Đọc tài liệu' } as const)[options ?? 'metadata']} visible={!!options} close={closeOptions}>
       {options === 'metadata' && <>

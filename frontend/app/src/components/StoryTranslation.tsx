@@ -1,92 +1,110 @@
 import { useEffect, useRef, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { AppState, View } from 'react-native';
 import { Action, Label } from './ui';
-import { StoryCard, StoryError, StoryInput, storyStyles as styles, useStoryAction, useStoryPolling } from './StoryControls';
-import { useStudio } from '../state/Studio';
+import { StoryError, StoryInput, storyStyles as styles } from './StoryControls';
 import { storyTranslationApi as api } from '../lib/story-api';
-import type { StoryChapter } from '../../../shared/story';
-import type { ApprovedTranslation, TranslationChunk, TranslationPlan, TranslationProgress } from '../../../shared/story-translation';
 import { languageNames } from '../../../shared/languages';
+import { translateStoryChapter } from '../../../shared/story-translation-run';
+import type { StoryTranslationEditorProps } from '../../../shared/story-translation';
 
-export default function StoryTranslation({ chapter, targetLang, onEditing }: { chapter: StoryChapter; targetLang: string; onEditing: (value: boolean) => void }) {
-  const [plan, setPlan] = useState<TranslationPlan | null>(null), [progress, setProgress] = useState<TranslationProgress | null>(null);
-  const [approved, setApproved] = useState<ApprovedTranslation | null>(null), [chunk, setChunk] = useState<TranslationChunk | null>(null);
-  const [index, setIndex] = useState(0), [edit, setEdit] = useState(''), [loading, setLoading] = useState(false);
-  const [reloadChunk, setReloadChunk] = useState(0);
-  const { colors } = useStudio();
-  const dirty = useRef(false);
-  const { busy, error, setError, run, background } = useStoryAction();
+export default function StoryTranslation({ active, chapter, targetLang, saved, loading, loadError, onSaved, onEditing, onBusy, onReload }: StoryTranslationEditorProps) {
+  const [index, setIndex] = useState(0);
+  const [segment, setSegment] = useState<{ revision: string; index: number; text: string } | null>(null);
+  const [draft, setDraft] = useState<string | null>(null);
+  const [error, setError] = useState('');
+  const [readError, setReadError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState('');
+  const request = useRef<AbortController | null>(null);
+  const locked = useRef(false);
+  const page = Math.min(index, Math.max(0, (saved?.segmentCount ?? 1) - 1));
+  const current = segment?.revision === saved?.revision && segment?.index === page ? segment : null;
+  const dirty = draft !== null && draft !== current?.text;
+  useEffect(() => { onEditing(dirty); return () => onEditing(false); }, [dirty, onEditing]);
+  useEffect(() => { onBusy(busy); return () => onBusy(false); }, [busy, onBusy]);
   useEffect(() => {
-    let live = true;
-    void Promise.all([api.plans(chapter), api.approvedOrNull(chapter)]).then(async ([list, saved]) => {
-      const latest = list.items[0] ?? null, next = latest ? await api.progress(chapter, latest.planId) : null;
-      if (live) { setLoading(!!latest); setPlan(latest); setProgress(next); setApproved(saved); }
-    }).catch(error => { if (live) setError(error.message); });
-    return () => { live = false; };
-  }, [chapter, setError]);
-  useEffect(() => {
-    if (!plan || dirty.current) return;
-    let live = true;
-    void api.chunk(chapter, plan.planId, index).then(item => { if (live && !dirty.current) { setChunk(item); setEdit(item.translatedText ?? ''); } })
-      .catch(error => { if (live) setError(error.message); }).finally(() => { if (live) setLoading(false); });
-    return () => { live = false; };
-  }, [chapter, plan, index, progress?.counts.DONE, progress?.counts.EDITED, progress?.counts.FAILED, setError, reloadChunk]);
-  useStoryPolling(progress?.status === 'RUNNING', async signal => {
-    if (!plan) return;
-    await background(async () => {
-      const next = await api.action(chapter, plan.planId, 'tick', signal);
-      if (!signal.aborted) setProgress(next);
+    if (!active || !saved || current) return;
+    const controller = new AbortController();
+    void api.approvedSegment(chapter, page, saved.revision, controller.signal).then(value => {
+      if (!controller.signal.aborted) {
+        setSegment({ ...value, revision: saved.revision });
+        setReadError('');
+      }
+    }).catch(reason => {
+      if (!controller.signal.aborted) setReadError(reason.message);
     });
-  }, setError);
-  if (chapter.sourceLang === targetLang) return <Label muted>Không cần dịch · {languageNames[targetLang] ?? targetLang}</Label>;
-  const completed = (progress?.counts.DONE ?? 0) + (progress?.counts.EDITED ?? 0);
-  async function act(action: 'start' | 'pause' | 'resume') { if (plan) setProgress(await api.action(chapter, plan.planId, action)); }
-  const edited = edit !== (chunk?.translatedText ?? '');
-  const controlsDisabled = busy || loading || edited;
-  return <>
-    <StoryError text={error} />
-    <StoryCard><View style={[styles.row, { justifyContent: 'space-between' }]}>
-      <Label size={20} weight="600" style={{ flex: 1 }}>Dịch sang {languageNames[targetLang] ?? targetLang}</Label>
-      <Action primary={!plan} disabled={busy || progress?.status === 'RUNNING' || edited} onPress={() => void run(async () => {
-        const next = await api.create(chapter, targetLang); dirty.current = false; setChunk(null); setEdit(''); setLoading(true); setIndex(0); setPlan(next);
-        setProgress(await api.progress(chapter, next.planId));
-      })}>{plan ? 'Cập nhật kế hoạch dịch' : 'Lập kế hoạch dịch'}</Action>
-    </View>
-      {approved && <Label muted size={13}>Đã duyệt · {approved.textLength.toLocaleString('vi-VN')} ký tự</Label>}
-      {plan && progress && <>
-        <Label muted>{completed}/{progress.total} phần đã dịch · {progress.totalChars.toLocaleString('vi-VN')} ký tự nguồn</Label>
-        <View style={styles.row}>
-          {progress.status === 'DRAFT' && <Action primary disabled={busy} onPress={() => void run(() => act('start'))}>Bắt đầu dịch</Action>}
-          {progress.status === 'RUNNING' && <Action disabled={busy} onPress={() => void run(() => act('pause'))}>Tạm dừng</Action>}
-          {['PAUSED', 'BLOCKED_QUOTA', 'NEEDS_ATTENTION'].includes(progress.status) && <Action primary disabled={busy} onPress={() => void run(() => act('resume'))}>Tiếp tục</Action>}
-          <Action disabled={busy} onPress={() => void run(async () => setProgress(await api.progress(chapter, plan.planId)))}>Làm mới</Action>
-        </View>
-      </>}
-    </StoryCard>
-    {plan && loading && <Label muted>Đang tải phần dịch…</Label>}
-    {plan && !loading && !chunk && <Action onPress={() => { setError(''); setLoading(true); setReloadChunk(value => value + 1); }}>Tải lại phần dịch</Action>}
-    {plan && chunk && <StoryCard>
-      {plan.total > 1 && <View style={[styles.row, { justifyContent: 'center' }]}>
-        <Action disabled={controlsDisabled || index === 0} onPress={() => { setLoading(true); setChunk(null); setEdit(''); setIndex(index - 1); }}>Trước</Action>
-        <Label muted>Phần {index + 1}/{plan.total}</Label>
-        <Action disabled={controlsDisabled || index + 1 >= plan.total} onPress={() => { setLoading(true); setChunk(null); setEdit(''); setIndex(index + 1); }}>Sau</Action></View>}
-      <View style={{ gap: 14 }}>
-        <View style={{ minHeight: 260, padding: 14, gap: 10, borderWidth: 1, borderColor: colors.line, borderRadius: 18, backgroundColor: colors.raised }}>
-          <Label weight="600">Bản gốc</Label>
-          <ScrollView nestedScrollEnabled style={{ flex: 1 }}><Label size={15} style={{ lineHeight: 24 }}>{chunk.sourceText}</Label></ScrollView>
-        </View>
-        <View style={{ minHeight: 260, padding: 14, gap: 10, borderWidth: 1, borderColor: colors.line, borderRadius: 18, backgroundColor: colors.raised }}>
-          <StoryInput label="Bản dịch" multiline value={edit} maxLength={6000} editable={!busy && !loading && ['DONE', 'EDITED', 'FAILED', 'UNCERTAIN'].includes(chunk.status)}
-            style={{ minHeight: 220, maxHeight: 360 }}
-            onChangeText={value => { dirty.current = value !== (chunk.translatedText ?? ''); setEdit(value); onEditing(dirty.current); }} />
-        </View>
-      </View>
-      {edited && <View style={styles.row}><Action primary disabled={busy || !edit.trim()} onPress={() => void run(async () => {
-        const item = await api.edit(chapter, plan.planId, index, edit, chunk.version ?? 1);
-        dirty.current = false; onEditing(false); setChunk(item); setProgress(await api.progress(chapter, plan.planId));
-      })}>Lưu bản chỉnh</Action><Action disabled={busy} onPress={() => { dirty.current = false; onEditing(false); setEdit(chunk.translatedText ?? ''); }}>Bỏ chỉnh sửa</Action></View>}
-      {chunk.status === 'FAILED' && <Action disabled={busy} onPress={() => void run(async () => setProgress(await api.retry(chapter, plan.planId, index)))}>Thử lại phần lỗi</Action>}
-      {completed === plan.total && <Action primary disabled={controlsDisabled} onPress={() => void run(async () => setApproved(await api.approve(chapter, plan.planId, approved?.version ?? 0)))}>Duyệt bản dịch</Action>}
-    </StoryCard>}
-  </>;
+    return () => controller.abort();
+  }, [active, chapter, current, page, saved]);
+
+  useEffect(() => {
+    if (!active) request.current?.abort();
+  }, [active]);
+
+  async function run(action: () => Promise<void>) {
+    if (locked.current) return;
+    locked.current = true;
+    setBusy(true); setError('');
+    try { await action(); }
+    catch (reason) { setError(reason instanceof Error ? reason.message : 'Không hoàn tất được thao tác.'); }
+    finally { locked.current = false; setBusy(false); setProgress(''); }
+  }
+
+  async function translate() {
+    const controller = new AbortController();
+    request.current = controller;
+    setProgress('Đang dịch…');
+    try {
+      const result = await translateStoryChapter(api, chapter, targetLang, controller.signal, (done, total) =>
+        setProgress(done === total ? 'Đang lưu bản dịch…' : `Đang dịch ${done}/${total} phần…`));
+      if (!controller.signal.aborted) { setIndex(0); onSaved(result); }
+    } catch (reason) {
+      if (!controller.signal.aborted) throw reason;
+      setError('Đã dừng dịch. Chọn Dịch để tiếp tục.');
+    } finally { request.current = null; }
+  }
+
+  async function save() {
+    if (!saved || !current || !draft?.trim()) return;
+    const result = await api.saveApprovedSegment(chapter, page, saved, draft);
+    setSegment({ revision: result.revision, index: page, text: draft });
+    setDraft(null);
+    onSaved(result);
+  }
+
+  function selectPage(next: number) {
+    setDraft(null); setError(''); setReadError('');
+    setIndex(next);
+  }
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', state => { if (state !== 'active') request.current?.abort(); });
+    return () => { request.current?.abort(); subscription.remove(); };
+  }, []);
+
+  const lang = languageNames[targetLang] ?? targetLang;
+  const pageLocked = busy || dirty || (!current && !readError);
+  return <View style={active ? { gap: 16 } : { display: 'none' }}>
+    <Label size={20} weight="600">Bản dịch · {lang}</Label>
+    {chapter.sourceLang === targetLang && <Label muted>Chương đã dùng ngôn ngữ này.</Label>}
+    {loading && <Label muted>Đang kiểm tra bản dịch…</Label>}
+    <StoryError text={error || loadError || readError} />
+    {!!loadError && <Action onPress={onReload}>Tải lại bản dịch</Action>}
+    {!saved && !loading && !loadError && chapter.sourceLang !== targetLang &&
+      <Action primary disabled={busy} onPress={() => void run(translate)}>Dịch</Action>}
+    {!!progress && <View style={styles.row} accessibilityLiveRegion="polite"><Label>{progress}</Label>
+      <Action onPress={() => request.current?.abort()}>Dừng</Action></View>}
+    {saved && !current && !readError && <Label muted>Đang tải đoạn dịch…</Label>}
+    {!!readError && <Action onPress={() => { setReadError(''); onReload(); }}>Tải lại đoạn dịch</Action>}
+    {saved && current && <StoryInput label="Nội dung bản dịch" multiline value={draft ?? current.text} onChangeText={setDraft}
+      editable={!busy} maxLength={10000} style={{ minHeight: 180, maxHeight: 440 }} />}
+    {saved && saved.segmentCount > 1 && <View style={styles.row}>
+      <Action disabled={pageLocked || page === 0} onPress={() => selectPage(page - 1)}>Trước</Action>
+      <Label muted>Đoạn {page + 1}/{saved.segmentCount}</Label>
+      <Action disabled={pageLocked || page + 1 === saved.segmentCount} onPress={() => selectPage(page + 1)}>Sau</Action>
+    </View>}
+    {dirty && <View style={styles.row}>
+      <Action primary disabled={busy || !draft?.trim()} onPress={() => void run(save)}>{busy ? 'Đang lưu…' : 'Lưu bản chỉnh'}</Action>
+      <Action disabled={busy} onPress={() => { setDraft(null); setError(''); onReload(); }}>Bỏ thay đổi</Action>
+    </View>}
+  </View>;
 }

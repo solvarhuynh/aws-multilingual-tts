@@ -31,6 +31,8 @@ def progress(scope, project_id, chapter_id, plan_id, offset=0, limit=25):
         status = "READY_FOR_REVIEW"
     return {"planId": plan_id, "status": status, "total": plan["total"], "counts": counts,
             "totalChars": plan["totalChars"], "items": visible,
+            "failedIndex": next((item["index"] for item in items if item["status"] == "FAILED"), None),
+            "problemCode": next((item["errorCode"] for item in items if item.get("errorCode")), None),
             "nextCursor": str(offset + limit) if offset + limit < plan["total"] else None}
 
 
@@ -168,13 +170,13 @@ def control(scope, project_id, chapter_id, plan_id, action, index=None):
     if action == "pause":
         _run_change(scope, project_id, chapter_id, plan_id, {"desiredState": "PAUSED", "status": "PAUSED"})
     elif action == "resume":
-        states = [store.get_chunk(scope, project_id, chapter_id, plan_id, i)[0]["status"] for i in range(plan["total"])]
-        if any(state in {"UNCERTAIN", "RUNNING"} for state in states):
+        items = [store.get_chunk(scope, project_id, chapter_id, plan_id, i)[0] for i in range(plan["total"])]
+        if any(item["status"] in {"UNCERTAIN", "RUNNING"} for item in items):
             raise StoryError(409, "RECOVERY_REQUIRED", "Có phần chưa rõ kết quả; cần đối soát thủ công.")
-        for index, state in enumerate(states):
-            if state == "BLOCKED_QUOTA":
-                store.update_chunk(scope, project_id, chapter_id, plan_id, index,
-                                   {"status": "QUEUED", "errorCode": None})
+        for item in items:
+            if item["status"] == "BLOCKED_QUOTA":
+                store.update_chunk(scope, project_id, chapter_id, plan_id, item["index"],
+                                   {"status": "QUEUED", "errorCode": None}, item["version"])
         _run_change(scope, project_id, chapter_id, plan_id, {"desiredState": "RUNNING", "status": "RUNNING"})
     elif action == "retry":
         if type(index) is not int or not 0 <= index < plan["total"]:
@@ -183,7 +185,7 @@ def control(scope, project_id, chapter_id, plan_id, action, index=None):
         if item["status"] != "FAILED" or item["attempts"] >= 3 or (item.get("nextRetryAt") or 0) > time.time():
             raise StoryError(409, "RETRY_UNSAFE", "Chỉ thử lại lỗi đã xác minh, tối đa ba lượt.")
         store.update_chunk(scope, project_id, chapter_id, plan_id, index,
-                           {"status": "QUEUED", "errorCode": None})
+                           {"status": "QUEUED", "errorCode": None}, item["version"])
         run = store.get_run(scope, project_id, chapter_id, plan_id)[0]
         _run_change(scope, project_id, chapter_id, plan_id,
                     {"status": "RUNNING" if run["desiredState"] == "RUNNING" else "PAUSED"})

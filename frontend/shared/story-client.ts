@@ -3,7 +3,7 @@ import type { ApprovedTranslation, StoryGlossary, TranslationChunk, TranslationP
 export type StoryRequest = <T>(path: string, options?: { method?: string; body?: string; headers?: Record<string, string>; signal?: AbortSignal }) => Promise<T>;
 export type PlanInput = { provider: 'azure' | 'gemini' | 'polly'; voice: string; speed: number;
   style: string; styleIntensity: number; translateTo?: string | null;
-  textSource?: 'original' | 'approved_translation' };
+  textSource?: 'original' | 'approved_translation'; translationRevision?: string };
 
 
 export function createStoryClient(request: StoryRequest, id: () => string, isMissingTranslation: (error: unknown) => boolean) {
@@ -21,9 +21,9 @@ export function createStoryClient(request: StoryRequest, id: () => string, isMis
       `/audiobooks/${projectId}/glossary`, { method: 'POST', body: json(data) }),
     plans: (chapter: StoryChapter, cursor?: string) => request<StoryPage<TranslationPlan>>(
       `${translationRoot(chapter)}/translation-plans?limit=50${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`),
-    create: (chapter: StoryChapter, targetLang: string) => request<TranslationPlan>(
+    create: (chapter: StoryChapter, targetLang: string, signal?: AbortSignal) => request<TranslationPlan>(
       `${translationRoot(chapter)}/translation-plans`, { method: 'POST',
-        body: JSON.stringify({ chapterRevision: chapter.revision, targetLang }) }),
+        body: JSON.stringify({ chapterRevision: chapter.revision, targetLang }), signal }),
     progress: (chapter: StoryChapter, planId: string, signal?: AbortSignal) => request<TranslationProgress>(`${plan(chapter, planId)}/progress`, { signal }),
     action: (chapter: StoryChapter, planId: string, action: 'start' | 'tick' | 'pause' | 'resume', signal?: AbortSignal) =>
       request<TranslationProgress>(`${plan(chapter, planId)}/${action}`, { method: 'POST', body: '{}', signal }),
@@ -43,20 +43,23 @@ export function createStoryClient(request: StoryRequest, id: () => string, isMis
         targetLang: draft.targetLang, sourceReference: { sourceRevision: draft.sourceRevision,
           contentRevision: draft.contentRevision, glossaryRevision: draft.glossaryRevision } }) });
     },
-    retry: (chapter: StoryChapter, planId: string, index: number) =>
-      request<TranslationProgress>(`${plan(chapter, planId)}/chunks/${index}/retry`, { method: 'POST', body: '{}' }),
-    approved: (chapter: StoryChapter) => request<ApprovedTranslation>(`${translationRoot(chapter)}/approved-translation`),
-    async approvedOrNull(chapter: StoryChapter) {
-      try { return await this.approved(chapter); }
+    retry: (chapter: StoryChapter, planId: string, index: number, signal?: AbortSignal) =>
+      request<TranslationProgress>(`${plan(chapter, planId)}/chunks/${index}/retry`, { method: 'POST', body: '{}', signal }),
+    approved: (chapter: StoryChapter, signal?: AbortSignal) => request<ApprovedTranslation>(`${translationRoot(chapter)}/approved-translation`, { signal }),
+    async approvedOrNull(chapter: StoryChapter, signal?: AbortSignal) {
+      try { return await this.approved(chapter, signal); }
       catch (error) {
         if (isMissingTranslation(error)) return null;
         throw error;
       }
     },
-    approve: (chapter: StoryChapter, planId: string, version: number) =>
-      request<ApprovedTranslation>(`${plan(chapter, planId)}/approve`, { method: 'POST', body: JSON.stringify({ version }) }),
-    approvedSegment: (chapter: StoryChapter, index: number) =>
-      request<{ index: number; text: string }>(`${translationRoot(chapter)}/approved-translation/${index}`),
+    approve: (chapter: StoryChapter, planId: string, version: number, signal?: AbortSignal) =>
+      request<ApprovedTranslation>(`${plan(chapter, planId)}/approve`, { method: 'POST', body: JSON.stringify({ version }), signal }),
+    approvedSegment: (chapter: StoryChapter, index: number, revision?: string, signal?: AbortSignal) =>
+      request<{ index: number; text: string }>(`${translationRoot(chapter)}/approved-translation/${index}${revision ? `?revision=${revision}` : ''}`, { signal }),
+    saveApprovedSegment: (chapter: StoryChapter, index: number, saved: ApprovedTranslation, text: string) =>
+      request<ApprovedTranslation>(`${translationRoot(chapter)}/approved-translation/${index}`, { method: 'PUT',
+        body: json({ text, version: saved.version, revision: saved.revision }) }),
   };
   const path = (item: Pick<StoryChapter, 'projectId' | 'chapterId'>) => `/audiobooks/${item.projectId}/chapters/${item.chapterId}`;
   const planPath = (item: Pick<StoryChapter, 'projectId' | 'chapterId'>, planId: string) => `${path(item)}/audio-plans/${planId}`;
@@ -155,7 +158,7 @@ export function createStoryClient(request: StoryRequest, id: () => string, isMis
         const approved = await storyTranslationApi.approvedOrNull(metadata);
         const approvedSegments = [];
         if (approved) for (let index = 0; index < approved.segmentCount; index++)
-          approvedSegments.push((await storyTranslationApi.approvedSegment(metadata, index)).text);
+          approvedSegments.push((await storyTranslationApi.approvedSegment(metadata, index, approved.revision)).text);
         const plans = [];
         let planCursor: string | null = null;
         for (let page = 0; page < 50; page++) {

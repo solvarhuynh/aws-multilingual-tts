@@ -78,7 +78,6 @@ test('Batch translation stops after cancellation without approving or creating T
   const calls: string[] = [];
   const api = client(path => {
     calls.push(path);
-    if (path.endsWith('/glossary')) return { revision: 1, entries: [] };
     if (path.endsWith('/approved-translation')) return null;
     if (path.endsWith('/translation-plans')) { controller.abort(); return { planId: 'd'.repeat(32) }; }
     throw new Error('Unexpected dispatch');
@@ -88,15 +87,16 @@ test('Batch translation stops after cancellation without approving or creating T
   assert.equal(calls.some(path => /\/start$|\/approve$|\/synthesize$/.test(path)), false);
 });
 
-test('Batch translation reuses an approval only for matching source, target and glossary revisions', async () => {
+test('Batch translation retains saved text for the current source content and target language', async () => {
   const { translateStoryChapters } = await import('../../shared/story-translation-run');
   const calls: string[] = [];
   const api = client(path => {
     calls.push(path);
-    return path.endsWith('/glossary') ? { revision: 2, entries: [] } : { sourceRevision: 3, glossaryRevision: 2, targetLang: 'en-US' };
+    return { sourceRevision: 2, sourceContentRevision: chapter.contentRevision, sourceLang: chapter.sourceLang,
+      glossaryRevision: 2, targetLang: 'en-US' };
   }).storyTranslationApi;
   const count = await translateStoryChapters(api, { projectId: chapter.projectId, targetLang: 'en-US' } as StoryProject,
     [chapter], new AbortController().signal, () => {});
   assert.equal(count, 1);
-  assert.equal(calls.length, 2);
+  assert.deepEqual(calls, [`/audiobooks/${chapter.projectId}/chapters/${chapter.chapterId}/approved-translation`]);
 });

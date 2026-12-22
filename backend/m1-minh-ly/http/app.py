@@ -90,6 +90,7 @@ for story_path, methods in (
     (r"^/audiobooks/[a-f0-9]{32}/chapters/[a-f0-9]{32}/translation-drafts/import/[a-f0-9]{32}/[0-9]{1,4}$", ("PUT",)),
     (r"^/audiobooks/[a-f0-9]{32}/chapters/[a-f0-9]{32}/translation-drafts/import/[a-f0-9]{32}/commit$", ("POST",)),
     (r"^/audiobooks/[a-f0-9]{32}/chapters/[a-f0-9]{32}/approved-translation(?:/[0-9]{1,4})?$", ("GET",)),
+    (r"^/audiobooks/[a-f0-9]{32}/chapters/[a-f0-9]{32}/approved-translation/[0-9]{1,4}$", ("PUT",)),
     (r"^/audiobooks/[a-f0-9]{32}/chapters/[a-f0-9]{32}/approved-translation/import/[a-f0-9]{32}/[0-9]{1,4}$", ("PUT",)),
     (r"^/audiobooks/[a-f0-9]{32}/chapters/[a-f0-9]{32}/approved-translation/import/[a-f0-9]{32}/commit$", ("POST",)),
 ):

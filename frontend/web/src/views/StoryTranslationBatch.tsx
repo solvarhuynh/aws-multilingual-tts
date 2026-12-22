@@ -50,7 +50,7 @@ export default function StoryTranslationBatch({ project, chapters, onBusy }: { p
         Dịch các chương đã chọn</button>
       {running && <button type="button" onClick={() => void pause()}>Tạm dừng</button>}</div>
     {running && <p>Đang dịch chương {active?.chapterNumber} · đã xử lý {completed}/{selected.length} chương.</p>}
-    {!running && completed > 0 && <p>{completed} chương đã xử lý. Xem bản dịch trong từng chương.</p>}
+    {!running && completed > 0 && <p>{completed} chương có bản dịch đã lưu.</p>}
     {error && <p className="inline-error" role="alert">{error}</p>}
   </section>;
 }
