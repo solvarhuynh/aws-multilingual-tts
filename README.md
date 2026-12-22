@@ -11,6 +11,7 @@
   </p>
 
   <p>
+    <a href="#demo-trực-tuyến">Demo trực tuyến</a> ·
     <a href="#giao-diện">Giao diện</a> ·
     <a href="#tính-năng">Tính năng</a> ·
     <a href="#kiến-trúc-aws">Kiến trúc AWS</a> ·
@@ -21,6 +22,10 @@
 </div>
 
 TTS Studio là ứng dụng web và iOS/Android để chuyển văn bản hoặc tài liệu thành bản thu MP3. Người dùng có thể chọn giọng, nghe mẫu, duyệt bản dịch trước khi đọc và phát hoặc tải bản thu từ lịch sử. Hệ thống dùng kiến trúc serverless trên AWS cho luồng tạo và lưu bản thu.
+
+## Demo trực tuyến
+
+Mở [TTS Studio trên CloudFront](https://d1j49z6vywke4u.cloudfront.net/) bằng trình duyệt trên máy tính hoặc điện thoại. Mở **Cài đặt** và nhập mã truy cập do nhóm cung cấp trong phần kết nối, sau đó chọn **Tạo giọng đọc** hoặc **Audio Truyện** để trải nghiệm. Bản mã mới trên GitHub cần được triển khai theo [hướng dẫn Sydney](docs/AWS-SYDNEY.md) trước khi xuất hiện trên website.
 
 ## Giao diện
 
