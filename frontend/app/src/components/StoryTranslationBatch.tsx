@@ -38,7 +38,7 @@ export default function StoryTranslationBatch({ project, chapters, close, embedd
       finally { current.current = null; setStep(null); }
     })}>{busy ? `Đang dịch chương ${step?.chapter.chapterNumber ?? ''}` : 'Dịch các chương đã chọn'}</Action>
     {busy && <Action onPress={() => void pause().catch(error => setError(error.message))}>Tạm dừng</Action>}
-    {completed !== null && <Label muted>{completed} chương đã xử lý. Mở từng chương để duyệt bản dịch.</Label>}
+    {completed !== null && <Label muted>{completed} chương có bản dịch đã lưu.</Label>}
   </View>;
   return embedded ? content : <Sheet title="Dịch nhiều chương" visible close={() => { void pause().catch(() => {}).finally(close); }}>{content}</Sheet>;
 }

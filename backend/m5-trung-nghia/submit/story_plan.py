@@ -24,15 +24,21 @@ def _settings(scope, project_id, chapter, body):
     if body.get("textSource", "original") not in {"original", "approved_translation"}:
         raise StoryError(400, "INVALID_TEXT_SOURCE", "Nguồn văn bản không hợp lệ.")
     approved = story_translation_store.approved(scope, project_id, chapter["chapterId"]) if translated else None
-    if translated and not approved:
-        raise StoryError(409, "TRANSLATION_NOT_APPROVED", "Cần duyệt bản dịch trước khi tạo audio.")
-    if translated and approved[0]["sourceContentRevision"] != chapter["contentRevision"]:
-        raise StoryError(409, "TRANSLATION_STALE", "Chương đã đổi; duyệt bản dịch mới trước khi tạo audio.")
-    if translated and body.get("translateTo") is not None:
-        raise StoryError(400, "DOUBLE_TRANSLATION", "Bản dịch đã duyệt không được dịch lại.")
     target = body.get("translateTo")
-    if target is not None:
+    if translated or target is not None:
         project, _ = story_projects.get(scope, project_id)
+    if translated:
+        if not approved:
+            raise StoryError(409, "TRANSLATION_NOT_APPROVED", "Cần lưu bản dịch trước khi tạo audio.")
+        manifest = approved[0]
+        if (manifest["sourceContentRevision"] != chapter["contentRevision"] or
+                manifest["sourceLang"] != chapter["sourceLang"] or manifest["targetLang"] != project["targetLang"]):
+            raise StoryError(409, "TRANSLATION_STALE", "Nội dung gốc hoặc ngôn ngữ đã đổi. Hãy dịch lại.")
+        if "translationRevision" in body and body["translationRevision"] != manifest["revision"]:
+            raise StoryError(409, "TRANSLATION_CHANGED", "Bản dịch đã đổi. Hãy tải lại.")
+        if target is not None:
+            raise StoryError(400, "DOUBLE_TRANSLATION", "Bản dịch đã lưu không được dịch lại.")
+    if target is not None:
         if target != project["targetLang"] or target == chapter["sourceLang"]:
             raise StoryError(400, "INVALID_TARGET_LANGUAGE", "Ngôn ngữ đích không khớp dự án.")
         if not os.environ.get("TRANSLATOR_API_PARAMETER_NAME"):

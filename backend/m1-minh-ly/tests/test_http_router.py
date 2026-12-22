@@ -187,6 +187,15 @@ class TestHttpRouter(unittest.TestCase):
             self.assertEqual(self.dispatched_calls[-1]['function'], app.SUBMIT_FUNCTION_NAME)
             self.assertEqual(self.dispatched_calls[-1]['payload']['requestContext']['scope'], 'demo')
 
+    def test_story_saved_translation_put_is_scoped_to_an_index(self):
+        root = "/audiobooks/" + "a" * 32 + "/chapters/" + "b" * 32 + "/approved-translation"
+        event = {"httpMethod": "PUT", "headers": {"X-Demo-Token": "test-secret-token"},
+                 "body": '{"text":"Bản chỉnh","version":1}'}
+        self.assertEqual(app.handler({**event, "path": root}, None)["statusCode"], 405)
+        self.assertEqual(app.handler({**event, "path": root + "/0"}, None)["statusCode"], 200)
+        self.assertEqual(self.dispatched_calls[-1]["function"], app.SUBMIT_FUNCTION_NAME)
+        self.assertEqual(self.dispatched_calls[-1]["payload"]["requestContext"]["scope"], "demo")
+
     def test_method_not_allowed_returns_405(self):
         event = {
             "requestContext": {"http": {"method": "GET"}},

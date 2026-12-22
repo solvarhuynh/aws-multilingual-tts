@@ -100,6 +100,38 @@ class StoryTranslationTest(StoryBatchCase):
         self.assertNotIn("林风", job["text"])
         self.assertIsNone(job["translateTo"])
 
+    def test_edit_saved_translation_keeps_old_audio_revision_and_rejects_stale_edits(self):
+        plan = self.create()
+        root = f"/translation-plans/{plan['planId']}"
+        status, progress = self.call("POST", root + "/start", {})
+        self.assertEqual(status, 202)
+        while progress["status"] == "RUNNING":
+            progress = self.call("POST", root + "/tick", {})[1]
+        status, original = self.call("POST", root + "/approve", {"version": 0})
+        self.assertEqual(status, 200)
+        path = "/approved-translation/0"
+        original_text = self.call("GET", path)[1]["text"]
+        audio_body = {"chapterRevision": self.chapter["revision"], "provider": "azure", "voice": "voice-fixture",
+                      "speed": 0.9, "textSource": "approved_translation", "translationRevision": original["revision"]}
+        status, old_audio = self.call("POST", "/audio-plans", audio_body)
+        self.assertEqual(status, 201, old_audio)
+        edit = {"text": "Bản chỉnh đã lưu.", "version": original["version"], "revision": original["revision"]}
+        self.assertEqual(self.call("PUT", path, {**edit, "text": "😀" * 5001})[0], 400)
+        self.assertEqual(self.call("PUT", path, edit, scope="member-m5")[0], 404)
+        status, updated = self.call("PUT", path, edit)
+        self.assertEqual(status, 200, updated)
+        self.assertEqual(updated["version"], original["version"] + 1)
+        self.assertNotEqual(updated["revision"], original["revision"])
+        self.assertEqual(self.call("GET", path)[1]["text"], edit["text"])
+        self.assertEqual(self.call("PUT", path, edit)[0], 409)
+        self.assertEqual(self.call("POST", "/audio-plans", audio_body)[1]["error"]["code"], "TRANSLATION_CHANGED")
+        status, new_audio = self.call("POST", "/audio-plans", {**audio_body, "translationRevision": updated["revision"]})
+        self.assertEqual(status, 201, new_audio)
+        self.assertEqual(new_audio["translationRevision"], updated["revision"])
+        self.assertEqual(store.approved_segment("demo", self.pid, self.cid, old_audio["translationRevision"], 0)["text"],
+                         original_text)
+        self.assertEqual(len(self.translator.calls), plan["total"])
+
     def test_no_approval_before_finished_and_no_cross_scope(self):
         plan = self.create()
         self.assertEqual(self.call("POST", f"/translation-plans/{plan['planId']}/approve", {"version": 0})[0], 409)

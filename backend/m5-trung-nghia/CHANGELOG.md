@@ -1,5 +1,10 @@
 # CHANGELOG — M5
 
+## Audio Truyện — lưu bản dịch và ghim phiên bản khi tạo giọng
+
+- Tự lưu qua luồng dịch có checkpoint hiện hữu. API lưu bản chỉnh kiểm revision bằng CAS. Bản dịch thay đổi ngoài phiên hoặc không còn khớp nguồn/ngôn ngữ trả 409.
+- Luồng tạo audio giữ tham chiếu đến revision bất biến của bản dịch. Kiểm thử cục bộ bằng `python -m unittest discover -s backend/m5-trung-nghia/tests` đạt 193 ca với AWS và Azure mô phỏng.
+
 ## Tách model và thời gian chờ sửa chính tả
 
 - Bỏ giới hạn gọi Gemini cứng 5 giây. Chính tả có model `gemini-3.1-flash-lite` với `thinking_level=minimal` và timeout riêng mặc định 12 giây. Web/app chờ tối đa 20 giây, cho bỏ qua và giữ khả năng kiểm lại khi nhận `skipped`.

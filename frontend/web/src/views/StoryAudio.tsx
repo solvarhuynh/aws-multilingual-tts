@@ -4,6 +4,7 @@ import { api, DEMO } from '../lib/api';
 import type { Language } from '../lib/types';
 import type { StoryChapter, StoryChapterAudio, StoryPlan, StoryProgress } from '../../../shared/story';
 import { storyBatchApi, type PlanInput } from '../lib/story-batch-api';
+import type { ApprovedTranslation } from '../../../shared/story-translation';
 import { languageNames } from '../../../shared/languages';
 import StoryRunProgress from '../components/StoryRunProgress';
 import StoryAudioSettings, { voiceName } from '../components/StoryAudioSettings';
@@ -17,8 +18,8 @@ const canRestartChapter = (progress: StoryProgress) =>
   progress.recoveryReason !== 'PLAN_STALE' && progress.failed > 0 && progress.uncertain === 0 &&
   progress.claimed + progress.submitted + progress.processing === 0;
 
-export default function StoryAudio({ chapter, dirty, targetLang, approvedRevision }: {
-  chapter: StoryChapter; dirty: boolean; targetLang?: string; approvedRevision?: string;
+export default function StoryAudio({ chapter, dirty, approved }: {
+  chapter: StoryChapter; dirty: boolean; approved: ApprovedTranslation | null;
 }) {
   const playback = useStoryPlayback();
   const [reload, setReload] = useState(0);
@@ -34,10 +35,10 @@ export default function StoryAudio({ chapter, dirty, targetLang, approvedRevisio
   const [speed, setSpeed] = useState(0.9);
   const [style, setStyle] = useState('neutral');
   const [intensity, setIntensity] = useState(1);
-  const [readLang, setReadLang] = useState(chapter.sourceLang);
   const [useApproved, setUseApproved] = useState(false);
-  const translated = Boolean(useApproved && approvedRevision);
-  const outputLang = translated ? targetLang || chapter.sourceLang : readLang;
+  const approvedRevision = approved?.revision;
+  const translated = useApproved && approved !== null;
+  const outputLang = translated ? approved.targetLang : chapter.sourceLang;
   const options = storyProviders(catalog, outputLang);
   const provider = options.includes(preferredProvider) ? preferredProvider : options[0] ?? 'azure';
   const [cursor, setCursor] = useState<string>();
@@ -169,6 +170,7 @@ export default function StoryAudio({ chapter, dirty, targetLang, approvedRevisio
     await createAndStart({
       provider: failedPlan.provider, voice: failedPlan.voice, speed: failedPlan.speed, style: 'neutral', styleIntensity: 1,
       textSource: failedPlan.textSource || 'original', translateTo: failedPlan.translateTo ?? null,
+      translationRevision: failedPlan.translationRevision ?? undefined,
     }, failedPlan);
   }
 
@@ -183,8 +185,8 @@ export default function StoryAudio({ chapter, dirty, targetLang, approvedRevisio
 
   const language = catalog.find(item => item.provider === provider && item.lang === outputLang);
   const input: PlanInput = { provider, voice, speed, style, styleIntensity: intensity,
-    translateTo: translated || outputLang === chapter.sourceLang ? null : outputLang,
-    textSource: translated ? 'approved_translation' : 'original' };
+    translateTo: null, textSource: translated ? 'approved_translation' : 'original',
+    translationRevision: translated ? approvedRevision : undefined };
   const samePlan = !!plan && plan.sourceChapterRevision === chapter.revision && plan.provider === provider &&
     plan.voice === voice && plan.speed === speed && plan.style === style && plan.styleIntensity === intensity &&
     (plan.translateTo || null) === input.translateTo && (plan.textSource || 'original') === input.textSource &&
@@ -207,24 +209,20 @@ export default function StoryAudio({ chapter, dirty, targetLang, approvedRevisio
       {dirty && <p className="story-hint">Lưu nội dung chương trước khi tạo audio.</p>}
       {approvedRevision && <div className="story-audio-source" role="group" aria-label="Nội dung đọc">
         <button type="button" aria-pressed={!translated} disabled={sourceLocked} onClick={() => setUseApproved(false)}>Bản gốc</button>
-        <button type="button" aria-label="Bản dịch đã duyệt" aria-pressed={translated} disabled={sourceLocked}
+        <button type="button" aria-pressed={translated} disabled={sourceLocked}
           onClick={() => setUseApproved(true)}>Bản dịch</button>
       </div>}
       {plan?.textSource === 'approved_translation' && approvedRevision && plan.translationRevision !== approvedRevision &&
-        <p className="story-hint">Bản dịch đã duyệt mới hơn kế hoạch audio này. Tạo kế hoạch mới để đọc bản mới.</p>}
+        <p className="story-hint">Lần tạo này dùng bản dịch cũ. Tạo audio mới để đọc bản đã chỉnh.</p>}
       <details className="story-voice-options"><summary><Icon name="mic" size={18} />
         <span>{language?.voices.find(item => item.id === voice)?.name || voice || 'Chọn giọng kể'}</span>
         <small>{providerName(provider)} · {speed}×</small><Icon name="chevron" size={16} /></summary>
-      {targetLang && targetLang !== chapter.sourceLang && !translated && <label className="story-read-language">Ngôn ngữ đọc
-        <select aria-label="Ngôn ngữ đọc" value={readLang} disabled={busy} onChange={event => setReadLang(event.target.value)}>
-          {[chapter.sourceLang, targetLang].map(code => <option key={code} value={code}>{languageNames[code] || code}</option>)}
-        </select></label>}
       <StoryAudioSettings options={options} language={language} outputLang={outputLang} provider={provider} voice={voice}
         speed={speed} style={style} intensity={intensity} onProvider={setProvider}
         onVoice={value => { setVoice(value); setStyle('neutral'); setIntensity(1); }} onSpeed={setSpeed}
         onStyle={value => { setStyle(value); setIntensity(1); }} onIntensity={setIntensity} /></details>
-      <div className="story-audio-summary"><span>{chapter.segmentCount} đoạn</span>
-        <span>{chapter.textLength.toLocaleString('vi-VN')} ký tự</span>
+      <div className="story-audio-summary"><span>{translated ? approved.segmentCount : chapter.segmentCount} đoạn</span>
+        <span>{(translated ? approved.textLength : chapter.textLength).toLocaleString('vi-VN')} ký tự</span>
         {quota !== null && <span>Còn {quota.toLocaleString('vi-VN')} ký tự hôm nay</span>}</div>
       <button type="button" className="primary-button" disabled={!canGenerate} onClick={() => void run(() => createAndStart(input))}>
         <Icon name="wave" size={18} />{busy ? 'Đang chuẩn bị…' : 'Tạo giọng kể'}

@@ -10,28 +10,28 @@ import { StoryError, StoryChoices, storyStyles as styles, useStoryAction, useSto
 import { useStudio } from '../state/Studio';
 import { usePlayback } from '../state/Playback';
 import { chapterRecording, storyListeningQueue, storyQueuePages } from '../../../shared/story-playback';
-import { storyBatchApi, storyTranslationApi } from '../lib/story-api';
+import { storyBatchApi } from '../lib/story-api';
 import { expressionOptions } from '../../../shared/expression';
 import type { ApprovedTranslation } from '../../../shared/story-translation';
 import type { StoryChapter, StoryChapterAudio, StoryPlan, StoryProgress } from '../../../shared/story';
 import { languageNames } from '../../../shared/languages';
 import { storyItemError as itemError } from '../../../shared/story-errors';
 
-export default function StoryAudio({ chapter, storyTitle, targetLang }: { chapter: StoryChapter; storyTitle: string; targetLang: string }) {
+export default function StoryAudio({ chapter, storyTitle, approved }: { chapter: StoryChapter; storyTitle: string; approved: ApprovedTranslation | null }) {
   const { colors, allLanguages } = useStudio(), playback = usePlayback();
   const { busy, error, setError, run, background } = useStoryAction();
   const [reload, setReload] = useState(0);
   const [ready, setReady] = useState(false), [configure, setConfigure] = useState(false);
   const [plans, setPlans] = useState<StoryPlan[]>([]), [plan, setPlan] = useState<StoryPlan | null>(null);
-  const [progress, setProgress] = useState<StoryProgress | null>(null), [approved, setApproved] = useState<ApprovedTranslation | null>(null);
+  const [progress, setProgress] = useState<StoryProgress | null>(null);
   const [chapterAudio, setChapterAudio] = useState<StoryChapterAudio | null>(null);
   const [preferredProvider, setProvider] = useState<'azure' | 'gemini' | 'polly'>('azure'), [choice, setVoice] = useState('');
   const [speed, setSpeed] = useState(0.9), [style, setStyle] = useState('neutral'), [intensity, setIntensity] = useState(1);
-  const [readLang, setReadLang] = useState(chapter.sourceLang);
   const [useApproved, setUseApproved] = useState(false), [cursor, setCursor] = useState<string | null>(null);
   const [now, setNow] = useState(Date.now);
   const [sheet, setSheet] = useState<'settings' | 'voices' | 'plans' | 'confirm' | 'styles' | null>(null);
-  const outputLang = useApproved ? approved?.targetLang ?? targetLang : readLang;
+  const selectedTranslation = useApproved ? approved : null;
+  const outputLang = selectedTranslation?.targetLang ?? chapter.sourceLang;
   const options = storyProviders(allLanguages, outputLang);
   const provider = options.includes(preferredProvider) ? preferredProvider : options[0] ?? 'azure';
   const language = allLanguages.find(item => item.provider === provider && item.lang === outputLang);
@@ -39,10 +39,10 @@ export default function StoryAudio({ chapter, storyTitle, targetLang }: { chapte
   const voice = selectedVoice?.id ?? '';
   useEffect(() => {
     let live = true;
-    void Promise.all([storyBatchApi.plans(chapter), storyTranslationApi.approvedOrNull(chapter)]).then(async ([list, saved]) => {
+    void storyBatchApi.plans(chapter).then(async list => {
       const latest = list.items[0] ?? null, state = latest ? await storyBatchApi.progress(chapter, latest.planId) : null;
       const audio = latest ? await storyBatchApi.chapterAudio(chapter, latest.planId) : null;
-      if (live) { setPlans(list.items); setPlan(latest); setProgress(state); setCursor(state?.nextCursor ?? null); setApproved(saved); setChapterAudio(audio); setReady(true); }
+      if (live) { setPlans(list.items); setPlan(latest); setProgress(state); setCursor(state?.nextCursor ?? null); setChapterAudio(audio); setReady(true); }
     }).catch(reason => { if (live) setError(reason.message); });
     return () => { live = false; };
   }, [chapter, setError, reload]);
@@ -69,14 +69,14 @@ export default function StoryAudio({ chapter, storyTitle, targetLang }: { chapte
   const providerQuotaFailed = progress?.items.some(item => item.errorCode === 'GEMINI_TTS_QUOTA') ?? false;
   const setup = <>
     <View style={{ gap: 18 }}><Label size={20} weight="600">Giọng kể</Label>
-      <View style={styles.row}><Action disabled={busy || active} primary={!useApproved} onPress={() => { setUseApproved(false); setStyle('neutral'); setIntensity(1); }}>Bản gốc</Action>
-        {approved?.sourceRevision === chapter.revision && <Action disabled={busy || active} primary={useApproved} onPress={() => { setUseApproved(true); setStyle('neutral'); setIntensity(1); }}>Bản dịch đã duyệt</Action>}</View>
+      <View style={styles.row}><Action disabled={busy || active} primary={!selectedTranslation} onPress={() => { setUseApproved(false); setStyle('neutral'); setIntensity(1); }}>Bản gốc</Action>
+        {approved && <Action disabled={busy || active} primary={!!selectedTranslation} onPress={() => { setUseApproved(true); setStyle('neutral'); setIntensity(1); }}>Bản dịch</Action>}</View>
       <Action icon="mic" disabled={busy || active} onPress={() => setSheet('settings')}>{selectedVoice?.name ?? selectedVoice?.id ?? 'Chọn giọng'} · {providerName(provider)}</Action>
       <Label muted size={13}>{languageNames[outputLang] ?? outputLang} · {speed.toFixed(2)}×</Label>
       <Action primary disabled={!ready || busy || active || !!progress?.uncertain || !selectedVoice || language?.available === false} onPress={() => void run(async () => {
         const created = await storyBatchApi.create(chapter, { provider, voice, speed, style, styleIntensity: style === 'neutral' ? 1 : intensity,
-          translateTo: !useApproved && outputLang !== chapter.sourceLang ? outputLang : null,
-          textSource: useApproved ? 'approved_translation' : 'original' });
+          translateTo: null, textSource: selectedTranslation ? 'approved_translation' : 'original',
+          translationRevision: selectedTranslation?.revision });
         setPlan(created); setChapterAudio(null); setPlans(items => [created, ...items.filter(item => item.planId !== created.planId)]);
         const state = await storyBatchApi.progress(chapter, created.planId); setProgress(state); setCursor(state.nextCursor); setSheet('confirm');
       })}>Tạo giọng kể</Action>
@@ -155,8 +155,6 @@ export default function StoryAudio({ chapter, storyTitle, targetLang }: { chapte
       <Action primary disabled={busy || !plan} onPress={() => void run(async () => { if (plan) apply(await storyBatchApi.start(chapter, plan.planId)); setSheet(null); })}>Bắt đầu tạo</Action>
     </>}
       {sheet === 'settings' && <>
-      {!useApproved && targetLang !== chapter.sourceLang && <View style={styles.row}>{[chapter.sourceLang, targetLang].map(code =>
-        <Action key={code} primary={readLang === code} onPress={() => { setReadLang(code); setVoice(''); setStyle('neutral'); setIntensity(1); }}>{languageNames[code] ?? code}</Action>)}</View>}
       <View style={styles.row}>{options.map(value => <Action key={value} primary={provider === value} onPress={() => { setProvider(value); setVoice(''); setStyle('neutral'); setIntensity(1); }}>{providerName(value)}</Action>)}</View>
       <Action onPress={() => setSheet('voices')}>{selectedVoice?.name ?? selectedVoice?.id ?? 'Chọn giọng kể'}</Action>
       {language?.available === false && <Label muted>Chưa bật nguồn giọng này ở máy chủ.</Label>}

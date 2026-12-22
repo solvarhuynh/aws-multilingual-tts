@@ -1,5 +1,12 @@
 # CHANGELOG — M4
 
+## Audio Truyện — dịch và chọn nguồn tạo giọng
+
+- Web và Expo dịch bằng một nút, tự lưu khi hoàn tất, dùng lại bản dịch còn hiệu lực và cho lưu đoạn người dùng chỉnh.
+- Đổi tab giữ đoạn dịch đã tải. Mở chương ưu tiên metadata bản dịch và tải nội dung gốc khi vào tab Nội dung.
+- Nguồn tạo giọng có Bản gốc và Bản dịch. Khi dùng bản dịch, gửi đúng revision đang hiển thị.
+- Web `build`, `test:ui` (169 ca), Expo `typecheck`, `lint`, `test` (137 ca) và export iOS/Android đều đạt. Cần nghiệm thu Azure Translator, CloudFront và thiết bị Expo thật.
+
 ## 2026-12-21 - Trợ lý TTS trên AWS Sydney
 
 - Khung lời thoại của Trợ lý TTS dùng hai phía hội thoại. Bản thu từ Gemini TTS được gửi tới trình phát chung trên web và app. Phiên dịch giữ bố cục riêng.

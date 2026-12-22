@@ -19,11 +19,24 @@ def create(scope, project_id, chapter_id, body):
         raise StoryError(409, "REVISION_CONFLICT", "Chương đã đổi; tải lại trước khi dịch.")
     source, target = chapter["sourceLang"], body.get("targetLang", project["targetLang"])
     story_projects.language(target)
+    if target != project["targetLang"]:
+        raise StoryError(409, "PLAN_STALE", "Ngôn ngữ đích đã đổi. Hãy tải lại truyện.")
     if source == "und" or source == target:
         raise StoryError(400, "INVALID_LANGUAGE", "Cần chọn ngôn ngữ gốc và đích khác nhau.")
+    glossary, _ = store.glossary(scope, project_id)
+    fingerprint = hashlib.sha256(json.dumps([project_id, chapter_id, chapter["revision"],
+        chapter["contentRevision"], source, target, glossary], ensure_ascii=False, sort_keys=True).encode()).hexdigest()
+    existing = store.read(store.plan_key(scope, project_id, chapter_id, fingerprint[:32]))
+    if existing:
+        return existing[0]
+    for restored in store.list_plans(scope, project_id, chapter_id):
+        if (restored.get("restoredFrom") and restored["sourceRevision"] == chapter["revision"] and
+                restored["contentRevision"] == chapter["contentRevision"] and
+                restored["sourceLang"] == source and restored["targetLang"] == target and
+                restored["glossaryRevision"] == glossary["revision"]):
+            return restored
     if not os.environ.get("TRANSLATOR_API_PARAMETER_NAME"):
         raise StoryError(503, "TRANSLATION_NOT_CONFIGURED", "Chưa cấu hình Azure Translator.")
-    glossary, _ = store.glossary(scope, project_id)
     parts, cursor = [], None
     while True:
         page = story_content.source_page(scope, project_id, chapter_id, cursor)
@@ -38,8 +51,6 @@ def create(scope, project_id, chapter_id, body):
     latest, _ = story_chapters.get(scope, project_id, chapter_id)
     if latest["revision"] != chapter["revision"] or latest["contentRevision"] != chapter["contentRevision"]:
         raise StoryError(409, "CHAPTER_CHANGED", "Chương đã đổi khi lập kế hoạch.")
-    fingerprint = hashlib.sha256(json.dumps([project_id, chapter_id, chapter["revision"],
-        chapter["contentRevision"], source, target, glossary], ensure_ascii=False, sort_keys=True).encode()).hexdigest()
     plan = {"schemaVersion": 1, "planId": fingerprint[:32], "fingerprint": fingerprint,
             "projectId": project_id, "chapterId": chapter_id,
             "sourceRevision": chapter["revision"], "contentRevision": chapter["contentRevision"],

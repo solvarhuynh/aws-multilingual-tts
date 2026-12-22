@@ -5,7 +5,7 @@ import { storyTranslationApi } from '../lib/story-translation-api';
 import { readStoryFile } from '../lib/story-document';
 import StoryAudio from './StoryAudio';
 import StoryTranslation from './StoryTranslation';
-import type { ApprovedTranslation } from '../../../shared/story-translation';
+import { currentStoryTranslation, type ApprovedTranslation } from '../../../shared/story-translation';
 import FilePickerButton from '../components/FilePickerButton';
 import Select from '../components/Select';
 import { validChapterNumber } from '../../../shared/story-playback';
@@ -17,6 +17,9 @@ export default function StoryChapterEditor({ chapter, projectLang, targetLang, o
 }) {
   const [tab, setTab] = useState<'text' | 'translation' | 'audio'>(chapter.contentRevision ? 'audio' : 'text');
   const [translationDirty, setTranslationDirty] = useState(false);
+  const [translationBusy, setTranslationBusy] = useState(false);
+  const [showTranslation, setShowTranslation] = useState(false);
+  const [showSource, setShowSource] = useState(!chapter.contentRevision);
   const [title, setTitle] = useState(chapter.title);
   const [number, setNumber] = useState(chapter.chapterNumber);
   const [sourceLang, setSourceLang] = useState(chapter.sourceLang);
@@ -28,9 +31,13 @@ export default function StoryChapterEditor({ chapter, projectLang, targetLang, o
   const locked = useRef(false);
   const saved = useRef(chapter), initial = useRef(chapter);
   const [error, setError] = useState('');
-  const [approved, setApproved] = useState<ApprovedTranslation | null>(null);
+  const [translationLoad, setTranslationLoad] = useState(0);
+  const [translation, setTranslation] = useState<{ key: string; saved: ApprovedTranslation | null; error: string } | null>(null);
+  const translationKey = chapter.contentRevision && targetLang && chapter.sourceLang !== targetLang
+    ? JSON.stringify([chapter.chapterId, chapter.contentRevision, chapter.sourceLang, targetLang, translationLoad]) : '';
 
   useEffect(() => {
+    if (!showSource) return;
     let active = true;
     const chapter = initial.current;
     saved.current = chapter;
@@ -42,15 +49,21 @@ export default function StoryChapterEditor({ chapter, projectLang, targetLang, o
       setLoading(false);
     }).catch(err => { if (active) { setError(err.message); setLoading(false); } });
     return () => { active = false; };
-  }, []);
+  }, [showSource]);
 
   useEffect(() => {
-    let live = true;
-    void storyTranslationApi.approvedOrNull(chapter).then(value => { if (live) setApproved(value); }).catch(() => {});
-    return () => { live = false; };
-  }, [chapter.chapterId, chapter.revision]);
+    if (!translationKey) return;
+    const controller = new AbortController();
+    void storyTranslationApi.approvedOrNull(chapter, controller.signal)
+      .then(value => { if (!controller.signal.aborted) setTranslation({ key: translationKey, saved: value, error: '' }); })
+      .catch(reason => { if (!controller.signal.aborted) setTranslation({ key: translationKey, saved: null, error: reason.message }); });
+    return () => controller.abort();
+  }, [chapter, translationKey]);
+  const translationLoading = !!translationKey && translation?.key !== translationKey;
+  const translationError = translation?.key === translationKey ? translation.error : '';
+  const savedTranslation = currentStoryTranslation(translation?.saved, chapter, targetLang);
 
-  useEffect(() => { onBusy?.(busy); return () => onBusy?.(false); }, [busy, onBusy]);
+  useEffect(() => { onBusy?.(busy || translationBusy); return () => onBusy?.(false); }, [busy, translationBusy, onBusy]);
 
   async function save() {
     if (locked.current || loading || !title.trim() || !validChapterNumber(number)) return;
@@ -82,19 +95,23 @@ export default function StoryChapterEditor({ chapter, projectLang, targetLang, o
     finally { locked.current = false; setBusy(false); }
   }
 
-  const dirty = busy || loading || text !== original || title !== chapter.title || number !== chapter.chapterNumber || sourceLang !== chapter.sourceLang;
+  const dirty = busy || (showSource && loading) || text !== original || title !== chapter.title || number !== chapter.chapterNumber || sourceLang !== chapter.sourceLang;
   const changed = text !== original || title !== chapter.title || number !== chapter.chapterNumber || sourceLang !== chapter.sourceLang || translationDirty;
   useEffect(() => {
     onDirty?.(changed);
     const warn = (event: BeforeUnloadEvent) => { if (changed) { event.preventDefault(); event.returnValue = ''; } };
-    const leave = (event: Event) => { if (busy) { event.preventDefault(); return; } if (changed && !window.confirm('Bỏ thay đổi chưa lưu của chương này?')) event.preventDefault(); };
+    const leave = (event: Event) => { if (busy || translationBusy) { event.preventDefault(); return; } if (changed && !window.confirm('Bỏ thay đổi chưa lưu của chương này?')) event.preventDefault(); };
     window.addEventListener('tts:before-navigate', leave);
     window.addEventListener('beforeunload', warn);
     return () => { window.removeEventListener('beforeunload', warn); window.removeEventListener('tts:before-navigate', leave); };
-  }, [changed, busy, onDirty]);
+  }, [changed, busy, translationBusy, onDirty]);
   return <><h2 className="story-chapter-heading">{chapter.title}</h2><div className="story-editor-tabs" role="group" aria-label="Mục của chương">
     {(['audio', 'text', 'translation'] as const).map(value => <button type="button" key={value} className={tab === value ? 'active' : ''}
-      aria-pressed={tab === value} disabled={(translationDirty && value !== tab) || (value !== 'text' && (dirty || !chapter.contentRevision))} onClick={() => setTab(value)}>
+      aria-pressed={tab === value} disabled={translationBusy || (translationDirty && value !== tab) || (value !== 'text' && (dirty || !chapter.contentRevision))} onClick={() => {
+        if (value === 'translation') setShowTranslation(true);
+        if (value === 'text') setShowSource(true);
+        setTab(value);
+      }}>
       {value === 'text' ? 'Nội dung' : value === 'translation' ? 'Bản dịch' : 'Nghe & tạo giọng'}</button>)}
   </div><section hidden={tab !== 'text'} className="surface story-panel story-editor" aria-label="Chỉnh chương">
     <div className="story-actions story-editor-heading"><h3>Nội dung chương</h3>
@@ -122,8 +139,11 @@ export default function StoryChapterEditor({ chapter, projectLang, targetLang, o
     <div className="story-actions story-editor-save"><button type="button" className="primary-button" disabled={busy || loading || !text.trim() || !title.trim() || !validChapterNumber(number)} onClick={() => void save()}>
       {busy || loading ? 'Đang xử lý…' : 'Lưu chương'}</button><span>{chapter.segmentCount} đoạn đã lưu</span></div>
   </section>
-  {tab === 'translation' && targetLang && <StoryTranslation chapter={chapter} targetLang={targetLang} onApproved={setApproved} onEditing={setTranslationDirty} />}
+  {showTranslation && targetLang && <StoryTranslation key={`${chapter.contentRevision}/${chapter.sourceLang}/${targetLang}`}
+    active={tab === 'translation'} chapter={chapter} targetLang={targetLang} saved={savedTranslation}
+    loading={translationLoading} loadError={translationError} onSaved={value => setTranslation({ key: translationKey, saved: value, error: '' })} onEditing={setTranslationDirty}
+    onBusy={setTranslationBusy} onReload={() => setTranslationLoad(value => value + 1)} />}
   <section hidden={tab !== 'audio'} className="surface story-panel story-audio-workspace" aria-label="Audio chương">
-    {tab === 'audio' && <StoryAudio chapter={chapter} targetLang={targetLang} approvedRevision={approved?.revision} dirty={dirty} />}
+    {tab === 'audio' && <StoryAudio chapter={chapter} approved={savedTranslation} dirty={dirty} />}
   </section></>;
 }

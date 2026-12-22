@@ -69,7 +69,7 @@ test('Audio Truyện xác nhận trước khi tạo lại cả chương bằng s
     await act(async () => {
       env.root.render(React.createElement(StoryPlaybackContext.Provider,
         { value: { currentId: null, playing: false } }, React.createElement(StoryAudio,
-          { chapter, targetLang: 'ja-JP', approvedRevision: 'approved', dirty: false })));
+          { chapter, approved: { revision: 'approved', targetLang: 'ja-JP' }, dirty: false })));
       await settle();
     });
     assert.equal(env.mount.querySelector('.story-plan-identity strong').textContent, 'Nanami');
@@ -83,7 +83,7 @@ test('Audio Truyện xác nhận trước khi tạo lại cả chương bằng s
     translationRevision = 'approved';
     await click('Thử lại với giọng tự nhiên');
     assert.deepEqual(creates[1], { provider: 'azure', voice: 'Nanami', speed: 1.1, style: 'neutral', styleIntensity: 1,
-      textSource: 'approved_translation', translateTo: null });
+      textSource: 'approved_translation', translateTo: null, translationRevision: 'approved' });
     assert.deepEqual(starts, ['new']);
 
     newStatus = 'COMPLETED';
@@ -91,7 +91,7 @@ test('Audio Truyện xác nhận trước khi tạo lại cả chương bằng s
     await act(async () => {
       env.root.render(React.createElement(StoryPlaybackContext.Provider,
         { value: { currentId: null, playing: false } }, React.createElement(StoryAudio,
-          { chapter, targetLang: 'ja-JP', approvedRevision: 'approved', dirty: false })));
+          { chapter, approved: { revision: 'approved', targetLang: 'ja-JP' }, dirty: false })));
       await settle();
     });
     await click('Thử lại với giọng tự nhiên');
@@ -146,7 +146,7 @@ test('Audio Truyện duyệt kế hoạch, start một lần và mở lại ti�
   storyBatchApi.progress = async () => started ? finished : draft;
   storyBatchApi.start = async () => { started++; return finished; };
   env.win.confirm = () => true;
-  const render = () => React.createElement(StoryAudio, { chapter, targetLang: 'vi-VN', dirty: false });
+  const render = () => React.createElement(StoryAudio, { chapter, approved: null, dirty: false });
   const button = label => [...env.mount.querySelectorAll('button')].find(item => item.textContent === label);
   try {
     await act(async () => { env.root.render(render()); await settle(); });
@@ -200,7 +200,7 @@ test('Audio Truyện báo rõ quota Gemini, cho thử lại chủ động và gi
     ], nextCursor: null });
   try {
     await act(async () => { env.root.render(React.createElement(StoryAudio,
-      { chapter, targetLang: 'vi-VN', dirty: false })); await settle(); });
+      { chapter, approved: null, dirty: false })); await settle(); });
     assert.match(env.mount.textContent, /1Giới hạn/);
     assert.match(env.mount.textContent, /1Lỗi/);
     assert.match(env.mount.textContent, /1Chưa rõ/);
@@ -253,7 +253,7 @@ test('Audio Truyện gửi Pause, Resume và Retry từng đoạn tới backend'
     await act(async () => { button.click(); await settle(); });
   };
   try {
-    await act(async () => { env.root.render(React.createElement(StoryAudio, { chapter, targetLang: 'vi-VN', dirty: false })); await settle(); });
+    await act(async () => { env.root.render(React.createElement(StoryAudio, { chapter, approved: null, dirty: false })); await settle(); });
     await click('Tạm dừng');
     await click('Tiếp tục');
     await click('Thử lại đoạn này');
@@ -291,23 +291,22 @@ test('Audio Truyện chọn bản gốc để dịch hoặc bản dịch đã du
   const generate = () => [...env.mount.querySelectorAll('button')].find(item => item.textContent === 'Tạo giọng kể');
   try {
     await act(async () => { env.root.render(React.createElement(StoryAudio,
-      { chapter, targetLang: 'vi-VN', approvedRevision: 'approved', dirty: false })); await settle(); });
-    assert.equal(env.mount.querySelector('[aria-label="Ngôn ngữ đọc"]').value, 'cmn-CN');
-    await act(async () => { const select = env.mount.querySelector('[aria-label="Ngôn ngữ đọc"]');
-      select.value = 'vi-VN'; select.dispatchEvent(new env.win.Event('change', { bubbles: true })); await settle(); });
-    assert.match(env.mount.textContent, /Tiếng Trung giản thể → Tiếng Việt/);
+      { chapter, approved: { revision: 'approved', targetLang: 'vi-VN', segmentCount: 1, textLength: 100 }, dirty: false })); await settle(); });
+    assert.equal(env.mount.querySelector('[aria-label="Ngôn ngữ đọc"]'), null);
     await act(async () => { generate().click(); await settle(); });
-    assert.equal(inputs[0].voice, 'ExpressiveVoice');
-    assert.equal(inputs[0].translateTo, 'vi-VN');
+    assert.equal(inputs[0].voice, 'ChineseVoice');
+    assert.equal(inputs[0].translateTo, null);
     assert.equal(inputs[0].textSource, 'original');
-    const approved = env.mount.querySelector('button[aria-label="Bản dịch đã duyệt"]');
+    const approved = [...env.mount.querySelectorAll('.story-audio-source button')].find(item => item.textContent === 'Bản dịch');
     await act(async () => { approved.click(); await settle(); });
     assert.equal(approved.getAttribute('aria-pressed'), 'true');
+    assert.match(env.mount.textContent, /Tiếng Trung giản thể → Tiếng Việt/);
     assert.equal(inputs.length, 1);
     assert.equal(env.mount.querySelector('[aria-label="Ngôn ngữ đọc"]'), null);
     await act(async () => { generate().click(); await settle(); });
     assert.equal(inputs[1].voice, 'ExpressiveVoice');
     assert.equal(inputs[1].translateTo, null);
     assert.equal(inputs[1].textSource, 'approved_translation');
+    assert.equal(inputs[1].translationRevision, 'approved');
   } finally { await act(async () => env.root.unmount()); await env.close(); }
 });
